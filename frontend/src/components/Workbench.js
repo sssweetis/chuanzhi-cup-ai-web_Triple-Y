@@ -1,0 +1,890 @@
+// @ts-nocheck -- 国赛演示工作台使用原生 JS 模板渲染。
+import { KAOYAN_CASE, URL_PREVIEW, COPILOT_ACTIONS, VOICE_TRANSCRIPT } from '../guosaiMock.js'
+import { closeModal, escapeHtml, openModal, showToast } from '../util.js'
+
+const MATERIAL_LABELS = {
+  ready: '已准备',
+  missing: '未准备',
+  confirm: '需确认',
+  blocked: '被阻塞',
+}
+
+const DAG_POS = {
+  eligibility: { x: 24, y: 58 },
+  registration: { x: 176, y: 58 },
+  'photo-upload': { x: 328, y: 58 },
+  confirmation: { x: 176, y: 204 },
+  payment: { x: 328, y: 204 },
+  'admission-ticket': { x: 480, y: 204 },
+}
+
+const ui = {
+  centerTab: 'overview',
+  rightTab: 'trace',
+  selectedNode: 'registration',
+  highlightedMaterial: '',
+  highlightedAttachment: '',
+  input: '',
+  linkPreview: false,
+  analyzing: false,
+  analysisStep: -1,
+  voiceState: 'idle',
+  voiceNote: '',
+  copilotMessage: '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。',
+  pending: new Set(KAOYAN_CASE.pending.map((item) => item.id)),
+}
+
+let rootRef = null
+let urlInputTimer = null
+let analysisTimer = null
+let voiceTimer = null
+let bound = false
+
+const fmtDeadline = (value) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return '未识别'
+  const pad = (number) => String(number).padStart(2, '0')
+  return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+const statusClass = (status) => `wb-status-${status}`
+
+function nextActionCard() {
+  const action = KAOYAN_CASE.nextAction
+  return `<button class="wb-next-card" type="button" data-next-action>
+    <span class="wb-next-kicker">下一步</span>
+    <strong>${escapeHtml(action.title)}</strong>
+    <span class="wb-next-reason">${escapeHtml(action.reason)}</span>
+    <span class="wb-next-go" aria-hidden="true">打开材料 <i>→</i></span>
+  </button>`
+}
+
+function composer() {
+  const urlValue = ui.input.trim()
+  const detectedUrl = /^https?:\/\/\S+/i.test(urlValue)
+  const preview =
+    detectedUrl && ui.linkPreview
+      ? `<div class="wb-link-preview">
+    <div class="wb-link-icon" aria-hidden="true">↗</div>
+    <div class="wb-link-copy">
+      <b>${escapeHtml(URL_PREVIEW.title)}</b>
+      <span>${escapeHtml(URL_PREVIEW.domain)} · 更新于 ${escapeHtml(URL_PREVIEW.updatedAt)}</span>
+      <small>发现 ${URL_PREVIEW.attachmentCount} 个附件，可提取正文后核对材料。</small>
+    </div>
+    <button class="wb-btn wb-btn-primary wb-btn-sm" type="button" data-read-url>读取网页</button>
+  </div>`
+      : ''
+  const analyzing = ui.analyzing
+    ? `<div class="wb-analysis-progress" role="status" aria-live="polite">
+    <span class="wb-spinner" aria-hidden="true"></span>
+    <span>${escapeHtml(['正在读取内容…', '提取正文与附件…', '解析材料与依赖…', '核对日期…'][Math.max(0, ui.analysisStep)] || '正在准备…')}</span>
+  </div>`
+    : ''
+  const voice = ui.voiceState !== 'idle' ? voiceStatus() : ''
+  return `<section class="wb-composer" id="wbComposer">
+    <div class="wb-composer-head">
+      <div>
+        <div class="wb-eyebrow">今天要办什么？</div>
+        <p>粘贴通知、导入链接，或者按住说话。系统会把下一步、材料和卡点一起整理出来。</p>
+      </div>
+      <button class="wb-silent" type="button" data-load-case>试用考研案例</button>
+    </div>
+    <div class="wb-input-shell">
+      <textarea id="wbInput" rows="3" aria-label="输入通知或链接" placeholder="粘贴辅导员通知、考试公告链接，或直接说明今天要办的事…">${escapeHtml(ui.input)}</textarea>
+      <div class="wb-composer-tools">
+        <div class="wb-tool-group">
+          <button class="wb-tool-btn" type="button" data-demo-url><span aria-hidden="true">↗</span> 链接导入</button>
+          <button class="wb-tool-btn" type="button" data-upload-hint><span aria-hidden="true">＋</span> 截图 / PDF</button>
+          <button class="wb-tool-btn wb-voice-btn ${ui.voiceState === 'recording' ? 'is-recording' : ''}" type="button" data-voice>
+            <span class="wb-mic" aria-hidden="true"></span> ${ui.voiceState === 'recording' ? '松开转文字' : '按住说话'}
+          </button>
+        </div>
+        <button class="wb-btn wb-btn-primary" type="button" data-analyze ${ui.analyzing ? 'disabled' : ''}>${ui.analyzing ? '处理中…' : '开始整理'}<span aria-hidden="true">→</span></button>
+      </div>
+    </div>
+    ${voice}
+    ${preview}
+    ${analyzing}
+  </section>`
+}
+
+function voiceStatus() {
+  if (ui.voiceState === 'recording') {
+    return '<div class="wb-voice-state is-recording" role="status" aria-live="polite"><span class="wb-pulse"></span>正在录音，松开后转为文字</div>'
+  }
+  if (ui.voiceState === 'transcribing') {
+    return '<div class="wb-voice-state" role="status" aria-live="polite"><span class="wb-spinner"></span>正在转写…</div>'
+  }
+  if (ui.voiceState === 'error') {
+    return `<div class="wb-voice-state is-error" role="alert"><span>语音转写失败，输入内容不会被清空。</span><button type="button" data-voice-retry>重试</button><button type="button" data-focus-input>改用文字</button></div>`
+  }
+  if (ui.voiceState === 'success') {
+    return `<div class="wb-voice-state is-success" role="status">已插入输入框。${escapeHtml(ui.voiceNote)}</div>`
+  }
+  return ''
+}
+
+function leftRail() {
+  const doing = KAOYAN_CASE.materials.filter((item) => item.status !== 'ready')
+  return `<aside class="wb-left-rail">
+    <section class="wb-today-card">
+      <div class="wb-today-top"><span>今天</span><b>11月29日</b></div>
+      <div class="wb-today-ring"><strong>${doing.length}</strong><span>项待推进</span></div>
+      <p>1 个主事项 · 2 个材料卡点</p>
+      <div class="wb-today-progress"><i style="width:38%"></i></div>
+    </section>
+    <section class="wb-rail-section">
+      <div class="wb-rail-title"><span>进行中事项</span><button type="button" data-nav="tasks">全部</button></div>
+      <button class="wb-case-item is-active" type="button" data-load-case>
+        <span class="wb-case-dot"></span>
+        <span><b>考研报名与材料核对</b><small>12月3日 17:00 截止</small></span>
+        <em>紧急</em>
+      </button>
+      <button class="wb-case-item" type="button" data-placeholder-case>
+        <span class="wb-case-dot is-blue"></span>
+        <span><b>奖学金材料提交</b><small>下周一开始</small></span>
+      </button>
+    </section>
+    <section class="wb-rail-section">
+      <div class="wb-rail-title"><span>最近完成</span></div>
+      <div class="wb-done-item"><span>✓</span><div><b>确认报考点资格</b><small>今天 09:12</small></div></div>
+      <div class="wb-done-item"><span>✓</span><div><b>下载报名表模板</b><small>昨天 18:40</small></div></div>
+    </section>
+    <section class="wb-rail-links">
+      <button type="button" data-nav="materials"><span>▦</span>材料库</button>
+      <button type="button" data-open-calendar><span>▣</span>日历</button>
+      <button type="button" data-help><span>?</span>使用说明</button>
+    </section>
+  </aside>`
+}
+
+function caseHeader() {
+  return `<section class="wb-case-header">
+    <div class="wb-case-title">
+      <div class="wb-case-overline"><span>当前事项</span><span class="wb-risk-pill">紧急</span><span class="wb-live-pill"><i></i>资料已核对</span></div>
+      <h2>${escapeHtml(KAOYAN_CASE.title)}</h2>
+      <p>${escapeHtml(KAOYAN_CASE.source)} <span>·</span> 截止 ${fmtDeadline(KAOYAN_CASE.deadline)}</p>
+    </div>
+    <div class="wb-case-actions">
+      <button class="wb-btn wb-btn-ghost" type="button" data-open-calendar>加入日历</button>
+      <button class="wb-icon-btn" type="button" data-case-more aria-label="更多操作">•••</button>
+    </div>
+  </section>`
+}
+
+function centerTabs() {
+  const tabs = [
+    ['overview', '概览'],
+    ['materials', '材料'],
+    ['dag', '流程 / DAG'],
+    ['attachments', '附件'],
+    ['source', '原文依据'],
+  ]
+  return `<div class="wb-center-tabs" role="tablist" aria-label="事项详情">
+    ${tabs.map(([key, label]) => `<button type="button" role="tab" data-center-tab="${key}" aria-selected="${ui.centerTab === key}" class="${ui.centerTab === key ? 'is-active' : ''}">${label}${key === 'materials' ? '<span class="wb-tab-count">6</span>' : ''}</button>`).join('')}
+  </div>`
+}
+
+function overviewPanel() {
+  return `<div class="wb-overview-grid">
+    <section class="wb-summary-panel">
+      <div class="wb-section-kicker">当前情况</div>
+      <p>${escapeHtml(KAOYAN_CASE.summary)}</p>
+      <div class="wb-summary-metrics">
+        <div><span>材料完成</span><b>2 / 6</b></div>
+        <div><span>可执行步骤</span><b>1</b></div>
+        <div><span>待确认</span><b class="is-amber">2</b></div>
+      </div>
+      <div class="wb-risk-strip"><span>!</span><p><b>卡点：</b>网上报名未完成，证件照、网上确认和缴费均被阻塞。</p></div>
+    </section>
+    <section class="wb-task-list-panel">
+      <div class="wb-panel-title"><div><span>下一步清单</span><small>按依赖关系排序</small></div><button type="button" data-center-tab="dag">查看流程图</button></div>
+      ${KAOYAN_CASE.materials
+        .slice(0, 4)
+        .map(
+          (
+            item,
+            index,
+          ) => `<button class="wb-task-line ${index === 0 ? 'is-primary' : ''}" type="button" data-material="${item.id}">
+        <span class="wb-task-index">${String(index + 1).padStart(2, '0')}</span>
+        <span class="wb-task-copy"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.condition)} · ${escapeHtml(item.source)}</small></span>
+        <span class="wb-status ${statusClass(item.status)}">${MATERIAL_LABELS[item.status]}</span>
+        <span class="wb-task-arrow">→</span>
+      </button>`,
+        )
+        .join('')}
+    </section>
+  </div>
+  <section class="wb-note-panel">
+    <div class="wb-panel-title"><div><span>系统发现</span><small>来自原文和材料核对</small></div></div>
+    <div class="wb-note-grid">
+      <div><span class="wb-note-mark is-green">✓</span><p><b>报考点匹配</b><small>户籍地和报考点要求一致。</small></p></div>
+      <div><span class="wb-note-mark is-amber">!</span><p><b>学籍报告版本待确认</b><small>公告要求最新版，现有文件生成于 90 天前。</small></p></div>
+      <div><span class="wb-note-mark is-red">×</span><p><b>证件照缺失</b><small>尚未找到白底 480×640 图片。</small></p></div>
+    </div>
+  </section>`
+}
+
+function materialsPanel() {
+  return `<section class="wb-table-panel">
+    <div class="wb-panel-title"><div><span>材料表</span><small>可直接操作，优先完成被阻塞前置材料</small></div><button class="wb-btn wb-btn-ghost wb-btn-sm" type="button" data-upload-hint>上传材料</button></div>
+    <div class="wb-table-scroll">
+      <table class="wb-material-table">
+        <thead><tr><th>材料</th><th>类型</th><th>条件</th><th>状态</th><th>模板 / 附件</th><th>来源</th><th>操作</th></tr></thead>
+        <tbody>${KAOYAN_CASE.materials
+          .map(
+            (item) => `<tr id="mat-${item.id}" class="${ui.highlightedMaterial === item.id ? 'is-highlighted' : ''}">
+          <td><b>${escapeHtml(item.name)}</b></td>
+          <td>${escapeHtml(item.type)}</td>
+          <td>${escapeHtml(item.condition)}</td>
+          <td><span class="wb-status ${statusClass(item.status)}">${MATERIAL_LABELS[item.status]}</span></td>
+          <td>${item.template ? `<button class="wb-inline-link" type="button" data-download="${item.id}">${escapeHtml(item.template)}</button>` : '<span class="wb-muted">未提供</span>'}</td>
+          <td><button class="wb-inline-link" type="button" data-source="${item.source}">${escapeHtml(item.source)}</button></td>
+          <td><button class="wb-row-action" type="button" data-material-action="${item.id}">${escapeHtml(item.action)}</button></td>
+        </tr>`,
+          )
+          .join('')}</tbody>
+      </table>
+    </div>
+  </section>`
+}
+
+function dagSvg() {
+  const nodes = KAOYAN_CASE.dag.nodes
+  const nodeById = Object.fromEntries(nodes.map((node) => [node.id, node]))
+  const edgeLines = KAOYAN_CASE.dag.edges
+    .map(([from, to]) => {
+      const start = DAG_POS[from]
+      const end = DAG_POS[to]
+      const x1 = start.x + 128
+      const y1 = start.y + 30
+      const x2 = end.x
+      const y2 = end.y + 30
+      const mid = (x1 + x2) / 2
+      return `<path d="M ${x1} ${y1} H ${mid} V ${y2} H ${x2}" class="wb-dag-edge ${nodeById[to].status === 'blocked' ? 'is-blocked' : ''}" marker-end="url(#wbArrow)"/>`
+    })
+    .join('')
+  const nodeEls = nodes
+    .map((node) => {
+      const pos = DAG_POS[node.id]
+      const active = node.id === ui.selectedNode
+      return `<g class="wb-dag-node ${statusClass(node.status)} ${active ? 'is-selected' : ''}" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
+      <rect x="${pos.x}" y="${pos.y}" width="128" height="60" rx="8"></rect>
+      <text x="${pos.x + 14}" y="${pos.y + 24}" class="wb-dag-title">${escapeHtml(node.title)}</text>
+      <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${node.status === 'active' ? '建议先做' : node.status === 'done' ? '已完成' : node.status === 'blocked' ? '被阻塞' : '缺失'}</text>
+    </g>`
+    })
+    .join('')
+  return `<section class="wb-dag-panel">
+    <div class="wb-panel-title"><div><span>依赖图</span><small>点击节点查看卡点和原文依据</small></div><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div>
+    <div class="wb-dag-scroll">
+      <svg class="wb-dag" viewBox="0 0 640 300" role="img" aria-label="考研报名依赖图">
+        <defs><marker id="wbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"></path></marker></defs>
+        ${edgeLines}${nodeEls}
+      </svg>
+    </div>
+    ${dagDetail()}
+  </section>`
+}
+
+function dagDetail() {
+  const node = KAOYAN_CASE.dag.nodes.find((item) => item.id === ui.selectedNode) || KAOYAN_CASE.dag.nodes[0]
+  return `<aside class="wb-node-detail">
+    <div class="wb-node-detail-head"><span class="wb-node-icon">${node.status === 'active' ? '→' : node.status === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${node.status === 'active' ? '当前推荐' : node.status === 'blocked' ? '需要先解除前置' : node.status === 'done' ? '已完成' : '尚未开始'}</b></div></div>
+    <p>${escapeHtml(node.detail)}</p>
+    ${node.blockedReason ? `<div class="wb-blocked-reason"><b>卡点</b><span>${escapeHtml(node.blockedReason)}</span></div>` : ''}
+    <button class="wb-source-pill" type="button" data-source="${escapeHtml(node.source)}">${escapeHtml(node.source)} <span>查看原文</span></button>
+  </aside>`
+}
+
+function attachmentsPanel() {
+  return `<section class="wb-table-panel">
+    <div class="wb-panel-title"><div><span>附件</span><small>下载、预览、加入材料库或解析</small></div><span class="wb-soft-badge">3 个附件</span></div>
+    <div class="wb-table-scroll">
+      <table class="wb-attachment-table">
+        <thead><tr><th>文件名</th><th>类型</th><th>大小</th><th>状态</th><th>来源</th><th>操作</th></tr></thead>
+        <tbody>${KAOYAN_CASE.attachments
+          .map(
+            (item) => `<tr id="att-${item.id}" class="${ui.highlightedAttachment === item.id ? 'is-highlighted' : ''}">
+          <td><b>${escapeHtml(item.name)}</b></td><td>${escapeHtml(item.type)}</td><td>${escapeHtml(item.size)}</td>
+          <td><span class="wb-status ${item.status === '仅原链接' ? 'wb-status-blocked' : 'wb-status-ready'}">${escapeHtml(item.status)}</span></td>
+          <td>${escapeHtml(item.source)}</td>
+          <td><div class="wb-row-actions">
+            <button type="button" data-attachment-action="download" data-attachment="${item.id}">下载</button>
+            <button type="button" data-attachment-action="preview" data-attachment="${item.id}">预览</button>
+            <button type="button" data-attachment-action="library" data-attachment="${item.id}">加入材料库</button>
+            <button type="button" data-attachment-action="parse" data-attachment="${item.id}">解析</button>
+          </div></td>
+        </tr>`,
+          )
+          .join('')}</tbody>
+      </table>
+    </div>
+  </section>`
+}
+
+function sourcesPanel() {
+  return `<section class="wb-source-list">
+    <div class="wb-panel-title"><div><span>原文依据</span><small>每个结论都能回到公告原文</small></div></div>
+    ${KAOYAN_CASE.sources
+      .map(
+        (source, index) => `<article class="wb-source-card">
+      <span class="wb-source-index">${String(index + 1).padStart(2, '0')}</span>
+      <div><b>${escapeHtml(source.title)}</b><p>“${escapeHtml(source.quote)}”</p><small>陕西省教育考试院 · 报考点公告</small></div>
+    </article>`,
+      )
+      .join('')}
+  </section>`
+}
+
+function centerPanel() {
+  if (ui.centerTab === 'materials') return materialsPanel()
+  if (ui.centerTab === 'dag') return dagSvg()
+  if (ui.centerTab === 'attachments') return attachmentsPanel()
+  if (ui.centerTab === 'source') return sourcesPanel()
+  return overviewPanel()
+}
+
+function rightRail() {
+  return `<aside class="wb-right-rail">
+    <section class="wb-agent-panel">
+      <div class="wb-agent-head"><div><span class="wb-agent-pulse"></span><b>Agent</b><small>正在处理当前事项</small></div><button class="wb-icon-btn" type="button" data-help aria-label="Agent 使用说明">?</button></div>
+      <div class="wb-agent-tabs" role="tablist" aria-label="Agent 面板">
+        <button type="button" data-right-tab="trace" aria-selected="${ui.rightTab === 'trace'}" class="${ui.rightTab === 'trace' ? 'is-active' : ''}">轨迹</button>
+        <button type="button" data-right-tab="pending" aria-selected="${ui.rightTab === 'pending'}" class="${ui.rightTab === 'pending' ? 'is-active' : ''}">待确认<span class="wb-red-dot">${ui.pending.size}</span></button>
+        <button type="button" data-right-tab="calendar" aria-selected="${ui.rightTab === 'calendar'}" class="${ui.rightTab === 'calendar' ? 'is-active' : ''}">日历</button>
+      </div>
+      <div class="wb-agent-content">${rightContent()}</div>
+    </section>
+    ${copilotPanel()}
+  </aside>`
+}
+
+function rightContent() {
+  if (ui.rightTab === 'pending') return pendingPanel()
+  if (ui.rightTab === 'calendar') return calendarPanel()
+  return tracePanel()
+}
+
+function tracePanel() {
+  return `<div class="wb-trace-list">
+    ${KAOYAN_CASE.trace
+      .map(
+        (
+          item,
+          index,
+        ) => `<details class="wb-trace-item ${item.status === 'pending' ? 'is-pending' : ''}" ${index < 3 ? 'open' : ''}>
+      <summary><span class="wb-trace-state">${item.status === 'done' ? '✓' : '…'}</span><span class="wb-trace-title">${escapeHtml(item.title)}</span><span class="wb-trace-time">${escapeHtml(item.duration)}</span></summary>
+      <p>${escapeHtml(item.detail)}</p>
+    </details>`,
+      )
+      .join('')}
+  </div>`
+}
+
+function pendingPanel() {
+  const items = KAOYAN_CASE.pending.filter((item) => ui.pending.has(item.id))
+  if (!items.length)
+    return '<div class="wb-empty-state"><span>✓</span><b>没有待确认事项</b><p>材料与字段均已核对。</p></div>'
+  return `<div class="wb-pending-list">
+    ${items
+      .map(
+        (item) => `<article class="wb-pending-card">
+      <div class="wb-pending-title"><span></span><b>${escapeHtml(item.title)}</b></div>
+      <p>${escapeHtml(item.message)}</p>
+      <button type="button" data-confirm-pending="${item.id}">${escapeHtml(item.action)} →</button>
+    </article>`,
+      )
+      .join('')}
+  </div>`
+}
+
+function calendarPanel() {
+  const highlighted = new Set([1, 3, 5, 9, 12, 19, 20, 25])
+  const startOffset = 2
+  const days = []
+  for (let i = 0; i < startOffset; i += 1) days.push('<span class="is-muted"></span>')
+  for (let day = 1; day <= 31; day += 1) {
+    const event = highlighted.has(day)
+    days.push(
+      `<button type="button" class="${event ? 'has-event' : ''} ${day === 29 ? 'is-today' : ''}" data-calendar-day="${day}"><span>${day}</span>${event ? '<i></i>' : ''}</button>`,
+    )
+  }
+  return `<div class="wb-mini-calendar">
+    <div class="wb-calendar-head"><button type="button" aria-label="上个月">‹</button><b>2026年12月</b><button type="button" aria-label="下个月">›</button></div>
+    <div class="wb-calendar-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+    <div class="wb-calendar-grid">${days.join('')}</div>
+    <div class="wb-calendar-note"><span></span>12月3日 17:00 报考点材料核对截止</div>
+  </div>`
+}
+
+function copilotPanel() {
+  return `<section class="wb-copilot-panel">
+    <div class="wb-copilot-head"><div class="wb-copilot-avatar">AI</div><div><b>Copilot</b><small>当前事项导航</small></div><span class="wb-live-pill"><i></i>在线</span></div>
+    <div class="wb-chat-message" aria-live="polite">${escapeHtml(ui.copilotMessage)}</div>
+    <div class="wb-quick-questions">
+      <button type="button" data-copilot="materials">材料表在哪里？</button>
+      <button type="button" data-copilot="missing">为什么缺成绩单？</button>
+      <button type="button" data-copilot="next">下一步先做什么？</button>
+      <button type="button" data-copilot="attachment">报名表怎么下载？</button>
+    </div>
+    <form class="wb-chat-form" id="wbChatForm">
+      <input id="wbChatInput" type="text" aria-label="向 Copilot 提问" placeholder="问问当前事项…">
+      <button type="submit" aria-label="发送">↑</button>
+    </form>
+  </section>`
+}
+
+function render() {
+  if (!rootRef) return
+  rootRef.innerHTML = `<div class="wb-app">
+    <header class="wb-topbar">
+      <button class="wb-brand" type="button" data-nav="home"><span class="wb-brand-mark">不</span><span><b>不漏办</b><small>Triple Y 工作台</small></span></button>
+      <nav class="wb-nav" aria-label="主导航">
+        <button type="button" class="is-active" data-nav="home">工作台</button>
+        <button type="button" data-nav="tasks">我的任务</button>
+        <button type="button" data-nav="materials">材料库</button>
+        <button type="button" data-nav="calendar">日历</button>
+      </nav>
+      <div class="wb-top-actions">
+        <span class="wb-demo-label"><i></i>考研主案例</span>
+        <button class="wb-btn wb-btn-ghost" type="button" data-nav="new">＋ 新建</button>
+        <button class="wb-user-button" type="button" data-user aria-label="个人中心">TY</button>
+      </div>
+    </header>
+    <div class="wb-layout">
+      ${leftRail()}
+      <main class="wb-main">
+        <div class="wb-hero-grid">${composer()}${nextActionCard()}</div>
+        ${caseHeader()}
+        ${centerTabs()}
+        <div class="wb-center-content" id="wbCenterContent">${centerPanel()}</div>
+      </main>
+      ${rightRail()}
+    </div>
+  </div>`
+  bind()
+}
+
+function bind() {
+  if (!rootRef) return
+  rootRef.querySelectorAll('[data-center-tab]').forEach((button) => {
+    button.onclick = () => {
+      ui.centerTab = button.dataset.centerTab
+      ui.highlightedMaterial = ''
+      ui.highlightedAttachment = ''
+      render()
+      scrollCenter()
+    }
+  })
+  rootRef.querySelectorAll('[data-right-tab]').forEach((button) => {
+    button.onclick = () => {
+      ui.rightTab = button.dataset.rightTab
+      render()
+    }
+  })
+  rootRef.querySelectorAll('[data-nav]').forEach((button) => {
+    button.onclick = () => handleNav(button.dataset.nav)
+  })
+  rootRef.querySelectorAll('[data-next-action]').forEach((button) => {
+    button.onclick = () => jumpTo('materials', KAOYAN_CASE.nextAction.materialId)
+  })
+  rootRef.querySelectorAll('[data-material]').forEach((button) => {
+    button.onclick = () => jumpTo('materials', button.dataset.material)
+  })
+  rootRef.querySelectorAll('[data-material-action]').forEach((button) => {
+    button.onclick = () => handleMaterialAction(button.dataset.materialAction)
+  })
+  rootRef.querySelectorAll('[data-download]').forEach((button) => {
+    button.onclick = () => downloadTemplate(button.dataset.download)
+  })
+  rootRef.querySelectorAll('[data-source]').forEach((button) => {
+    button.onclick = () => openSource(button.dataset.source)
+  })
+  rootRef.querySelectorAll('[data-attachment-action]').forEach((button) => {
+    button.onclick = () => handleAttachmentAction(button.dataset.attachmentAction, button.dataset.attachment)
+  })
+  rootRef.querySelectorAll('[data-node]').forEach((node) => {
+    const open = () => {
+      ui.selectedNode = node.dataset.node
+      render()
+    }
+    node.addEventListener('click', open)
+    node.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        open()
+      }
+    })
+  })
+  rootRef.querySelectorAll('[data-confirm-pending]').forEach((button) => {
+    button.onclick = () => {
+      ui.pending.delete(button.dataset.confirmPending)
+      ui.copilotMessage = '已记录确认结果。当前只剩一项材料需要补齐。'
+      showToast('确认已保存', 'success')
+      render()
+    }
+  })
+  rootRef.querySelectorAll('[data-copilot]').forEach((button) => {
+    button.onclick = () => runCopilot(button.dataset.copilot)
+  })
+  const chatForm = rootRef.querySelector('#wbChatForm')
+  if (chatForm) {
+    chatForm.onsubmit = (event) => {
+      event.preventDefault()
+      const input = rootRef.querySelector('#wbChatInput')
+      const value = input.value.trim()
+      if (!value) return
+      const key = /下载|附件|报名表/.test(value)
+        ? 'attachment'
+        : /缺|成绩单|材料/.test(value)
+          ? 'missing'
+          : /下一步|先做|卡/.test(value)
+            ? 'next'
+            : 'materials'
+      runCopilot(key)
+    }
+  }
+  rootRef.querySelectorAll('[data-load-case]').forEach((button) => {
+    button.onclick = () => {
+      ui.centerTab = 'overview'
+      ui.copilotMessage = '考研主案例已载入。当前建议先完成网上报名。'
+      render()
+      showToast('已切换到考研主案例')
+    }
+  })
+  rootRef.querySelectorAll('[data-demo-url]').forEach((button) => {
+    button.onclick = () => {
+      ui.input = 'https://www.sneea.cn/ptgk/2027-kaoyan-notice.html'
+      ui.linkPreview = true
+      render()
+      rootRef.querySelector('#wbInput')?.focus()
+    }
+  })
+  const input = rootRef.querySelector('#wbInput')
+  if (input) {
+    input.oninput = (event) => {
+      ui.input = event.target.value
+      clearTimeout(urlInputTimer)
+      urlInputTimer = setTimeout(() => {
+        const next = /^https?:\/\/\S+/i.test(ui.input.trim())
+        if (next !== ui.linkPreview) {
+          ui.linkPreview = next
+          render()
+          rootRef.querySelector('#wbInput')?.focus()
+        }
+      }, 320)
+    }
+  }
+  rootRef.querySelectorAll('[data-analyze]').forEach((button) => {
+    button.onclick = () => runAnalysis(ui.linkPreview ? 'url' : 'text')
+  })
+  rootRef.querySelectorAll('[data-read-url]').forEach((button) => {
+    button.onclick = () => runAnalysis('url')
+  })
+  rootRef.querySelectorAll('[data-upload-hint]').forEach((button) => {
+    button.onclick = () => showToast('截图和 PDF 上传会在下一步接入；当前可直接查看考研案例')
+  })
+  rootRef.querySelectorAll('[data-voice]').forEach((button) => {
+    button.addEventListener('pointerdown', startVoice)
+    button.addEventListener('pointerup', finishVoice)
+    button.addEventListener('pointerleave', finishVoice)
+  })
+  rootRef.querySelectorAll('[data-voice-retry]').forEach((button) => {
+    button.onclick = () => {
+      ui.voiceState = 'idle'
+      ui.voiceNote = ''
+      render()
+    }
+  })
+  rootRef.querySelectorAll('[data-focus-input]').forEach((button) => {
+    button.onclick = () => {
+      ui.voiceState = 'idle'
+      render()
+      rootRef.querySelector('#wbInput')?.focus()
+    }
+  })
+  rootRef.querySelectorAll('[data-open-calendar]').forEach((button) => {
+    button.onclick = () => {
+      ui.rightTab = 'calendar'
+      render()
+      rootRef.querySelector('.wb-agent-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  })
+  rootRef.querySelectorAll('[data-placeholder-case]').forEach((button) => {
+    button.onclick = () => showToast('该事项为辅助示例，当前演示聚焦考研报名')
+  })
+  rootRef.querySelectorAll('[data-case-more]').forEach((button) => {
+    button.onclick = () => showToast('更多操作：导出材料表、复制事项编号、归档')
+  })
+  rootRef.querySelectorAll('[data-user]').forEach((button) => {
+    button.onclick = () => showToast('个人中心：Triple Y 演示账号')
+  })
+  rootRef.querySelectorAll('[data-help]').forEach((button) => {
+    button.onclick = openHelp
+  })
+  rootRef.querySelectorAll('[data-calendar-day]').forEach((button) => {
+    button.onclick = () => {
+      const day = button.dataset.calendarDay
+      showToast(day === '3' ? '12月3日：报考点材料核对截止' : `12月${day}日没有阻断性事项`)
+    }
+  })
+}
+
+function handleNav(nav) {
+  if (nav === 'home') {
+    ui.centerTab = 'overview'
+    ui.rightTab = 'trace'
+    render()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
+  if (nav === 'tasks' || nav === 'materials') {
+    jumpTo('materials')
+    return
+  }
+  if (nav === 'calendar') {
+    ui.rightTab = 'calendar'
+    render()
+    rootRef.querySelector('.wb-agent-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    return
+  }
+  if (nav === 'new') {
+    ui.input = ''
+    ui.linkPreview = false
+    render()
+    rootRef.querySelector('#wbInput')?.focus()
+  }
+}
+
+function runCopilot(key) {
+  const action = COPILOT_ACTIONS[key] || COPILOT_ACTIONS.materials
+  ui.copilotMessage = action.response
+  ui.centerTab = action.panel
+  if (action.panel === 'materials') ui.highlightedMaterial = action.highlight
+  if (action.panel === 'attachments') ui.highlightedAttachment = action.highlight
+  if (action.panel === 'dag') ui.selectedNode = action.highlight
+  render()
+  if (action.panel !== 'dag') scrollCenter()
+  requestAnimationFrame(() =>
+    rootRef.querySelector('.is-highlighted')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+  )
+}
+
+function jumpTo(panel, highlight = '') {
+  ui.centerTab = panel
+  ui.highlightedMaterial = panel === 'materials' ? highlight : ''
+  ui.highlightedAttachment = panel === 'attachments' ? highlight : ''
+  render()
+  scrollCenter()
+  requestAnimationFrame(() =>
+    rootRef.querySelector('.is-highlighted')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
+  )
+}
+
+function scrollCenter() {
+  rootRef.querySelector('.wb-center-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+function runAnalysis(source) {
+  if (ui.analyzing) return
+  ui.analyzing = true
+  ui.analysisStep = 0
+  ui.copilotMessage =
+    source === 'url' ? '正在读取网页并发现附件，稍后会把卡点整理出来。' : '正在整理通知，稍后会把卡点整理出来。'
+  render()
+  clearInterval(analysisTimer)
+  analysisTimer = setInterval(() => {
+    ui.analysisStep += 1
+    if (ui.analysisStep > 3) {
+      clearInterval(analysisTimer)
+      ui.analyzing = false
+      ui.analysisStep = -1
+      ui.centerTab = 'overview'
+      ui.copilotMessage = '已整理完成。当前最优先的是完成网上报名，我已经把卡点写进依赖图。'
+      render()
+      showToast('已生成考研报名主案例', 'success')
+      return
+    }
+    render()
+  }, 550)
+}
+
+function startVoice() {
+  if (ui.voiceState === 'recording' || ui.voiceState === 'transcribing') return
+  ui.voiceState = 'recording'
+  ui.voiceNote = ''
+  render()
+}
+
+function finishVoice() {
+  if (ui.voiceState !== 'recording') return
+  ui.voiceState = 'transcribing'
+  render()
+  clearTimeout(voiceTimer)
+  voiceTimer = setTimeout(() => {
+    if (!navigator.onLine) {
+      ui.voiceState = 'error'
+    } else {
+      ui.input = VOICE_TRANSCRIPT
+      ui.linkPreview = false
+      ui.voiceState = 'success'
+      ui.voiceNote = '已识别为 1 条考研报名通知。'
+      ui.copilotMessage = '语音已转成文字。你可以直接开始整理，或者继续修改。'
+    }
+    render()
+  }, 850)
+}
+
+function handleMaterialAction(id) {
+  const material = KAOYAN_CASE.materials.find((item) => item.id === id)
+  if (!material) return
+  if (material.status === 'missing' && material.template) {
+    downloadTemplate(id)
+    return
+  }
+  if (material.status === 'blocked') {
+    ui.centerTab = 'dag'
+    ui.selectedNode = 'confirmation'
+    render()
+    scrollCenter()
+    return
+  }
+  if (material.status === 'confirm') {
+    ui.rightTab = 'pending'
+    render()
+    showToast('已定位到待确认事项')
+    return
+  }
+  showToast(`${material.name}已打开`)
+}
+
+function downloadTemplate(id) {
+  const material = KAOYAN_CASE.materials.find((item) => item.id === id)
+  if (!material) return
+  const name = material.template || `${material.name}.txt`
+  if (name.includes('学籍')) {
+    showToast('该文件仅提供原链接，请前往学信网下载')
+    return
+  }
+  const content = `${material.name}\n\n这是 Triple Y 演示下载文件。\n来源：${material.source}`
+  const blob = new Blob([`\uFEFF${content}`], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name.replace(/\.pdf$/i, '.txt')
+  anchor.click()
+  URL.revokeObjectURL(url)
+  showToast('模板已下载', 'success')
+}
+
+function openSource(source) {
+  let mask = document.getElementById('wbSourceMask')
+  if (!mask) {
+    mask = document.createElement('div')
+    mask.id = 'wbSourceMask'
+    mask.className = 'mask'
+    mask.innerHTML = `<div class="modal wb-source-modal">
+      <div class="modal-kicker">原文依据</div>
+      <h3>公告中的依据</h3>
+      <div class="wb-source-quote" id="wbSourceQuote"></div>
+      <div class="modal-foot"><button class="btn btn-primary" id="wbSourceClose" type="button">我知道了</button></div>
+    </div>`
+    document.body.appendChild(mask)
+    mask.querySelector('#wbSourceClose').onclick = () => closeModal(mask)
+  }
+  const sourceItem =
+    KAOYAN_CASE.sources.find((item) => item.title.includes(source) || item.quote.includes(source)) ||
+    KAOYAN_CASE.sources[0]
+  mask.querySelector('#wbSourceQuote').innerHTML =
+    `<b>${escapeHtml(sourceItem.title)}</b><p>“${escapeHtml(sourceItem.quote)}”</p><small>${escapeHtml(KAOYAN_CASE.source)}</small>`
+  openModal(mask, { initialFocus: '#wbSourceClose' })
+}
+
+function handleAttachmentAction(action, id) {
+  const attachment = KAOYAN_CASE.attachments.find((item) => item.id === id)
+  if (!attachment) return
+  if (action === 'download') {
+    if (attachment.status === '仅原链接') {
+      showToast('该附件仅提供原链接')
+      return
+    }
+    const blob = new Blob([`${attachment.name}\n\nTriple Y 演示附件`], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = `${attachment.name}.txt`
+    anchor.click()
+    URL.revokeObjectURL(url)
+    showToast('附件已下载', 'success')
+    return
+  }
+  if (action === 'preview') {
+    openAttachmentPreview(attachment)
+    return
+  }
+  if (action === 'library') {
+    showToast('已加入材料库', 'success')
+    return
+  }
+  ui.copilotMessage = `正在解析 ${attachment.name}。解析完成后会更新材料状态。`
+  showToast('已开始解析附件')
+  render()
+}
+
+function openAttachmentPreview(attachment) {
+  let mask = document.getElementById('wbAttachmentMask')
+  if (!mask) {
+    mask = document.createElement('div')
+    mask.id = 'wbAttachmentMask'
+    mask.className = 'mask'
+    mask.innerHTML = `<div class="modal wb-preview-modal">
+      <div class="modal-kicker">附件预览</div>
+      <h3 id="wbPreviewTitle"></h3>
+      <div class="wb-preview-paper" id="wbPreviewBody"></div>
+      <div class="modal-foot"><button class="btn btn-primary" id="wbPreviewClose" type="button">关闭</button></div>
+    </div>`
+    document.body.appendChild(mask)
+    mask.querySelector('#wbPreviewClose').onclick = () => closeModal(mask)
+  }
+  mask.querySelector('#wbPreviewTitle').textContent = attachment.name
+  mask.querySelector('#wbPreviewBody').innerHTML =
+    `<div class="wb-mini-doc-head">2027 考研报名材料</div><p>${attachment.name}</p><span>来源：${escapeHtml(attachment.source)}</span><div class="wb-doc-line"></div><div class="wb-doc-line short"></div><div class="wb-doc-line"></div>`
+  openModal(mask, { initialFocus: '#wbPreviewClose' })
+}
+
+function openHelp() {
+  let mask = document.getElementById('wbHelpMask')
+  if (!mask) {
+    mask = document.createElement('div')
+    mask.id = 'wbHelpMask'
+    mask.className = 'mask'
+    mask.innerHTML = `<div class="modal wb-help-modal">
+      <div class="modal-kicker">快速上手</div>
+      <h3>从通知到下一步，只需三步</h3>
+      <ol class="wb-help-list">
+        <li><b>输入通知或链接</b><span>可以粘贴文字、导入网页，也可以按住说话。</span></li>
+        <li><b>看下一步和卡点</b><span>首屏只给你一个主动作，点击直接跳到对应材料。</span></li>
+        <li><b>问 Copilot</b><span>它会打开材料、附件或 DAG，并高亮相关字段。</span></li>
+      </ol>
+      <div class="modal-foot"><button class="btn btn-primary" id="wbHelpClose" type="button">开始使用</button></div>
+    </div>`
+    document.body.appendChild(mask)
+    mask.querySelector('#wbHelpClose').onclick = () => closeModal(mask)
+  }
+  openModal(mask, { initialFocus: '#wbHelpClose' })
+}
+
+export function renderWorkbench(mount) {
+  rootRef = mount
+  if (!bound) {
+    bound = true
+    window.addEventListener('online', () => {
+      if (ui.voiceState === 'error') {
+        ui.voiceState = 'idle'
+        render()
+      }
+    })
+  }
+  render()
+}

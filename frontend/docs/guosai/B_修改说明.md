@@ -1,0 +1,54 @@
+# B 修改说明
+
+## 修改目标
+
+将原“通知转任务”首页升级为国赛演示工作台，重点解决首屏下一步、材料操作、DAG 卡点、Agent 轨迹、Copilot 跳转和语音输入展示。
+
+## 修改文件
+
+- `frontend/index.html`：更新标题、主题色和页面描述。
+- `frontend/src/main.js`：切换为国赛工作台入口，开屏缩短到 420ms。
+- `frontend/src/components/Workbench.js`：新增三栏工作台、交互和状态管理。
+- `frontend/src/guosaiMock.js`：新增考研报名主案例、DAG、材料、附件、Agent、Copilot 数据。
+- `frontend/src/workbench.css`：新增工作台视觉、状态、响应式和可访问性样式。
+- `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
+- `frontend/docs/guosai/screenshots/`：8 张 1920/390 演示截图。
+
+原有 `InputPanel`、`Calendar`、`TaskList`、`CheckForm`、`ModeCard` 等组件未删除，保留后端联调后的复用入口。
+
+## 已实现
+
+- 三栏工作台壳。
+- 首屏“下一步”卡片，点击打开材料表并高亮。
+- 考研报名主案例。
+- SVG DAG，支持节点状态和点击详情。
+- 材料表、附件 Tab 和模板下载。
+- Agent 轨迹、待确认、日历。
+- Copilot 快捷问题、面板跳转和字段高亮。
+- URL 自动识别、网页预览和读取进度。
+- 单轮语音输入：录音中、转写中、成功插入、失败恢复。
+- 384px 单列布局和三档桌面布局。
+
+## 验证结果
+
+- `npm run typecheck`：通过。
+- `npm run lint`：通过。
+- `npm run test`：29/29 通过。
+- `npm run build`：通过。
+- 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
+- 页面运行期间 Console 错误为 0。
+- 交互检查：
+  - 下一步 → 材料表 → 高亮考研报名表：通过。
+  - Copilot 下载报名表 → 附件 Tab → 高亮附件：通过。
+  - DAG 点击网上确认节点 → 显示卡点：通过。
+  - URL 输入 → 网页预览 → 读取按钮：通过。
+  - 按住语音 → 松开转写 → 插入输入框：通过。
+  - 待确认处理：2 项降为 1 项：通过。
+
+## 待联调
+
+- `/api/url/preview`、`/api/analyze-url`：当前使用 mock 预览和四阶段进度。
+- `/api/attachments/{id}/download|parse`：当前下载为演示文件，解析为前端反馈。
+- `/api/asr`：当前使用前端演示转写，失败状态和恢复入口已就位。
+- `/api/dag/check`、`/api/assistant`：当前使用本地考研案例和 Copilot 动作映射。
+- 材料状态、日期和附件地址需要在后端接口接通后替换为真实响应。

@@ -79,8 +79,10 @@ from log_redaction import install as install_log_redaction  # noqa: E402
 from url_preview import URLPreviewError, preview_url  # noqa: E402
 from attachment_store import register as register_attachments, get as get_attachment  # noqa: E402
 from attachment_tools import AttachmentToolError, download_attachment, parse_attachment  # noqa: E402
-from dag_checker import check_dag  # noqa: E402
+from attachment_mapping import map_attachments_to_materials  # noqa: E402
+from dag_checker import check_dag, attach_dag  # noqa: E402
 from asr import ASRError, MAX_AUDIO_BYTES, transcribe_audio  # noqa: E402
+from assistant import answer as assistant_answer  # noqa: E402
 
 install_log_redaction()
 
@@ -230,6 +232,11 @@ class DagCheckRequest(BaseModel):
     done_node_ids: Optional[List[str]] = None
 
 
+class AssistantRequest(BaseModel):
+    question: str = ""
+    context: Dict[str, Any] = {}
+
+
 class AnalyzeResponse(BaseModel):
     success: bool
     data: Optional[dict] = None
@@ -266,8 +273,6 @@ def _ensure_sources(data):
     """补齐 simple Matter 的聚合 sources；不改变 A 的 mode/material/step 字段。"""
     if not isinstance(data, dict):
         return data
-    if data.get("sources"):
-        return data
     quotes = []
     deadline = data.get("deadline") or {}
     if isinstance(deadline, dict):
@@ -281,7 +286,7 @@ def _ensure_sources(data):
                 quotes.append(quote)
     if quotes:
         data["sources"] = [{"quote": q, "page": None} for q in quotes]
-    return data
+    return attach_dag(data)
 
 
 def _analyze_with_fallback(text: str) -> dict:
@@ -443,9 +448,11 @@ def analyze_url(req: AnalyzeUrlRequest):
         "fetched_at": data.get("fetched_at"),
         "content_hash": hashlib.sha256(combined.encode("utf-8")).hexdigest(),
     }
+    matter = map_attachments_to_materials(result.get("data"), data["attachments"])
+    mapped_attachments = matter.get("attachments") if isinstance(matter, dict) else data["attachments"]
     return {
         "success": True,
-        "data": {"matter": result.get("data"), "source_meta": source_meta, "attachments": data["attachments"]},
+        "data": {"matter": matter, "source_meta": source_meta, "attachments": mapped_attachments},
         "error": None,
     }
 
@@ -488,6 +495,19 @@ def dag_check(req: DagCheckRequest):
     except Exception:
         logger.exception("request_id=%s DAG 校验异常", current_request_id())
         return _fail("DAG 校验失败，请稍后重试", code="DAG_CHECK_FAILED", stage="dag", retryable=True)
+
+
+@app.post("/api/assistant", response_model=AnalyzeResponse)
+def assistant(req: AssistantRequest):
+    """产品 Copilot：只读回答 + 页面跳转/高亮动作，不修改数据。"""
+    question = (req.question or "").strip()
+    if not question:
+        return _fail("问题不能为空", code="ASSISTANT_EMPTY", stage="assistant")
+    try:
+        return {"success": True, "data": assistant_answer(question, req.context or {}), "error": None}
+    except Exception:
+        logger.exception("request_id=%s Copilot 异常", current_request_id())
+        return _fail("助手暂时不可用，请改用页面入口", code="ASSISTANT_FAILED", stage="assistant", retryable=True)
 
 
 @app.post("/api/asr", response_model=AnalyzeResponse)

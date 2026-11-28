@@ -95,7 +95,7 @@ POST /api/attachments/{attachment_id}/parse
 }
 ```
 
-返回 `is_valid / violations / next_action`，规则包括 `node_coverage`、`dependency_closure`、`temporal_constraint`。当前 `backend/dag_checker.py` 是 C 侧适配器；A 提供最终算法后直接替换实现，HTTP 契约不变。
+返回 `is_valid / nodes / edges / violations / next_action`，规则包括 `node_coverage`、`dependency_closure`、`temporal_constraint`。签名为 `check_dag(matter, done_node_ids, now=None)`；`nodes / edges` 供前端画图。node_coverage 检查 required 节点未完成，temporal 支持 `not_before / due_at / min_wait_seconds`。`backend/dag_checker.py` 已合并 A 的正式实现。
 
 ### 1.5 `POST /api/asr`
 
@@ -110,7 +110,11 @@ field: audio
 {"success": true, "data": {"transcript": "请帮我看看这个考研报名通知"}, "error": null}
 ```
 
-音频不落盘、不记录原文。支持 WAV / MP3 / M4A / WebM / OGG，单文件 ≤10MB。未配置 `ASR_API_KEY` 时返回 `ASR_NOT_CONFIGURED`；本地演示可设置 `ASR_MOCK_TRANSCRIPT`。
+音频不落盘、不记录原文。支持 WAV / MP3 / M4A / WebM / OGG，单文件 ≤10MB。未配置 `ASR_API_KEY` 时返回 `ASR_NOT_CONFIGURED`；12/3 演示设置 `ASR_MOCK_TRANSCRIPT`，前端保留“改用文字”兜底。接口保持 OpenAI-compatible，不写死 Key。
+
+### 1.6 `POST /api/assistant`
+
+请求 `{ "question": "...", "context": {...} }`。只读 Copilot 返回 `answer / citations / actions / found / suggested_questions`，不修改 Matter 或任务数据。
 
 ## 2. 给 B 的 Mock JSON
 
@@ -204,14 +208,17 @@ http://127.0.0.1:8000/demo/notice/考研报名
 smoke_test_url_preview.py: 10/10
 smoke_test_attachments.py: 4/4
 smoke_test_dag.py: 5/5
+test_dag_national.py: 12/12
+smoke_test_attachment_mapping.py: 2/2
+smoke_test_assistant.py: 6/6
 smoke_test_asr.py: 4/4
 ```
 
-已覆盖：URL 协议/私网/metadata 拒绝、正文与附件发现、DOCX/XLSX/PDF 本地解析、DAG 五类规则、ASR mock/格式/空音频/大小限制。
+已覆盖：URL 协议/私网/metadata 拒绝、正文与附件发现、DOCX/XLSX/PDF 本地解析、DAG 12 类正式规则、附件↔材料映射、Copilot 只读回答、ASR mock/格式/空音频/大小限制。
 
 ## 7. 当前未完成
 
 - 真实公网站点的附件 404、防盗链、重定向和超时兼容性还需补测。
-- ASR 真实服务需要 A 确认最终 provider/模型和 Key；当前通过 `ASR_MOCK_TRANSCRIPT` 支持本地演示。
-- DAG 目前是 C 侧适配器，等待 A 的最终 `dag_checker` 规则替换。
+- 12/3 演示使用 `ASR_MOCK_TRANSCRIPT`；真实 ASR provider/Key/model 等 A 确认后再接。
+- A 的 DAG 已合并；后续只按 A 的反馈补站点/样例兼容性。
 - 与 B 的真实前端联调、最终页面和 12/03 接口冻结待完成。

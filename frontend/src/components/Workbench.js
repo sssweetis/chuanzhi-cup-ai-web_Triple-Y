@@ -19,8 +19,10 @@ const DAG_POS = {
 }
 
 const ui = {
+  module: 'workspace',
   centerTab: 'overview',
   rightTab: 'trace',
+  taskFilter: 'all',
   selectedNode: 'registration',
   highlightedMaterial: '',
   highlightedAttachment: '',
@@ -337,6 +339,153 @@ function sourcesPanel() {
   </section>`
 }
 
+function moduleHeader(kicker, title, description, extra = '') {
+  return `<section class="wb-module-header">
+    <div>
+      <span>${escapeHtml(kicker)}</span>
+      <h2>${escapeHtml(title)}</h2>
+      <p>${escapeHtml(description)}</p>
+    </div>
+    ${extra}
+  </section>`
+}
+
+function taskStatusLabel(status) {
+  if (status === 'active') return '可做'
+  if (status === 'blocked') return '被阻塞'
+  if (status === 'missing') return '缺失'
+  if (status === 'done') return '已完成'
+  return status
+}
+
+function tasksModule() {
+  const tasks = KAOYAN_CASE.dag.nodes
+    .filter((node) => node.id !== 'eligibility')
+    .map((node) => ({
+      ...node,
+      action:
+        node.status === 'active'
+          ? '立即执行'
+          : node.status === 'blocked'
+            ? '查看卡点'
+            : node.status === 'missing'
+              ? '去准备'
+              : '查看详情',
+    }))
+  const filters = [
+    ['all', '全部'],
+    ['active', '可做'],
+    ['blocked', '被阻塞'],
+    ['missing', '缺失'],
+    ['done', '已完成'],
+  ]
+  const visible = ui.taskFilter === 'all' ? tasks : tasks.filter((task) => task.status === ui.taskFilter)
+  return `${moduleHeader(
+    '我的任务',
+    '考研报名与材料核对',
+    '按依赖关系排序。被阻塞的任务必须优先处理前置事项。',
+    '<button class="wb-btn wb-btn-primary" type="button" data-nav="new">＋ 新建事项</button>',
+  )}
+  <section class="wb-module-panel">
+    <div class="wb-module-stats">
+      <div><span>待推进</span><b>4</b><small>其中 1 项可立即执行</small></div>
+      <div><span>被阻塞</span><b class="is-amber">3</b><small>等待网上报名完成</small></div>
+      <div><span>待确认</span><b class="is-red">2</b><small>考生类型和证件照</small></div>
+      <div><span>截止时间</span><b>12.03</b><small>17:00 前完成核对</small></div>
+    </div>
+    <div class="wb-filter-row">
+      ${filters
+        .map(
+          ([key, label]) =>
+            `<button type="button" data-task-filter="${key}" class="${ui.taskFilter === key ? 'is-active' : ''}">${label}</button>`,
+        )
+        .join('')}
+    </div>
+    <div class="wb-task-table">
+      ${visible
+        .map(
+          (task, index) => `<button type="button" class="wb-task-table-row" data-module-task="${task.id}">
+            <span class="wb-task-order">${String(index + 1).padStart(2, '0')}</span>
+            <span class="wb-task-table-copy"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.detail)}</small></span>
+            <span class="wb-status ${statusClass(task.status)}">${taskStatusLabel(task.status)}</span>
+            <span class="wb-task-source">${escapeHtml(task.source)}</span>
+            <span class="wb-task-open">${escapeHtml(task.action)} →</span>
+          </button>`,
+        )
+        .join('')}
+      ${visible.length ? '' : '<div class="wb-module-empty">当前筛选下没有任务。</div>'}
+    </div>
+  </section>`
+}
+
+function materialsModule() {
+  return `${moduleHeader(
+    '材料库',
+    '考研报名材料',
+    '当前事项关联的全部材料。模板、附件和状态可直接操作。',
+    '<button class="wb-btn wb-btn-ghost" type="button" data-upload-hint>＋ 上传材料</button>',
+  )}
+  <div class="wb-module-content">${materialsPanel()}</div>
+  <section class="wb-library-extra">
+    <div class="wb-panel-title"><div><span>材料库中的其他文件</span><small>与当前事项无关的文件不会参与核对</small></div></div>
+    <div class="wb-library-row"><span class="wb-file-badge">PDF</span><div><b>四级报名照片要求.pdf</b><small>其他考试 · 2026-10-12</small></div><span class="wb-status wb-status-ready">已归档</span></div>
+    <div class="wb-library-row"><span class="wb-file-badge is-doc">DOC</span><div><b>奖学金申请书模板.docx</b><small>奖学金 · 2026-10-08</small></div><span class="wb-status wb-status-ready">已归档</span></div>
+  </section>`
+}
+
+function bigCalendarDays() {
+  const eventMap = new Map([
+    [1, '网上报名开放'],
+    [3, '材料核对截止'],
+    [5, '网上确认开始'],
+    [9, '缴费提醒'],
+    [12, '准考证打印'],
+    [19, '考前提醒'],
+    [25, '考试第一天'],
+  ])
+  const cells = []
+  const startOffset = 2
+  for (let index = 0; index < startOffset; index += 1) cells.push('<div class="is-empty"></div>')
+  for (let day = 1; day <= 31; day += 1) {
+    const event = eventMap.get(day)
+    cells.push(`<button type="button" class="wb-big-calendar-day ${event ? 'has-event' : ''} ${day === 29 ? 'is-today' : ''}" data-calendar-day="${day}">
+      <span>${day}</span>
+      ${event ? `<small>${escapeHtml(event)}</small>` : ''}
+    </button>`)
+  }
+  return cells.join('')
+}
+
+function calendarModule() {
+  return `${moduleHeader(
+    '日历',
+    '2026 年 12 月',
+    '当前事项、考试节点和其他重要安排集中展示。',
+    '<button class="wb-btn wb-btn-primary" type="button" data-open-calendar>回到 Agent 日历</button>',
+  )}
+  <div class="wb-calendar-module-grid">
+    <section class="wb-big-calendar">
+      <div class="wb-big-calendar-head"><button type="button" aria-label="上个月">‹</button><b>2026年12月</b><button type="button" aria-label="下个月">›</button></div>
+      <div class="wb-big-calendar-week"><span>周日</span><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span></div>
+      <div class="wb-big-calendar-grid">${bigCalendarDays()}</div>
+    </section>
+    <section class="wb-agenda-panel">
+      <div class="wb-panel-title"><div><span>近期安排</span><small>按时间排序</small></div></div>
+      <div class="wb-agenda-item is-critical"><time>12月3日</time><div><b>考研材料核对截止</b><small>17:00 · 网上确认前置</small></div></div>
+      <div class="wb-agenda-item"><time>12月5日</time><div><b>网上确认开始</b><small>需要报名号和身份证</small></div></div>
+      <div class="wb-agenda-item"><time>12月9日</time><div><b>网上缴费提醒</b><small>确认通过后 24 小时内</small></div></div>
+      <div class="wb-agenda-item"><time>12月12日</time><div><b>准考证打印开放</b><small>以研招网通知为准</small></div></div>
+    </section>
+  </div>`
+}
+
+function moduleView() {
+  if (ui.module === 'tasks') return tasksModule()
+  if (ui.module === 'materials') return materialsModule()
+  if (ui.module === 'calendar') return calendarModule()
+  return ''
+}
+
 function centerPanel() {
   if (ui.centerTab === 'materials') return materialsPanel()
   if (ui.centerTab === 'dag') return dagSvg()
@@ -441,10 +590,10 @@ function render() {
     <header class="wb-topbar">
       <button class="wb-brand" type="button" data-nav="home"><span class="wb-brand-mark">不</span><span><b>不漏办</b><small>Triple Y 工作台</small></span></button>
       <nav class="wb-nav" aria-label="主导航">
-        <button type="button" class="is-active" data-nav="home">工作台</button>
-        <button type="button" data-nav="tasks">我的任务</button>
-        <button type="button" data-nav="materials">材料库</button>
-        <button type="button" data-nav="calendar">日历</button>
+        <button type="button" class="${ui.module === 'workspace' ? 'is-active' : ''}" data-nav="home">工作台</button>
+        <button type="button" class="${ui.module === 'tasks' ? 'is-active' : ''}" data-nav="tasks">我的任务</button>
+        <button type="button" class="${ui.module === 'materials' ? 'is-active' : ''}" data-nav="materials">材料库</button>
+        <button type="button" class="${ui.module === 'calendar' ? 'is-active' : ''}" data-nav="calendar">日历</button>
       </nav>
       <div class="wb-top-actions">
         <span class="wb-demo-label"><i></i>考研主案例</span>
@@ -455,10 +604,14 @@ function render() {
     <div class="wb-layout">
       ${leftRail()}
       <main class="wb-main">
-        <div class="wb-hero-grid">${composer()}${nextActionCard()}</div>
-        ${caseHeader()}
-        ${centerTabs()}
-        <div class="wb-center-content" id="wbCenterContent">${centerPanel()}</div>
+        ${
+          ui.module === 'workspace'
+            ? `<div class="wb-hero-grid">${composer()}${nextActionCard()}</div>
+              ${caseHeader()}
+              ${centerTabs()}
+              <div class="wb-center-content" id="wbCenterContent">${centerPanel()}</div>`
+            : `<div class="wb-module-view" id="wbCenterContent">${moduleView()}</div>`
+        }
       </main>
       ${rightRail()}
     </div>
@@ -606,9 +759,9 @@ function bind() {
   })
   rootRef.querySelectorAll('[data-open-calendar]').forEach((button) => {
     button.onclick = () => {
-      ui.rightTab = 'calendar'
+      ui.module = 'calendar'
       render()
-      rootRef.querySelector('.wb-agent-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
     }
   })
   rootRef.querySelectorAll('[data-placeholder-case]').forEach((button) => {
@@ -629,27 +782,54 @@ function bind() {
       showToast(day === '3' ? '12月3日：报考点材料核对截止' : `12月${day}日没有阻断性事项`)
     }
   })
+  rootRef.querySelectorAll('[data-task-filter]').forEach((button) => {
+    button.onclick = () => {
+      ui.taskFilter = button.dataset.taskFilter
+      render()
+    }
+  })
+  rootRef.querySelectorAll('[data-module-task]').forEach((button) => {
+    button.onclick = () => {
+      ui.module = 'workspace'
+      ui.centerTab = 'dag'
+      ui.selectedNode = button.dataset.moduleTask
+      render()
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  })
 }
 
 function handleNav(nav) {
   if (nav === 'home') {
+    ui.module = 'workspace'
     ui.centerTab = 'overview'
     ui.rightTab = 'trace'
     render()
     window.scrollTo({ top: 0, behavior: 'smooth' })
     return
   }
-  if (nav === 'tasks' || nav === 'materials') {
-    jumpTo('materials')
+  if (nav === 'tasks') {
+    ui.module = 'tasks'
+    render()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    return
+  }
+  if (nav === 'materials') {
+    ui.module = 'materials'
+    ui.highlightedMaterial = ''
+    render()
+    window.scrollTo({ top: 0, behavior: 'smooth' })
     return
   }
   if (nav === 'calendar') {
-    ui.rightTab = 'calendar'
+    ui.module = 'calendar'
     render()
-    rootRef.querySelector('.wb-agent-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    window.scrollTo({ top: 0, behavior: 'smooth' })
     return
   }
   if (nav === 'new') {
+    ui.module = 'workspace'
+    ui.centerTab = 'overview'
     ui.input = ''
     ui.linkPreview = false
     render()
@@ -660,6 +840,7 @@ function handleNav(nav) {
 function runCopilot(key) {
   const action = COPILOT_ACTIONS[key] || COPILOT_ACTIONS.materials
   ui.copilotMessage = action.response
+  ui.module = 'workspace'
   ui.centerTab = action.panel
   if (action.panel === 'materials') ui.highlightedMaterial = action.highlight
   if (action.panel === 'attachments') ui.highlightedAttachment = action.highlight
@@ -672,6 +853,7 @@ function runCopilot(key) {
 }
 
 function jumpTo(panel, highlight = '') {
+  ui.module = 'workspace'
   ui.centerTab = panel
   ui.highlightedMaterial = panel === 'materials' ? highlight : ''
   ui.highlightedAttachment = panel === 'attachments' ? highlight : ''

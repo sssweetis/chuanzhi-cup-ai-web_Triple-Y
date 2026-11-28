@@ -10,6 +10,13 @@
 
 首屏主动作固定为“下一步：先下载并填写考研报名表”。原因文案最多两行，超出省略；点击后直接打开材料表并高亮对应材料。
 
+顶部导航为四个独立页面：
+
+- 工作台：输入、下一步、当前事项与详情 Tabs。
+- 我的任务：按状态筛选的依赖任务列表。
+- 材料库：可操作材料表和归档文件。
+- 日历：大月历和近期安排。
+
 ## 主案例
 
 演示统一收窄到“2027 考研报名与报考点材料核对”：
@@ -78,6 +85,9 @@
 6. ![语音录制](screenshots/06-voice-recording-1920.png)
 7. ![移动端](screenshots/07-mobile-390.png)
 8. ![链接预览](screenshots/08-url-preview-1920.png)
+9. ![我的任务](screenshots/09-tasks-1920.png)
+10. ![材料库页面](screenshots/10-materials-page-1920.png)
+11. ![日历页面](screenshots/11-calendar-page-1920.png)
 
 ## Mock 边界
 

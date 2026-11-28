@@ -50,6 +50,14 @@ function loadStyle() {
   }
 }
 
+function loadAppearance() {
+  try {
+    return localStorage.getItem('triple-y-workbench-appearance') === 'night' ? 'night' : 'day'
+  } catch {
+    return 'day'
+  }
+}
+
 const ui = {
   module: 'workspace',
   centerTab: 'overview',
@@ -57,6 +65,7 @@ const ui = {
   taskFilter: 'all',
   style: loadStyle(),
   styleMenuOpen: false,
+  appearance: loadAppearance(),
   selectedNode: 'registration',
   highlightedMaterial: '',
   highlightedAttachment: '',
@@ -645,9 +654,17 @@ function stylePicker() {
   </div>`
 }
 
+function appearanceToggle() {
+  const isNight = ui.appearance === 'night'
+  return `<button class="wb-mode-toggle ${isNight ? 'is-night' : 'is-day'}" type="button" data-mode-toggle aria-label="${isNight ? '切换为白天模式' : '切换为夜间模式'}" title="${isNight ? '白天模式' : '夜间模式'}">
+    <span class="wb-mode-icon" aria-hidden="true"><i></i></span>
+    <span>${isNight ? '夜间' : '白天'}</span>
+  </button>`
+}
+
 function render() {
   if (!rootRef) return
-  rootRef.innerHTML = `<div class="wb-app wb-style-${ui.style}">
+  rootRef.innerHTML = `<div class="wb-app wb-style-${ui.style} wb-appearance-${ui.appearance}">
     <header class="wb-topbar">
       <button class="wb-brand" type="button" data-nav="home"><span class="wb-brand-mark">不</span><span><b>不漏办</b><small>Triple Y 工作台</small></span></button>
       <nav class="wb-nav" aria-label="主导航">
@@ -657,6 +674,7 @@ function render() {
         <button type="button" class="${ui.module === 'calendar' ? 'is-active' : ''}" data-nav="calendar">日历</button>
       </nav>
       <div class="wb-top-actions">
+        ${appearanceToggle()}
         ${stylePicker()}
         <span class="wb-demo-label"><i></i>考研主案例</span>
         <button class="wb-btn wb-btn-ghost" type="button" data-nav="new">＋ 新建</button>
@@ -705,6 +723,19 @@ function bind() {
       showToast('页面风格已切换', 'success')
     }
   })
+  const modeToggle = rootRef.querySelector('[data-mode-toggle]')
+  if (modeToggle) {
+    modeToggle.onclick = () => {
+      ui.appearance = ui.appearance === 'night' ? 'day' : 'night'
+      try {
+        localStorage.setItem('triple-y-workbench-appearance', ui.appearance)
+      } catch {
+        // 隐私模式下只在本次会话生效。
+      }
+      render()
+      showToast(ui.appearance === 'night' ? '已切换到夜间模式' : '已切换到白天模式', 'success')
+    }
+  }
   rootRef.querySelectorAll('[data-center-tab]').forEach((button) => {
     button.onclick = () => {
       ui.centerTab = button.dataset.centerTab

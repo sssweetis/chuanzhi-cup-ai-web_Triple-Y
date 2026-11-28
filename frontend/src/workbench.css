@@ -175,6 +175,50 @@ body {
   font-style: normal;
 }
 
+.wb-mode-toggle {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--wb-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--wb-ink-soft);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.wb-mode-toggle:hover {
+  border-color: #c9c4e8;
+  background: #faf9ff;
+}
+
+.wb-mode-icon {
+  position: relative;
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+}
+
+.wb-mode-icon i {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: #f1b94a;
+  box-shadow:
+    0 -7px 0 -6px #f1b94a,
+    0 7px 0 -6px #f1b94a,
+    7px 0 0 -6px #f1b94a,
+    -7px 0 0 -6px #f1b94a;
+}
+
+.wb-mode-toggle.is-night .wb-mode-icon i {
+  background: #d8dcf2;
+  box-shadow: inset -5px 0 #242b43;
+}
+
 .wb-style-aa {
   display: grid;
   width: 22px;
@@ -2610,34 +2654,34 @@ body {
 
 /* Clear professional: larger type and airier rhythm. */
 .wb-style-clear .wb-brand b {
-  font-size: 16px;
+  font-size: 18px;
 }
 
 .wb-style-clear .wb-brand small,
 .wb-style-clear .wb-nav button,
 .wb-style-clear .wb-style-trigger {
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .wb-style-clear .wb-eyebrow {
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .wb-style-clear .wb-composer-head p,
 .wb-style-clear .wb-case-title > p,
 .wb-style-clear .wb-summary-panel > p {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .wb-style-clear .wb-case-title h2 {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .wb-style-clear .wb-center-tabs button,
 .wb-style-clear .wb-task-copy b,
 .wb-style-clear .wb-task-table-copy b,
 .wb-style-clear .wb-library-row b {
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .wb-style-clear .wb-task-copy small,
@@ -2645,33 +2689,33 @@ body {
 .wb-style-clear .wb-case-item b,
 .wb-style-clear .wb-trace-title,
 .wb-style-clear .wb-chat-message {
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .wb-style-clear .wb-material-table,
 .wb-style-clear .wb-attachment-table {
-  font-size: 11.5px;
+  font-size: 12.5px;
 }
 
 .wb-style-clear .wb-material-table th,
 .wb-style-clear .wb-attachment-table th {
-  font-size: 10.5px;
+  font-size: 11.5px;
 }
 
 .wb-style-clear .wb-status,
 .wb-style-clear .wb-agent-tabs button,
 .wb-style-clear .wb-quick-questions button {
-  font-size: 10.5px;
+  font-size: 11px;
 }
 
 .wb-style-clear .wb-summary-metrics b,
 .wb-style-clear .wb-next-card strong {
-  font-size: 17px;
+  font-size: 21px;
 }
 
 .wb-style-clear .wb-panel-title span,
 .wb-style-clear .wb-module-stats b {
-  font-size: 14px;
+  font-size: 16px;
 }
 
 /* Grand presentation: larger headings, controls, and generous spacing. */
@@ -2714,30 +2758,30 @@ body {
 }
 
 .wb-style-grand .wb-eyebrow {
-  font-size: 23px;
+  font-size: 27px;
 }
 
 .wb-style-grand .wb-composer-head p {
-  font-size: 12.5px;
+  font-size: 14px;
 }
 
 .wb-style-grand .wb-case-title h2 {
-  font-size: 23px;
+  font-size: 27px;
 }
 
 .wb-style-grand .wb-summary-panel > p {
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.8;
 }
 
 .wb-style-grand .wb-next-card strong {
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .wb-style-grand .wb-next-reason,
 .wb-style-grand .wb-task-copy b,
 .wb-style-grand .wb-task-table-copy b {
-  font-size: 13.5px;
+  font-size: 15px;
 }
 
 .wb-style-grand .wb-center-tabs button,
@@ -2745,15 +2789,15 @@ body {
 .wb-style-grand .wb-chat-message,
 .wb-style-grand .wb-material-table,
 .wb-style-grand .wb-attachment-table {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .wb-style-grand .wb-summary-metrics b {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .wb-style-grand .wb-module-header h2 {
-  font-size: 28px;
+  font-size: 32px;
 }
 
 /* Focus contrast: dark navigation and side framing, brighter canvas. */
@@ -2836,7 +2880,7 @@ body {
 }
 
 .wb-style-focus .wb-eyebrow {
-  font-size: 20px;
+  font-size: 23px;
 }
 
 .wb-style-focus .wb-next-card {
@@ -2849,11 +2893,316 @@ body {
 .wb-style-focus .wb-task-table-copy b,
 .wb-style-focus .wb-trace-title,
 .wb-style-focus .wb-chat-message {
-  font-size: 12.5px;
+  font-size: 13.5px;
 }
 
 .wb-style-focus .wb-case-title h2 {
-  font-size: 21px;
+  font-size: 24px;
+}
+
+/* Day/night appearance is independent from the layout style. */
+.wb-appearance-night {
+  --wb-bg: #0d1119;
+  --wb-surface: #171c27;
+  --wb-surface-soft: #1d2330;
+  --wb-line: #2b3242;
+  --wb-line-strong: #3b4458;
+  --wb-ink: #f3f5fb;
+  --wb-ink-soft: #d5dae7;
+  --wb-muted: #98a2b7;
+  --wb-purple: #aaa3ff;
+  --wb-purple-soft: #282544;
+  --wb-blue: #73a8ff;
+  --wb-blue-soft: #1c2c48;
+  --wb-green: #5bc694;
+  --wb-green-soft: #163328;
+  --wb-amber: #e7b85c;
+  --wb-amber-soft: #382d18;
+  --wb-red: #ff8997;
+  --wb-red-soft: #3b1d24;
+  color-scheme: dark;
+  background: radial-gradient(circle at 50% -20%, rgba(98, 91, 209, 0.18), transparent 280px), var(--wb-bg);
+}
+
+.wb-appearance-night .wb-topbar {
+  border-bottom-color: #252c3b;
+  background: rgba(13, 17, 25, 0.92);
+}
+
+.wb-appearance-night .wb-brand {
+  color: #f3f5fb;
+}
+
+.wb-appearance-night .wb-brand small,
+.wb-appearance-night .wb-nav button {
+  color: #98a2b7;
+}
+
+.wb-appearance-night .wb-nav button:hover,
+.wb-appearance-night .wb-nav button.is-active {
+  background: #232a39;
+  color: #f7f8fd;
+}
+
+.wb-appearance-night .wb-btn-ghost,
+.wb-appearance-night .wb-icon-btn,
+.wb-appearance-night .wb-style-trigger,
+.wb-appearance-night .wb-mode-toggle,
+.wb-appearance-night .wb-user-button,
+.wb-appearance-night .wb-demo-label {
+  border-color: #333b4d;
+  background: #1b2130;
+  color: #e0e5f0;
+}
+
+.wb-appearance-night .wb-btn-ghost:hover,
+.wb-appearance-night .wb-icon-btn:hover,
+.wb-appearance-night .wb-style-trigger:hover,
+.wb-appearance-night .wb-mode-toggle:hover {
+  background: #242c3d;
+}
+
+.wb-appearance-night .wb-style-menu {
+  border-color: #394256;
+  background: #171d29;
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.42);
+}
+
+.wb-appearance-night .wb-style-menu > button:hover,
+.wb-appearance-night .wb-style-menu > button.is-active {
+  background: #242b3b;
+}
+
+.wb-appearance-night .wb-today-card,
+.wb-appearance-night .wb-rail-section,
+.wb-appearance-night .wb-rail-links,
+.wb-appearance-night .wb-agent-panel,
+.wb-appearance-night .wb-copilot-panel,
+.wb-appearance-night .wb-composer,
+.wb-appearance-night .wb-next-card,
+.wb-appearance-night .wb-case-header,
+.wb-appearance-night .wb-center-tabs,
+.wb-appearance-night .wb-center-content > section,
+.wb-appearance-night .wb-center-content > div,
+.wb-appearance-night .wb-module-header,
+.wb-appearance-night .wb-module-panel,
+.wb-appearance-night .wb-library-extra,
+.wb-appearance-night .wb-big-calendar,
+.wb-appearance-night .wb-agenda-panel {
+  border-color: var(--wb-line);
+  background: var(--wb-surface);
+}
+
+.wb-appearance-night .wb-next-card {
+  border-color: #45407a;
+  background: #1d1b34;
+}
+
+.wb-appearance-night .wb-input-shell,
+.wb-appearance-night .wb-chat-form input {
+  border-color: #3a4254;
+  background: #111620;
+}
+
+.wb-appearance-night .wb-input-shell textarea,
+.wb-appearance-night .wb-chat-form input {
+  color: #f2f5fb;
+}
+
+.wb-appearance-night .wb-input-shell textarea::placeholder,
+.wb-appearance-night .wb-chat-form input::placeholder {
+  color: #6f798e;
+}
+
+.wb-appearance-night .wb-wide,
+.wb-appearance-night .wb-center-tabs button:hover,
+.wb-appearance-night .wb-center-tabs button.is-active {
+  background: #262d3d;
+  color: #f2f5fb;
+}
+
+.wb-appearance-night .wb-rail-links button,
+.wb-appearance-night .wb-task-line,
+.wb-appearance-night .wb-material-table td,
+.wb-appearance-night .wb-attachment-table td,
+.wb-appearance-night .wb-material-table th,
+.wb-appearance-night .wb-attachment-table th,
+.wb-appearance-night .wb-task-table-row,
+.wb-appearance-night .wb-library-row,
+.wb-appearance-night .wb-agenda-item {
+  border-color: #2a3140;
+  background: transparent;
+  color: #eef1f8;
+}
+
+.wb-appearance-night .wb-rail-links button:hover,
+.wb-appearance-night .wb-task-line:hover,
+.wb-appearance-night .wb-task-line.is-primary,
+.wb-appearance-night .wb-task-table-row:hover,
+.wb-appearance-night .wb-material-table tbody tr:hover,
+.wb-appearance-night .wb-attachment-table tbody tr:hover {
+  background: #202736;
+}
+
+.wb-appearance-night .wb-material-table tr.is-highlighted,
+.wb-appearance-night .wb-attachment-table tr.is-highlighted {
+  background: #292544;
+}
+
+.wb-appearance-night .wb-row-action,
+.wb-appearance-night .wb-row-actions button,
+.wb-appearance-night .wb-source-pill,
+.wb-appearance-night .wb-filter-row button,
+.wb-appearance-night .wb-calendar-head button,
+.wb-appearance-night .wb-big-calendar-head button {
+  border-color: #343c4e;
+  background: #1c2230;
+  color: #d8deea;
+}
+
+.wb-appearance-night .wb-filter-row button.is-active {
+  border-color: #5d55a7;
+  background: #2b2748;
+  color: #c9c4ff;
+}
+
+.wb-appearance-night .wb-chat-message,
+.wb-appearance-night .wb-analysis-progress,
+.wb-appearance-night .wb-voice-state,
+.wb-appearance-night .wb-observation,
+.wb-appearance-night .wb-summary-metrics div,
+.wb-appearance-night .wb-module-stats > div,
+.wb-appearance-night .wb-node-detail,
+.wb-appearance-night .wb-link-preview {
+  background: #1d2331;
+}
+
+.wb-appearance-night .wb-quick-questions button {
+  border-color: #333b4d;
+  background: #1b2130;
+  color: #d8deea;
+}
+
+.wb-appearance-night .wb-quick-questions button:hover {
+  border-color: #5d55a7;
+  background: #26223f;
+}
+
+.wb-appearance-night .wb-big-calendar-day,
+.wb-appearance-night .wb-calendar-grid button {
+  border-color: #2b3242;
+  background: #171c27;
+  color: #dce1ec;
+}
+
+.wb-appearance-night .wb-big-calendar-day.has-event {
+  border-color: #4e477f;
+  background: #201d36;
+}
+
+.wb-appearance-night .wb-dag-node rect {
+  fill: #1a202c;
+  stroke: #3c4558;
+}
+
+.wb-appearance-night .wb-dag-node.wb-status-done rect {
+  fill: #163328;
+}
+
+.wb-appearance-night .wb-dag-node.wb-status-active rect {
+  fill: #1c2c48;
+  stroke: #73a8ff;
+}
+
+.wb-appearance-night .wb-dag-node.wb-status-blocked rect {
+  fill: #382d18;
+}
+
+.wb-appearance-night .wb-dag-node.wb-status-missing rect {
+  fill: #3b1d24;
+}
+
+.wb-appearance-night .wb-dag-title {
+  fill: #f2f5fb;
+}
+
+.wb-appearance-night .wb-dag-state {
+  fill: #98a2b7;
+}
+
+.wb-appearance-night .modal {
+  border-color: #394256;
+  background: #171d29;
+  color: #f3f5fb;
+}
+
+/* Functional motion */
+.wb-main > * {
+  animation: wbRise 0.24s ease both;
+}
+
+.wb-agent-pulse {
+  animation: wbAgentPulse 2s ease-in-out infinite;
+}
+
+.wb-dag-node.wb-status-active rect {
+  animation: wbNodeGlow 2.8s ease-in-out infinite;
+}
+
+.wb-dag-edge {
+  animation: wbTraceFlow 4s linear infinite;
+}
+
+.wb-next-go i {
+  display: inline-block;
+  animation: wbArrowFlow 1.5s ease-in-out infinite;
+}
+
+.wb-live-pill i,
+.wb-demo-label i {
+  animation: wbDotPulse 2s ease-in-out infinite;
+}
+
+@keyframes wbRise {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wbAgentPulse {
+  50% {
+    box-shadow: 0 0 0 7px rgba(91, 198, 148, 0.08);
+  }
+}
+
+@keyframes wbNodeGlow {
+  50% {
+    filter: drop-shadow(0 0 8px rgba(115, 168, 255, 0.34));
+  }
+}
+
+@keyframes wbTraceFlow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes wbArrowFlow {
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes wbDotPulse {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.82);
+  }
 }
 
 @media (max-width: 1280px) {

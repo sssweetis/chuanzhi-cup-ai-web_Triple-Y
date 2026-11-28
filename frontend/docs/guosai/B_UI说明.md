@@ -24,6 +24,16 @@
 - 大气展示：更大标题、留白和主信息，适合投屏。
 - 高对比：深色导航与左侧栏，重点层次更强。
 
+白天/夜间模式与风格相互独立，可自由组合，并分别记忆选择。夜间模式使用深色画布、降低眩光的卡片层级和高对比文字。
+
+页面加入克制的功能性动态：
+
+- 当前 DAG 节点缓慢呼吸高亮。
+- Agent 在线状态和主案例状态点脉冲。
+- “下一步”箭头轻微流动。
+- 面板切换和模块打开带短距离淡入。
+- 所有动态均遵守 `prefers-reduced-motion`。
+
 ## 主案例
 
 演示统一收窄到“2027 考研报名与报考点材料核对”：
@@ -100,6 +110,9 @@
 14. ![大气展示](screenshots/14-style-grand-1920.png)
 15. ![高对比](screenshots/15-style-focus-1920.png)
 16. ![风格选择器](screenshots/16-style-picker-1920.png)
+17. ![夜间高对比](screenshots/17-night-focus-1920.png)
+18. ![夜间清晰专业](screenshots/18-night-clear-1920.png)
+19. ![白天清晰专业](screenshots/19-day-clear-1920.png)
 
 ## Mock 边界
 

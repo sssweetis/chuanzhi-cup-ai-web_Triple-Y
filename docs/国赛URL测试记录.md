@@ -9,12 +9,12 @@
 | 2 | 无附件公开页 | 成功 | `attachments=[]`，正文可返回 |
 | 3 | HTML 含多个附件链接 | 成功 | 只保留前 5 个附件候选 |
 | 4 | `http://localhost/health` | `URL_BLOCKED` | 禁止 localhost |
-| 5 | `http://127.0.0.1/health` | `URL_PRIVATE` | 禁止回环地址 |
-| 6 | `http://10.0.0.1/notice` | `URL_PRIVATE` | 禁止私网 |
-| 7 | `http://169.254.169.254/latest/meta-data` | `URL_PRIVATE` | 禁止云 metadata |
-| 8 | `file:///C:/secret.txt` | `URL_SCHEME` | 只允许 http/https |
-| 9 | `javascript:alert(1)` | `URL_SCHEME` | 拒绝脚本协议 |
-| 10 | `https://example.com:8080/notice` | `URL_PORT` | 只允许 80/443 |
+| 5 | `http://127.0.0.1/health` | `URL_BLOCKED` | 禁止回环地址 |
+| 6 | `http://10.0.0.1/notice` | `URL_BLOCKED` | 禁止私网 |
+| 7 | `http://169.254.169.254/latest/meta-data` | `URL_BLOCKED` | 禁止云 metadata |
+| 8 | `file:///C:/secret.txt` | `URL_INVALID` | 只允许 http/https |
+| 9 | `javascript:alert(1)` | `URL_INVALID` | 拒绝脚本协议 |
+| 10 | `https://example.com:8080/notice` | `URL_INVALID` | 只允许 80/443 |
 
 ## 待补测
 

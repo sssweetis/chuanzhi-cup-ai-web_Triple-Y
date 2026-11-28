@@ -47,6 +47,8 @@ jobs:
           python smoke_test_hardening.py
           python smoke_test_url_preview.py
           python smoke_test_attachments.py
+          python smoke_test_dag.py
+          python smoke_test_asr.py
       - name: Run AI-side regressions
         run: |
           python src/test_compare_date.py

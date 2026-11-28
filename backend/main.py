@@ -79,6 +79,8 @@ from log_redaction import install as install_log_redaction  # noqa: E402
 from url_preview import URLPreviewError, preview_url  # noqa: E402
 from attachment_store import register as register_attachments, get as get_attachment  # noqa: E402
 from attachment_tools import AttachmentToolError, download_attachment, parse_attachment  # noqa: E402
+from dag_checker import check_dag  # noqa: E402
+from asr import ASRError, MAX_AUDIO_BYTES, transcribe_audio  # noqa: E402
 
 install_log_redaction()
 
@@ -223,6 +225,11 @@ class AnalyzeUrlRequest(BaseModel):
     max_attachments: int = 5
 
 
+class DagCheckRequest(BaseModel):
+    matter: Dict[str, Any] = {}
+    done_node_ids: Optional[List[str]] = None
+
+
 class AnalyzeResponse(BaseModel):
     success: bool
     data: Optional[dict] = None
@@ -310,7 +317,7 @@ def index():
     return {
         "service": "通知抽取服务",
         "mode": runtime_mode(),
-        "endpoints": ["GET /health", "POST /api/analyze", "POST /api/url/preview", "GET /demo/url-preview", "GET /docs"],
+        "endpoints": ["GET /health", "POST /api/analyze", "POST /api/url/preview", "POST /api/analyze-url", "POST /api/dag/check", "POST /api/asr", "GET /demo/url-preview", "GET /docs"],
     }
 
 
@@ -321,13 +328,28 @@ def health():
             "version": API_VERSION, "api_contract": API_CONTRACT_VERSION}
 
 
+def _public_url_error_code(code: str) -> str:
+    """把内部细分错误映射到国赛前端冻结的错误码。"""
+    if code in {"URL_BLOCKED", "URL_PRIVATE"}:
+        return "URL_BLOCKED"
+    if code == "URL_TIMEOUT":
+        return "FETCH_TIMEOUT"
+    if code in {"URL_HTTP_ERROR", "URL_REDIRECT_LIMIT"}:
+        return "FETCH_HTTP_ERROR"
+    if code == "URL_TOO_LARGE":
+        return "TOO_LARGE"
+    if code in {"URL_EMPTY_TEXT", "URL_UNSUPPORTED_CONTENT"}:
+        return "CONTENT_EMPTY"
+    return "URL_INVALID"
+
+
 def _preview_url_response(url: str) -> dict:
     try:
         data = preview_url(url)
         data["attachments"] = register_attachments(data.get("attachments") or [])
         return {"success": True, "data": data, "error": None}
     except URLPreviewError as exc:
-        return _fail(exc.message, code=exc.code, stage="url", retryable=exc.retryable)
+        return _fail(exc.message, code=_public_url_error_code(exc.code), stage="url", retryable=exc.retryable)
     except Exception:
         logger.exception("request_id=%s 网页预览异常", current_request_id())
         return _fail("网页预览失败，请稍后重试", code="URL_PREVIEW_FAILED", stage="url", retryable=True)
@@ -363,10 +385,19 @@ def notice_demo():
     return HTMLResponse(demo.read_text(encoding="utf-8"))
 
 
+@app.get("/demo/notice/考研报名", response_class=HTMLResponse)
+def kaoyan_demo():
+    """国赛本地离线 demo：考研报名依赖链与 3 个虚构附件。"""
+    demo = Path(__file__).with_name("demo_notice_kaoyan.html")
+    if not demo.exists():
+        return HTMLResponse("<h1>本地演示页未找到</h1>", status_code=500)
+    return HTMLResponse(demo.read_text(encoding="utf-8"))
+
+
 @app.get("/demo/notice/attachments/{filename}")
 def notice_demo_attachment(filename: str):
     """只允许下载本地演示目录白名单中的附件，防止路径穿越。"""
-    allowed = {"报名表.docx", "承诺书.pdf", "汇总表.xlsx"}
+    allowed = {"报名表.docx", "承诺书.pdf", "汇总表.xlsx", "报考点对照表.docx", "网上确认材料清单.pdf", "政审表模板.xlsx"}
     safe_name = Path(filename).name
     if safe_name != filename or safe_name not in allowed:
         return JSONResponse(status_code=404, content=_fail("附件不存在", code="ATTACHMENT_NOT_FOUND", stage="attachment"))
@@ -386,7 +417,7 @@ def analyze_url(req: AnalyzeUrlRequest):
     try:
         data = preview_url(req.url)
     except URLPreviewError as exc:
-        return _fail(exc.message, code=exc.code, stage="url", retryable=exc.retryable)
+        return _fail(exc.message, code=_public_url_error_code(exc.code), stage="url", retryable=exc.retryable)
     except Exception:
         logger.exception("request_id=%s 网页分析异常", current_request_id())
         return _fail("网页分析失败，请稍后重试", code="URL_PREVIEW_FAILED", stage="url", retryable=True)
@@ -446,6 +477,31 @@ def attachment_parse(attachment_id: str):
     except AttachmentToolError as exc:
         return _attachment_fail(exc)
     return {"success": True, "data": parsed, "error": None}
+
+
+@app.post("/api/dag/check", response_model=AnalyzeResponse)
+def dag_check(req: DagCheckRequest):
+    if not isinstance(req.matter, dict) or not req.matter:
+        return _fail("请提供已解析的 Matter", code="DAG_MATTER_REQUIRED", stage="dag")
+    try:
+        return {"success": True, "data": check_dag(req.matter, req.done_node_ids or []), "error": None}
+    except Exception:
+        logger.exception("request_id=%s DAG 校验异常", current_request_id())
+        return _fail("DAG 校验失败，请稍后重试", code="DAG_CHECK_FAILED", stage="dag", retryable=True)
+
+
+@app.post("/api/asr", response_model=AnalyzeResponse)
+async def asr(audio: UploadFile = File(...)):
+    ctype = (audio.content_type or "").lower().split(";")[0].strip()
+    try:
+        raw = await audio.read(MAX_AUDIO_BYTES + 1)
+        transcript = transcribe_audio(raw, audio.filename or "audio.webm", ctype)
+    except ASRError as exc:
+        return _fail(exc.message, code=exc.code, stage="asr", retryable=exc.retryable)
+    except Exception:
+        logger.exception("request_id=%s ASR 异常", current_request_id())
+        return _fail("语音识别失败，请改用文字输入", code="ASR_FAILED", stage="asr", retryable=True)
+    return {"success": True, "data": {"transcript": transcript}, "error": None}
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)

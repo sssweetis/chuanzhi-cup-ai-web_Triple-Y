@@ -1,12 +1,13 @@
-# C 侧：链接与附件说明（国赛版）
+# C 侧：链接、附件、DAG 与 ASR 说明（国赛版）
 
-> 更新时间：2026-11-27
-> 分支：`feat/national-url`（不要直接覆盖 `main`）
-> 目标：公开网页 → 正文 → 附件发现 → 受控下载 → 附件解析，保持后端薄而稳定。
+> 更新时间：2026-11-28
+> 分支：`feat/national-url`
+> 最终候选版：2026-12-03 23:59
+> 目标：薄、稳、安全地支撑前端的链接导入、附件下载、DAG 校验和单轮语音输入。
 
-## 1. 接口
+## 1. 已实现接口
 
-### `POST /api/url/preview`
+### 1.1 `POST /api/url/preview`
 
 请求：
 
@@ -14,7 +15,7 @@
 { "url": "https://example.edu/notice/123" }
 ```
 
-成功响应：
+成功返回：
 
 ```json
 {
@@ -22,19 +23,21 @@
   "data": {
     "url": "https://example.edu/notice/123",
     "final_url": "https://example.edu/notice/123",
-    "title": "关于开展2026年度奖学金评审的通知",
+    "title": "通知标题",
     "site": "example.edu",
-    "excerpt": "……",
-    "fetched_at": "2026-11-27T12:00:00+08:00",
+    "excerpt": "正文摘要",
+    "fetched_at": "2026-11-28T12:00:00+08:00",
     "attachments": []
   },
   "error": null
 }
 ```
 
-预览阶段不会自动下载附件，只返回附件候选和受控下载地址。正文同时保留在 `text` 字段，供 `/api/analyze-url` 和本地调试使用。
+正文完整内容另在 `text` 字段返回，供 `/api/analyze-url` 和本地调试使用。预览不会自动下载附件。
 
-### `POST /api/analyze-url`
+### 1.2 `POST /api/analyze-url`
+
+请求：
 
 ```json
 {
@@ -44,9 +47,9 @@
 }
 ```
 
-返回 `matter / source_meta / attachments`。`source_meta.content_hash` 是正文（含已解析附件文本）的 SHA-256；Matter 仍复用 A 的统一抽取流程。
+返回 `matter / source_meta / attachments`。`source_meta` 包含 `url / title / fetched_at / content_hash`。
 
-### 附件接口
+### 1.3 附件
 
 ```http
 GET  /api/attachments/{attachment_id}
@@ -54,7 +57,7 @@ GET  /api/attachments/{attachment_id}/download
 POST /api/attachments/{attachment_id}/parse
 ```
 
-附件字段：
+附件字段至少包含：
 
 ```json
 {
@@ -76,7 +79,38 @@ POST /api/attachments/{attachment_id}/parse
 }
 ```
 
-`download_url` 只返回受控相对路径；不把外部 URL 直接交给浏览器下载。
+`fetch_status`: `pending / downloaded / failed / blocked / too_large`
+`parse_status`: `not_started / parsed / failed / unsupported`
+
+`download_url` 只返回受控相对路径，不把外部 URL 直接交给浏览器下载。
+
+### 1.4 `POST /api/dag/check`
+
+请求：
+
+```json
+{
+  "matter": { "dag": { "nodes": [] } },
+  "done_node_ids": ["n1"]
+}
+```
+
+返回 `is_valid / violations / next_action`，规则包括 `node_coverage`、`dependency_closure`、`temporal_constraint`。当前 `backend/dag_checker.py` 是 C 侧适配器；A 提供最终算法后直接替换实现，HTTP 契约不变。
+
+### 1.5 `POST /api/asr`
+
+```http
+Content-Type: multipart/form-data
+field: audio
+```
+
+成功返回：
+
+```json
+{"success": true, "data": {"transcript": "请帮我看看这个考研报名通知"}, "error": null}
+```
+
+音频不落盘、不记录原文。支持 WAV / MP3 / M4A / WebM / OGG，单文件 ≤10MB。未配置 `ASR_API_KEY` 时返回 `ASR_NOT_CONFIGURED`；本地演示可设置 `ASR_MOCK_TRANSCRIPT`。
 
 ## 2. 给 B 的 Mock JSON
 
@@ -86,19 +120,19 @@ POST /api/attachments/{attachment_id}/parse
   "data": {
     "url": "https://example.edu/notice/123",
     "final_url": "https://example.edu/notice/123",
-    "title": "奖学金申请通知",
+    "title": "考研报名通知",
     "site": "example.edu",
-    "excerpt": "大一提交高中成绩单，大二及以上提交上一学年成绩单。",
-    "fetched_at": "2026-11-27T12:00:00+08:00",
+    "excerpt": "网上报名后依次完成网上确认、准考证、复试政审和档案转递。",
+    "fetched_at": "2026-11-28T12:00:00+08:00",
     "attachments": [
       {
         "attachment_id": "att_mock_1",
-        "attachment_name": "报名表.docx",
+        "attachment_name": "报考点对照表.docx",
         "attachment_type": "template",
-        "attachment_url": "https://example.edu/files/报名表.docx",
+        "attachment_url": "https://example.edu/files/报考点对照表.docx",
         "download_url": "/api/attachments/att_mock_1/download",
         "source_page_url": "https://example.edu/notice/123",
-        "anchor_text": "附件1：报名表",
+        "anchor_text": "附件1：报考点对照表",
         "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "size": 24576,
         "sha256": null,
@@ -116,68 +150,68 @@ POST /api/attachments/{attachment_id}/parse
 
 ## 3. 安全限制
 
-- 只允许 `http/https`，拒绝 `file://`、`javascript:` 等协议。
-- 解析 DNS 后拒绝回环、私网、链路本地、保留地址和云 metadata；重定向逐跳重新校验。
-- 正文默认最大 2 MB；单附件默认最大 10 MB；单页最多 5 个附件。
-- 请求超时默认 10 秒；重定向默认最多 3 次。
+- 只允许 `http/https`；拒绝 `file://`、`javascript:`。
+- DNS 解析后拒绝回环、私网、链路本地、保留地址和云 metadata；重定向逐跳校验。
+- 正文最大 2MB；单附件最大 10MB；单页最多 5 个附件；超时默认 10 秒、重定向最多 3 次。
 - 下载接口强制 `Content-Disposition: attachment`，不内联渲染外部 HTML。
-- 文件名只作为展示和下载名，不使用外部路径；附件字节只存在进程内临时缓存，不写任意服务器路径。
-- 不绕过登录、付费墙、验证码；遇到登录页或 HTML 伪装附件时标记失败。
-- 抓取日志记录 URL、状态和时间，不记录 Cookie、Key 或完整敏感页面内容。
+- 文件名清洗，不允许路径穿越；附件字节落在 `backend/data/attachments/`，不暴露服务器绝对路径。
+- 不绕过登录、付费墙、验证码；不记录 Key、Cookie 或音频原文。
+- 单轮 ASR，不做实时电话、不保存录音。
 
 ## 4. 错误码
 
 | 错误码 | 说明 |
 | --- | --- |
-| `URL_EMPTY` | 未填写 URL |
-| `URL_INVALID` | URL 格式错误 |
-| `URL_SCHEME` | 不是 http/https |
-| `URL_CREDENTIALS` | URL 带用户名/密码 |
-| `URL_PORT` | 使用非 80/443 端口 |
-| `URL_BLOCKED` | localhost / metadata 等禁止主机 |
-| `URL_PRIVATE` | DNS 指向内网或保留地址 |
-| `URL_DNS` | 域名无法解析 |
-| `URL_TIMEOUT` | 抓取超时 |
-| `URL_NETWORK` | 网络连接失败 |
-| `URL_TOO_LARGE` | 正文超过 2 MB |
-| `URL_UNSUPPORTED_CONTENT` | 不是 HTML/纯文本页面 |
-| `URL_EMPTY_TEXT` | 页面没有可提取正文 |
-| `URL_REDIRECT_LIMIT` | 重定向次数过多 |
-| `URL_HTTP_ERROR` | 目标页面返回 4xx/5xx |
-| `ATTACHMENT_NOT_FOUND` | 附件不存在或缓存过期 |
-| `ATTACHMENT_TOO_LARGE` | 单附件超过 10 MB |
-| `ATTACHMENT_INVALID_CONTENT` | 下载结果是网页等非附件内容 |
+| `URL_INVALID` | URL 格式、协议、端口或 DNS 不合法 |
+| `URL_BLOCKED` | localhost、内网、保留地址、云 metadata |
+| `FETCH_TIMEOUT` | 抓取网页超时 |
+| `FETCH_HTTP_ERROR` | 目标页面 4xx/5xx 或重定向异常 |
+| `CONTENT_EMPTY` | 页面没有可提取正文或内容类型不支持 |
+| `TOO_LARGE` | 正文超过 2MB |
+| `ATTACHMENT_NOT_FOUND` | 附件不存在或过期 |
+| `ATTACHMENT_TOO_LARGE` | 单附件超过 10MB |
+| `ATTACHMENT_INVALID_CONTENT` | 下载结果是网页而不是附件 |
 | `ATTACHMENT_UNSUPPORTED` | 暂不支持解析该附件类型 |
 | `ATTACHMENT_PARSE_FAILED` | PDF/DOCX/XLSX 等解析失败 |
+| `DAG_MATTER_REQUIRED` | 未提供 Matter |
+| `DAG_CHECK_FAILED` | DAG 校验异常 |
+| `ASR_NOT_CONFIGURED` | 未配置语音识别服务 |
+| `ASR_UNSUPPORTED` | 音频格式不支持 |
+| `ASR_TIMEOUT` | 语音识别超时 |
+| `ASR_FAILED` | 语音识别失败 |
+| `ASR_EMPTY` | 没有识别到语音内容 |
+| `ASR_TOO_LARGE` | 音频超过 10MB |
 
-统一响应仍为 `{ success, data, error }`；前端应优先显示 `error.message`，记录 `request_id`。
-
-## 5. 本地 demo 与测试
+## 5. 本地 demo
 
 启动后端后访问：
 
 ```text
-http://127.0.0.1:8000/demo/notice/奖学金申请
+http://127.0.0.1:8000/demo/notice/考研报名
 ```
 
-页面包含条件材料和 3 个虚构附件：
+页面包含依赖链：网上报名 → 网上确认 → 准考证 → 复试政审 → 档案转递，以及 3 个虚构附件：
 
-- `报名表.docx`
-- `承诺书.pdf`
-- `汇总表.xlsx`
+- `报考点对照表.docx`
+- `网上确认材料清单.pdf`
+- `政审表模板.xlsx`
 
-测试命令：
+断网也可访问。附件链接全部是本地受控路径。
 
-```powershell
-cd C:\Users\34683\Desktop\Triple_Y\backend
-.\.venv\Scripts\python.exe smoke_test_url_preview.py
-.\.venv\Scripts\python.exe smoke_test_attachments.py
+## 6. 测试结果
+
+```text
+smoke_test_url_preview.py: 10/10
+smoke_test_attachments.py: 4/4
+smoke_test_dag.py: 5/5
+smoke_test_asr.py: 4/4
 ```
 
-当前测试覆盖：协议拒绝、loopback/私网/metadata 拒绝、异常端口拒绝、正文抽取、附件发现上限、DOCX/XLSX/PDF 本地解析和不存在附件。
+已覆盖：URL 协议/私网/metadata 拒绝、正文与附件发现、DOCX/XLSX/PDF 本地解析、DAG 五类规则、ASR mock/格式/空音频/大小限制。
 
-## 6. 当前未完成 / 下一步
+## 7. 当前未完成
 
-- 公开网页真实附件下载的更多站点兼容性测试（登录页、防盗链、404、超时、超大文件）。
-- 解析结果与 A 的 Matter 合并后的来源字段（附件名/页码/URL）还需在联调中确认。
-- 公网部署与 B 的最终 UI 联调属于后续里程碑；当前先冻结接口和本地 demo。
+- 真实公网站点的附件 404、防盗链、重定向和超时兼容性还需补测。
+- ASR 真实服务需要 A 确认最终 provider/模型和 Key；当前通过 `ASR_MOCK_TRANSCRIPT` 支持本地演示。
+- DAG 目前是 C 侧适配器，等待 A 的最终 `dag_checker` 规则替换。
+- 与 B 的真实前端联调、最终页面和 12/03 接口冻结待完成。

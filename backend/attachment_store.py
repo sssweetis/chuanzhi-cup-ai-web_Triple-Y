@@ -1,27 +1,62 @@
 # -*- coding: utf-8 -*-
-"""临时附件元数据与字节缓存。国赛版只保存在进程内，不引入数据库。"""
+"""附件元数据与字节缓存。使用 backend/data/attachments 的轻量 JSON + 文件存储。"""
 from __future__ import annotations
 
+import json
+import os
+import re
+from pathlib import Path
 from threading import RLock
 from typing import Dict, List
 
+ROOT = Path(__file__).resolve().parent
+ATTACHMENT_DIR = Path(os.getenv("ATTACHMENT_DIR", str(ROOT / "data" / "attachments")))
+INDEX_FILE = ATTACHMENT_DIR / "index.json"
 _LOCK = RLock()
 _RECORDS: Dict[str, dict] = {}
 _PRIVATE_KEYS = {"_content"}
+_SAFE_ID = re.compile(r"^att_[A-Za-z0-9_]+")
+ATTACHMENT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _load():
+    if not INDEX_FILE.is_file():
+        return
+    try:
+        data = json.loads(INDEX_FILE.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if isinstance(value, dict):
+                    _RECORDS[str(key)] = value
+    except Exception:
+        _RECORDS.clear()
+
+
+def _persist():
+    tmp = INDEX_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(_RECORDS, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(tmp, INDEX_FILE)
 
 
 def _public(record: dict) -> dict:
     return {k: v for k, v in record.items() if k not in _PRIVATE_KEYS}
 
 
+def _content_path(attachment_id: str) -> Path:
+    if not _SAFE_ID.match(attachment_id):
+        raise ValueError("invalid attachment id")
+    return ATTACHMENT_DIR / (attachment_id + ".bin")
+
+
 def register(items: List[dict]) -> List[dict]:
     with _LOCK:
         for item in items or []:
             attachment_id = str(item.get("attachment_id") or "").strip()
-            if not attachment_id:
+            if not attachment_id or not _SAFE_ID.match(attachment_id):
                 continue
             if attachment_id not in _RECORDS:
                 _RECORDS[attachment_id] = dict(item)
+        _persist()
         return [_public(_RECORDS[item["attachment_id"]]) for item in (items or []) if item.get("attachment_id") in _RECORDS]
 
 
@@ -43,6 +78,7 @@ def update(attachment_id: str, **fields):
         if not record:
             return None
         record.update(fields)
+        _persist()
         return _public(record)
 
 
@@ -51,8 +87,9 @@ def set_content(attachment_id: str, content: bytes, mime: str, sha256: str, fina
         record = _RECORDS.get(attachment_id)
         if not record:
             return None
+        path = _content_path(attachment_id)
+        path.write_bytes(content)
         record.update({
-            "_content": content,
             "mime": mime,
             "size": len(content),
             "sha256": sha256,
@@ -61,10 +98,14 @@ def set_content(attachment_id: str, content: bytes, mime: str, sha256: str, fina
         })
         if final_url:
             record["final_url"] = final_url
+        _persist()
         return _public(record)
 
 
 def get_content(attachment_id: str):
     with _LOCK:
-        record = _RECORDS.get(attachment_id)
-        return record.get("_content") if record else None
+        path = _content_path(attachment_id)
+        return path.read_bytes() if path.is_file() else None
+
+
+_load()

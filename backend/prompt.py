@@ -55,6 +55,37 @@ NOW = {{NOW}}
 {"todo_id": "todo_1", "action": "准备并填写报名表", "material_id": "mat_1", "step_id": "step_1", "status": "not_started", "source_ref": {"quote": "原文片段"}}
 - **action 字段必须是完整动宾短语，绝对不能为空！**
 
+# DAG 输出（国赛版；复杂/有依赖的通知必须输出）
+
+在顶层额外输出 `dag`，用有向无环图表达“必办动作 + 前置依赖”：
+
+{
+  "required_node_ids": ["node_1", "node_2"],
+  "nodes": [
+    {
+      "node_id": "node_1",
+      "title": "网上报名",
+      "required": true,
+      "order": 1,
+      "dependencies": [],
+      "not_before": null,
+      "due_at": "2026-10-25T22:00:00+08:00",
+      "source_ref": {"quote": "原文依据"}
+    }
+  ],
+  "edges": [
+    {"from": "node_1", "to": "node_2", "type": "finish_to_start", "min_wait_seconds": 0}
+  ]
+}
+
+规则：
+1. 只有原文明确是“必办动作”的步骤，才放进 `required_node_ids`；不要把“各学院组织”等非个人动作放进去。
+2. `dependencies` 只写原文明确表达的“先 A 后 B”；原文没有明确依赖时不要凭常识补。
+3. 原文明确有“满 X 个月/等 X 天”的等待期时，在对应 edge 上写 `min_wait_minutes` 或 `min_wait_seconds`；没有就省略或写 0。
+4. 每个 node 尽量带 `source_ref.quote`；没有原文依据的节点标 `is_suggestion: true`，不要伪装成原文。
+5. 复杂通知必须输出 `dag`；如果原文没有清晰步骤，可以省略，但不要编造节点。
+6. 只输出 JSON，不要输出 Markdown 或解释。
+
 # 输入通知
 ---
 {{USER_NOTIFICATION_TEXT}}

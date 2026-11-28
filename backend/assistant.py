@@ -10,6 +10,7 @@
 """
 from __future__ import annotations
 
+import os
 import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -119,6 +120,43 @@ def _action(panel: str, kind: str = "open_panel", field_id: str = "", label: str
     return result
 
 
+
+def _polish_with_llm(question: str, base_answer: str, citations: list) -> str:
+    """可选的真实模型润色；默认关闭，避免无 Key/高延迟影响演示。
+
+    开启方式：COPILOT_LLM_POLISH=1，且已配置 LLM_API_KEY。
+    模型只能基于 citations 做改写；失败/空结果回退确定性回答。
+    """
+    if (os.getenv("COPILOT_LLM_POLISH") or "0").strip() != "1":
+        return base_answer
+    try:
+        from service import _get_extractor, _call_chat
+        evidence = "\n\n".join(
+            f"[{i + 1}] {c.get('path')} | {c.get('title')}\n{c.get('snippet')}"
+            for i, c in enumerate(citations)
+        )
+        prompt = f"""你是「不漏办」的产品 Copilot。只能依据下面的产品文档片段回答，不要编造未实现的功能。
+如果证据不足，明确说“当前文档没有说明”，并建议用户打开对应页面。
+
+用户问题：{question}
+
+产品文档片段：
+{evidence or '（无）'}
+
+请用简洁中文回答，必要时列出 1-3 个操作建议。不要输出 Markdown 表格。"""
+        extractor = _get_extractor()
+        text = _call_chat(
+            llm=extractor.llm,
+            prompt_text=prompt,
+            system_content="你是严谨的产品导览助手，只基于给定证据回答。",
+            use_stream=False,
+            json_mode=False,
+        )
+        text = (text or "").strip()
+        return text or base_answer
+    except Exception:
+        return base_answer
+
 def _doc_answer(question: str) -> dict:
     hits = search_docs(question, 3)
     if not hits:
@@ -135,8 +173,9 @@ def _doc_answer(question: str) -> dict:
         snippet = re.sub(r"\s+", " ", hit["text"]).strip()
         lines.append(f"{i}. {snippet[:220]}")
         citations.append({"path": hit["path"], "title": hit.get("title") or "", "snippet": snippet[:300]})
+    base_answer = "\n".join(lines)
     return {
-        "answer": "\n".join(lines),
+        "answer": _polish_with_llm(question, base_answer, citations),
         "citations": citations,
         "actions": [],
         "found": True,

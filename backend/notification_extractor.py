@@ -481,6 +481,7 @@ class Matter:
     todo_list: List[Todo] = field(default_factory=list)
     warning_list: List[Warning] = field(default_factory=list)
     sources: List[SourceRef] = field(default_factory=list)
+    dag: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict:
         result = {
@@ -500,6 +501,7 @@ class Matter:
         if self.todo_list: result["todo_list"] = [t.to_dict() for t in self.todo_list]
         if self.warning_list: result["warning_list"] = [w.to_dict() for w in self.warning_list]
         if self.sources: result["sources"] = [s.to_dict() for s in self.sources]
+        if self.dag: result["dag"] = self.dag
         return result
 
     @classmethod
@@ -528,10 +530,11 @@ class Matter:
         m.todo_list = [Todo.from_dict(t) for t in _safe_list(d.get("todo_list"))]
         m.warning_list = [Warning.from_dict(w) for w in _safe_list(d.get("warning_list"))]
         m.sources = [SourceRef.from_dict(s) for s in _safe_list(d.get("sources"))]
+        m.dag = _safe_dict(d.get("dag"))
         return m
 
 MODE_FORBIDDEN_FIELDS = {
-    "simple": {"owner", "assignees", "participants", "contact", "default_location", "key_points", "attachments", "materials", "step_list", "todo_list", "warning_list", "permissions", "audit_log", "comments", "recurrence"},
+    "simple": {"owner", "assignees", "participants", "contact", "default_location", "key_points", "attachments", "materials", "step_list", "todo_list", "warning_list", "dag", "permissions", "audit_log", "comments", "recurrence"},
     "standard": {"recurrence", "permissions", "audit_log", "comments"},
     "complex": set(),
 }
@@ -695,7 +698,7 @@ MATTER_SCHEMA = {
         "status": {"enum": ["not_started", "in_progress", "completed", "cancelled", "skipped", "failed", "delayed", "pending_review", "submitted", "need_resubmit"]},
         "timezone": {"type": "string"}, "deadline": {"type": ["object", "null"]}, "step_list": {"type": "array"},
         "materials": {"type": "array"}, "attachments": {"type": "array"}, "warning_list": {"type": "array"}, "sources": {"type": "array"},
-        "todo_list": {"type": "array"}
+        "todo_list": {"type": "array"}, "dag": {"type": ["object", "null"]}
     },
 }
 

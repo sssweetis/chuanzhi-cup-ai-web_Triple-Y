@@ -109,3 +109,9 @@ HTTP 不变；返回新增 `nodes` / `edges`，B 用于画图。C 可直接用 A
   "source_ref": {"quote": "..."}
 }
 ```
+
+## 追加（显式 DAG / Copilot 润色）
+
+- Matter 新增可选 dag 字段，prompt 已要求复杂通知输出显式 DAG；ttach_dag 作为兜底从 step_list 构建。
+- Copilot 默认确定性回答；设置 COPILOT_LLM_POLISH=1 且配置 LLM_API_KEY 后，可用真实模型基于产品文档片段润色，失败自动回退。
+- 新增 	est_matter_dag_roundtrip，DAG 字段可正确往返。

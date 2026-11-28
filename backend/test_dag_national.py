@@ -8,6 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from dag_checker import check_dag
+from notification_extractor import Matter
 
 
 HERE = Path(__file__).resolve().parent
@@ -126,6 +127,18 @@ class DagRuleTests(unittest.TestCase):
                 missing = done[:-1]
                 result2 = check_dag(m, missing, now=datetime(2026, 12, 1, tzinfo=timezone.utc))
                 self.assertFalse(result2["is_valid"])
+
+    def test_matter_dag_roundtrip(self):
+        matter = Matter.from_dict({
+            "schema_version": "1.0",
+            "id": "m1",
+            "mode": "complex",
+            "title": "DAG roundtrip",
+            "status": "not_started",
+            "dag": {"nodes": [{"node_id": "n1", "title": "A"}]},
+        })
+        self.assertIn("dag", matter.to_dict())
+        self.assertEqual(matter.to_dict()["dag"]["nodes"][0]["node_id"], "n1")
 
     def test_missing_injection_demo(self):
         m = load_matter()

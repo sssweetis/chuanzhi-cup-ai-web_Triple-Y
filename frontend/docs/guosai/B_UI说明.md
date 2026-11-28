@@ -17,6 +17,13 @@
 - 材料库：可操作材料表和归档文件。
 - 日历：大月历和近期安排。
 
+顶部同时提供四套可切换风格，选择会保存在本地：
+
+- 经典版：保留原版紧凑密度和字号。
+- 清晰专业：默认风格，正文与操作文字明显放大。
+- 大气展示：更大标题、留白和主信息，适合投屏。
+- 高对比：深色导航与左侧栏，重点层次更强。
+
 ## 主案例
 
 演示统一收窄到“2027 考研报名与报考点材料核对”：
@@ -88,6 +95,11 @@
 9. ![我的任务](screenshots/09-tasks-1920.png)
 10. ![材料库页面](screenshots/10-materials-page-1920.png)
 11. ![日历页面](screenshots/11-calendar-page-1920.png)
+12. ![经典版](screenshots/12-style-classic-1920.png)
+13. ![清晰专业](screenshots/13-style-clear-1920.png)
+14. ![大气展示](screenshots/14-style-grand-1920.png)
+15. ![高对比](screenshots/15-style-focus-1920.png)
+16. ![风格选择器](screenshots/16-style-picker-1920.png)
 
 ## Mock 边界
 

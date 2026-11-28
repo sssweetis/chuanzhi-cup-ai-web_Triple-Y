@@ -145,6 +145,187 @@ body {
   gap: 8px;
 }
 
+.wb-style-picker {
+  position: relative;
+}
+
+.wb-style-trigger {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border: 1px solid var(--wb-line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--wb-ink-soft);
+  font-size: 10.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.wb-style-trigger:hover {
+  border-color: #c9c4e8;
+  background: #faf9ff;
+}
+
+.wb-style-trigger i {
+  color: var(--wb-muted);
+  font-size: 8px;
+  font-style: normal;
+}
+
+.wb-style-aa {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 5px;
+  background: #f0eefb;
+  color: var(--wb-purple);
+  font-family: Georgia, serif;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.wb-style-menu {
+  position: absolute;
+  z-index: 100;
+  top: calc(100% + 7px);
+  right: 0;
+  width: min(340px, calc(100vw - 20px));
+  padding: 8px;
+  border: 1px solid var(--wb-line-strong);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 18px 45px rgba(30, 27, 53, 0.18);
+}
+
+.wb-style-menu-head {
+  padding: 7px 8px 8px;
+}
+
+.wb-style-menu-head b,
+.wb-style-menu-head small {
+  display: block;
+}
+
+.wb-style-menu-head b {
+  font-size: 11px;
+}
+
+.wb-style-menu-head small {
+  margin-top: 1px;
+  color: var(--wb-muted);
+  font-size: 8.5px;
+}
+
+.wb-style-menu > button {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 44px minmax(0, 1fr) 15px;
+  gap: 9px;
+  align-items: center;
+  padding: 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wb-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wb-style-menu > button:hover,
+.wb-style-menu > button.is-active {
+  background: #f5f3ff;
+}
+
+.wb-style-menu > button > span:nth-child(2) {
+  min-width: 0;
+}
+
+.wb-style-menu b,
+.wb-style-menu small {
+  display: block;
+}
+
+.wb-style-menu b {
+  font-size: 10px;
+}
+
+.wb-style-menu small {
+  margin-top: 2px;
+  color: var(--wb-muted);
+  font-size: 8.3px;
+}
+
+.wb-style-menu em {
+  color: var(--wb-purple);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 800;
+}
+
+.wb-style-preview {
+  display: grid;
+  width: 42px;
+  height: 32px;
+  grid-template-columns: 9px 1fr;
+  grid-template-rows: 7px 1fr;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid #d9d5e4;
+  border-radius: 5px;
+  background: #fff;
+}
+
+.wb-style-preview i {
+  display: block;
+  border-radius: 2px;
+  background: #ddd9e9;
+}
+
+.wb-style-preview i:first-child {
+  grid-column: 1;
+  grid-row: 1 / -1;
+}
+
+.wb-style-preview i:nth-child(2) {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.wb-style-preview i:nth-child(3) {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.wb-style-preview.is-clear {
+  grid-template-columns: 12px 1fr;
+}
+
+.wb-style-preview.is-clear i {
+  background: #bcb7e7;
+}
+
+.wb-style-preview.is-grand {
+  border-color: #bfb8ea;
+  background: #f9f7ff;
+}
+
+.wb-style-preview.is-grand i {
+  background: #8e85e0;
+}
+
+.wb-style-preview.is-focus {
+  border-color: #222c42;
+  background: #1c2538;
+}
+
+.wb-style-preview.is-focus i {
+  background: #9da9c4;
+}
+
 .wb-demo-label,
 .wb-live-pill,
 .wb-soft-badge {
@@ -2425,6 +2606,254 @@ body {
 
 .wb-agenda-item.is-critical time {
   color: var(--wb-red);
+}
+
+/* Clear professional: larger type and airier rhythm. */
+.wb-style-clear .wb-brand b {
+  font-size: 16px;
+}
+
+.wb-style-clear .wb-brand small,
+.wb-style-clear .wb-nav button,
+.wb-style-clear .wb-style-trigger {
+  font-size: 12px;
+}
+
+.wb-style-clear .wb-eyebrow {
+  font-size: 20px;
+}
+
+.wb-style-clear .wb-composer-head p,
+.wb-style-clear .wb-case-title > p,
+.wb-style-clear .wb-summary-panel > p {
+  font-size: 13px;
+}
+
+.wb-style-clear .wb-case-title h2 {
+  font-size: 20px;
+}
+
+.wb-style-clear .wb-center-tabs button,
+.wb-style-clear .wb-task-copy b,
+.wb-style-clear .wb-task-table-copy b,
+.wb-style-clear .wb-library-row b {
+  font-size: 13px;
+}
+
+.wb-style-clear .wb-task-copy small,
+.wb-style-clear .wb-task-table-copy small,
+.wb-style-clear .wb-case-item b,
+.wb-style-clear .wb-trace-title,
+.wb-style-clear .wb-chat-message {
+  font-size: 11.5px;
+}
+
+.wb-style-clear .wb-material-table,
+.wb-style-clear .wb-attachment-table {
+  font-size: 11.5px;
+}
+
+.wb-style-clear .wb-material-table th,
+.wb-style-clear .wb-attachment-table th {
+  font-size: 10.5px;
+}
+
+.wb-style-clear .wb-status,
+.wb-style-clear .wb-agent-tabs button,
+.wb-style-clear .wb-quick-questions button {
+  font-size: 10.5px;
+}
+
+.wb-style-clear .wb-summary-metrics b,
+.wb-style-clear .wb-next-card strong {
+  font-size: 17px;
+}
+
+.wb-style-clear .wb-panel-title span,
+.wb-style-clear .wb-module-stats b {
+  font-size: 14px;
+}
+
+/* Grand presentation: larger headings, controls, and generous spacing. */
+.wb-style-grand {
+  --wb-bg: #f3f4f8;
+}
+
+.wb-style-grand .wb-topbar {
+  min-height: 70px;
+  padding-inline: 26px;
+}
+
+.wb-style-grand .wb-brand b {
+  font-size: 17px;
+}
+
+.wb-style-grand .wb-brand small,
+.wb-style-grand .wb-nav button,
+.wb-style-grand .wb-style-trigger {
+  font-size: 12.5px;
+}
+
+.wb-style-grand .wb-layout {
+  grid-template-columns: 238px minmax(0, 1fr) 354px;
+  gap: 18px;
+  padding-top: 18px;
+}
+
+.wb-style-grand .wb-composer,
+.wb-style-grand .wb-next-card,
+.wb-style-grand .wb-case-header,
+.wb-style-grand .wb-summary-panel,
+.wb-style-grand .wb-task-list-panel,
+.wb-style-grand .wb-note-panel,
+.wb-style-grand .wb-dag-panel,
+.wb-style-grand .wb-table-panel,
+.wb-style-grand .wb-agent-panel,
+.wb-style-grand .wb-copilot-panel {
+  padding: 20px;
+}
+
+.wb-style-grand .wb-eyebrow {
+  font-size: 23px;
+}
+
+.wb-style-grand .wb-composer-head p {
+  font-size: 12.5px;
+}
+
+.wb-style-grand .wb-case-title h2 {
+  font-size: 23px;
+}
+
+.wb-style-grand .wb-summary-panel > p {
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.wb-style-grand .wb-next-card strong {
+  font-size: 20px;
+}
+
+.wb-style-grand .wb-next-reason,
+.wb-style-grand .wb-task-copy b,
+.wb-style-grand .wb-task-table-copy b {
+  font-size: 13.5px;
+}
+
+.wb-style-grand .wb-center-tabs button,
+.wb-style-grand .wb-trace-title,
+.wb-style-grand .wb-chat-message,
+.wb-style-grand .wb-material-table,
+.wb-style-grand .wb-attachment-table {
+  font-size: 11px;
+}
+
+.wb-style-grand .wb-summary-metrics b {
+  font-size: 20px;
+}
+
+.wb-style-grand .wb-module-header h2 {
+  font-size: 28px;
+}
+
+/* Focus contrast: dark navigation and side framing, brighter canvas. */
+.wb-style-focus {
+  --wb-bg: #eef1f5;
+  --wb-purple: #786eea;
+  --wb-purple-soft: #ece9ff;
+}
+
+.wb-style-focus .wb-topbar {
+  border-bottom-color: #2e394f;
+  background: #182033;
+  backdrop-filter: none;
+}
+
+.wb-style-focus .wb-brand {
+  color: #f7f8fd;
+}
+
+.wb-style-focus .wb-brand-mark {
+  background: #fff;
+  color: #182033;
+}
+
+.wb-style-focus .wb-brand small,
+.wb-style-focus .wb-nav button {
+  color: #aeb8ca;
+}
+
+.wb-style-focus .wb-nav button:hover,
+.wb-style-focus .wb-nav button.is-active {
+  background: #273248;
+  color: #fff;
+}
+
+.wb-style-focus .wb-demo-label,
+.wb-style-focus .wb-style-trigger,
+.wb-style-focus .wb-user-button {
+  border-color: #39445b;
+  background: #222c41;
+  color: #f2f4fb;
+}
+
+.wb-style-focus .wb-style-aa {
+  background: #303b53;
+  color: #d9d4ff;
+}
+
+.wb-style-focus .wb-left-rail .wb-today-card,
+.wb-style-focus .wb-left-rail .wb-rail-section,
+.wb-style-focus .wb-left-rail .wb-rail-links {
+  border-color: #2b354a;
+  background: #1d2639;
+  color: #f2f4fb;
+}
+
+.wb-style-focus .wb-left-rail .wb-today-top,
+.wb-style-focus .wb-left-rail .wb-today-card p,
+.wb-style-focus .wb-left-rail .wb-rail-title,
+.wb-style-focus .wb-left-rail .wb-case-item small,
+.wb-style-focus .wb-left-rail .wb-done-item small {
+  color: #aeb8ca;
+}
+
+.wb-style-focus .wb-left-rail .wb-today-top b,
+.wb-style-focus .wb-left-rail .wb-case-item b,
+.wb-style-focus .wb-left-rail .wb-done-item b,
+.wb-style-focus .wb-left-rail .wb-rail-links button {
+  color: #f2f4fb;
+}
+
+.wb-style-focus .wb-left-rail .wb-case-item:hover,
+.wb-style-focus .wb-left-rail .wb-case-item.is-active,
+.wb-style-focus .wb-left-rail .wb-rail-links button {
+  background: #252f45;
+}
+
+.wb-style-focus .wb-left-rail .wb-rail-links button {
+  border-bottom-color: #2c374d;
+}
+
+.wb-style-focus .wb-eyebrow {
+  font-size: 20px;
+}
+
+.wb-style-focus .wb-next-card {
+  border-color: #c8c1f6;
+  background: #f0edff;
+}
+
+.wb-style-focus .wb-composer-head p,
+.wb-style-focus .wb-task-copy b,
+.wb-style-focus .wb-task-table-copy b,
+.wb-style-focus .wb-trace-title,
+.wb-style-focus .wb-chat-message {
+  font-size: 12.5px;
+}
+
+.wb-style-focus .wb-case-title h2 {
+  font-size: 21px;
 }
 
 @media (max-width: 1280px) {

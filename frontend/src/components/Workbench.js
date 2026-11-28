@@ -18,11 +18,45 @@ const DAG_POS = {
   'admission-ticket': { x: 480, y: 204 },
 }
 
+const STYLE_OPTIONS = [
+  {
+    id: 'classic',
+    label: '经典版',
+    description: '保留当前紧凑布局，信息密度最高',
+  },
+  {
+    id: 'clear',
+    label: '清晰专业',
+    description: '放大正文和操作文字，阅读更轻松',
+  },
+  {
+    id: 'grand',
+    label: '大气展示',
+    description: '更大标题和留白，适合投屏演示',
+  },
+  {
+    id: 'focus',
+    label: '高对比',
+    description: '深色导航和更强层次，重点更突出',
+  },
+]
+
+function loadStyle() {
+  try {
+    const saved = localStorage.getItem('triple-y-workbench-style')
+    return STYLE_OPTIONS.some((item) => item.id === saved) ? saved : 'clear'
+  } catch {
+    return 'clear'
+  }
+}
+
 const ui = {
   module: 'workspace',
   centerTab: 'overview',
   rightTab: 'trace',
   taskFilter: 'all',
+  style: loadStyle(),
+  styleMenuOpen: false,
   selectedNode: 'registration',
   highlightedMaterial: '',
   highlightedAttachment: '',
@@ -584,9 +618,36 @@ function copilotPanel() {
   </section>`
 }
 
+function stylePicker() {
+  const current = STYLE_OPTIONS.find((item) => item.id === ui.style) || STYLE_OPTIONS[1]
+  return `<div class="wb-style-picker">
+    <button class="wb-style-trigger" type="button" data-style-toggle aria-expanded="${ui.styleMenuOpen}" aria-haspopup="menu">
+      <span class="wb-style-aa" aria-hidden="true">Aa</span>
+      <span>${escapeHtml(current.label)}</span>
+      <i aria-hidden="true">▾</i>
+    </button>
+    ${
+      ui.styleMenuOpen
+        ? `<div class="wb-style-menu" role="menu" aria-label="页面风格选择">
+            <div class="wb-style-menu-head"><b>页面风格</b><small>立即切换，自动保存</small></div>
+            ${STYLE_OPTIONS.map(
+              (
+                item,
+              ) => `<button type="button" role="menuitemradio" aria-checked="${item.id === ui.style}" data-style="${item.id}" class="${item.id === ui.style ? 'is-active' : ''}">
+                <span class="wb-style-preview is-${item.id}"><i></i><i></i><i></i></span>
+                <span><b>${escapeHtml(item.label)}</b><small>${escapeHtml(item.description)}</small></span>
+                <em>${item.id === ui.style ? '✓' : ''}</em>
+              </button>`,
+            ).join('')}
+          </div>`
+        : ''
+    }
+  </div>`
+}
+
 function render() {
   if (!rootRef) return
-  rootRef.innerHTML = `<div class="wb-app">
+  rootRef.innerHTML = `<div class="wb-app wb-style-${ui.style}">
     <header class="wb-topbar">
       <button class="wb-brand" type="button" data-nav="home"><span class="wb-brand-mark">不</span><span><b>不漏办</b><small>Triple Y 工作台</small></span></button>
       <nav class="wb-nav" aria-label="主导航">
@@ -596,6 +657,7 @@ function render() {
         <button type="button" class="${ui.module === 'calendar' ? 'is-active' : ''}" data-nav="calendar">日历</button>
       </nav>
       <div class="wb-top-actions">
+        ${stylePicker()}
         <span class="wb-demo-label"><i></i>考研主案例</span>
         <button class="wb-btn wb-btn-ghost" type="button" data-nav="new">＋ 新建</button>
         <button class="wb-user-button" type="button" data-user aria-label="个人中心">TY</button>
@@ -621,6 +683,28 @@ function render() {
 
 function bind() {
   if (!rootRef) return
+  const styleToggle = rootRef.querySelector('[data-style-toggle]')
+  if (styleToggle) {
+    styleToggle.onclick = (event) => {
+      event.stopPropagation()
+      ui.styleMenuOpen = !ui.styleMenuOpen
+      render()
+    }
+  }
+  rootRef.querySelectorAll('[data-style]').forEach((button) => {
+    button.onclick = (event) => {
+      event.stopPropagation()
+      ui.style = button.dataset.style
+      ui.styleMenuOpen = false
+      try {
+        localStorage.setItem('triple-y-workbench-style', ui.style)
+      } catch {
+        // 隐私模式下只在本次会话生效。
+      }
+      render()
+      showToast('页面风格已切换', 'success')
+    }
+  })
   rootRef.querySelectorAll('[data-center-tab]').forEach((button) => {
     button.onclick = () => {
       ui.centerTab = button.dataset.centerTab
@@ -1061,6 +1145,17 @@ export function renderWorkbench(mount) {
   rootRef = mount
   if (!bound) {
     bound = true
+    document.addEventListener('click', (event) => {
+      if (!ui.styleMenuOpen) return
+      if (event.target instanceof Element && event.target.closest('.wb-style-picker')) return
+      ui.styleMenuOpen = false
+      render()
+    })
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !ui.styleMenuOpen) return
+      ui.styleMenuOpen = false
+      render()
+    })
     window.addEventListener('online', () => {
       if (ui.voiceState === 'error') {
         ui.voiceState = 'idle'

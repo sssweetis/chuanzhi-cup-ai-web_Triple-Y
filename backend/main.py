@@ -77,7 +77,7 @@ from error_contract import (new_request_id, set_request_id, reset_request_id,
                             current_request_id, error_object, infer_error_meta)  # noqa: E402
 from log_redaction import install as install_log_redaction  # noqa: E402
 from url_preview import URLPreviewError, preview_url  # noqa: E402
-from attachment_store import register as register_attachments, get as get_attachment  # noqa: E402
+from attachment_store import register as register_attachments, get as get_attachment, seed_demo  # noqa: E402
 from attachment_tools import AttachmentToolError, download_attachment, parse_attachment  # noqa: E402
 from attachment_mapping import map_attachments_to_materials  # noqa: E402
 from dag_checker import check_dag, attach_dag  # noqa: E402
@@ -85,6 +85,23 @@ from asr import ASRError, MAX_AUDIO_BYTES, transcribe_audio  # noqa: E402
 from assistant import answer as assistant_answer  # noqa: E402
 
 install_log_redaction()
+
+# 国赛联调固定附件 ID：B 无需先解析网页即可测试元数据/下载/解析。
+_DEMO_DIR = Path(__file__).with_name("demo_notice")
+seed_demo([
+    {"attachment_id": "att_demo_kaoyan_point", "attachment_name": "报考点对照表.docx", "attachment_type": "template",
+     "attachment_url": "/demo/notice/attachments/报考点对照表.docx", "download_url": "/api/attachments/att_demo_kaoyan_point/download",
+     "source_page_url": "/demo/notice/考研报名", "anchor_text": "附件1：报考点对照表", "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+     "is_template": True, "local_path": str(_DEMO_DIR / "报考点对照表.docx")},
+    {"attachment_id": "att_demo_kaoyan_confirm", "attachment_name": "网上确认材料清单.pdf", "attachment_type": "reference",
+     "attachment_url": "/demo/notice/attachments/网上确认材料清单.pdf", "download_url": "/api/attachments/att_demo_kaoyan_confirm/download",
+     "source_page_url": "/demo/notice/考研报名", "anchor_text": "附件2：网上确认材料清单", "mime": "application/pdf",
+     "is_template": False, "local_path": str(_DEMO_DIR / "网上确认材料清单.pdf")},
+    {"attachment_id": "att_demo_kaoyan_politics", "attachment_name": "政审表模板.xlsx", "attachment_type": "template",
+     "attachment_url": "/demo/notice/attachments/政审表模板.xlsx", "download_url": "/api/attachments/att_demo_kaoyan_politics/download",
+     "source_page_url": "/demo/notice/考研报名", "anchor_text": "附件3：政审表模板", "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     "is_template": True, "local_path": str(_DEMO_DIR / "政审表模板.xlsx")},
+])
 
 # ==================== 配置 ====================
 
@@ -348,10 +365,16 @@ def _public_url_error_code(code: str) -> str:
     return "URL_INVALID"
 
 
-def _preview_url_response(url: str) -> dict:
+def _preview_url_response(url: str, session_id: str = "default") -> dict:
     try:
         data = preview_url(url)
-        data["attachments"] = register_attachments(data.get("attachments") or [])
+        data["attachments"] = register_attachments(data.get("attachments") or [], session_id=session_id)
+        # B 的工作台使用 domain / attachment_count / updated_at；保留后端原字段。
+        from urllib.parse import urlparse
+        data.setdefault("domain", urlparse(data.get("final_url") or data.get("url") or "").netloc)
+        data.setdefault("updated_at", data.get("fetched_at"))
+        data.setdefault("attachment_count", len(data.get("attachments") or []))
+        data.setdefault("requires_login", False)
         return {"success": True, "data": data, "error": None}
     except URLPreviewError as exc:
         return _fail(exc.message, code=_public_url_error_code(exc.code), stage="url", retryable=exc.retryable)
@@ -361,15 +384,15 @@ def _preview_url_response(url: str) -> dict:
 
 
 @app.post("/api/url/preview", response_model=AnalyzeResponse)
-def url_preview_post(req: UrlPreviewRequest):
+def url_preview_post(req: UrlPreviewRequest, request: Request):
     """公开网页 URL → 标题、正文、最终地址与可发现的附件。"""
-    return _preview_url_response(req.url)
+    return _preview_url_response(req.url, _session_id(request))
 
 
 @app.get("/api/url/preview", response_model=AnalyzeResponse)
-def url_preview_get(url: str = ""):
+def url_preview_get(url: str = "", request: Request = None):
     """GET 形式便于本地 curl 或第三方系统调试。"""
-    return _preview_url_response(url)
+    return _preview_url_response(url, _session_id(request) if request else "default")
 
 
 @app.get("/demo/url-preview", response_class=HTMLResponse)
@@ -417,7 +440,7 @@ def _attachment_fail(exc: AttachmentToolError) -> dict:
 
 
 @app.post("/api/analyze-url", response_model=AnalyzeResponse)
-def analyze_url(req: AnalyzeUrlRequest):
+def analyze_url(req: AnalyzeUrlRequest, request: Request):
     """网页正文 → Matter；可选择下载并解析前几个附件。"""
     try:
         data = preview_url(req.url)
@@ -427,13 +450,13 @@ def analyze_url(req: AnalyzeUrlRequest):
         logger.exception("request_id=%s 网页分析异常", current_request_id())
         return _fail("网页分析失败，请稍后重试", code="URL_PREVIEW_FAILED", stage="url", retryable=True)
 
-    data["attachments"] = register_attachments(data.get("attachments") or [])
+    data["attachments"] = register_attachments(data.get("attachments") or [], session_id=_session_id(request))
     combined = data.get("text") or ""
     max_attachments = max(0, min(int(req.max_attachments or 0), 5))
     if req.parse_attachments:
         for item in data["attachments"][:max_attachments]:
             try:
-                parsed = parse_attachment(item["attachment_id"])
+                parsed = parse_attachment(item["attachment_id"], _session_id(request))
                 if parsed.get("text"):
                     combined += "\n\n[附件：%s]\n%s" % (item.get("attachment_name"), parsed["text"])
             except AttachmentToolError as exc:
@@ -450,25 +473,26 @@ def analyze_url(req: AnalyzeUrlRequest):
     }
     matter = map_attachments_to_materials(result.get("data"), data["attachments"])
     mapped_attachments = matter.get("attachments") if isinstance(matter, dict) else data["attachments"]
+    trace = (matter or {}).get("workflow_trace") or []
     return {
         "success": True,
-        "data": {"matter": matter, "source_meta": source_meta, "attachments": mapped_attachments},
+        "data": {"matter": matter, "source_meta": source_meta, "attachments": mapped_attachments, "trace": trace},
         "error": None,
     }
 
 
 @app.get("/api/attachments/{attachment_id}", response_model=AnalyzeResponse)
-def attachment_meta(attachment_id: str):
-    item = get_attachment(attachment_id)
+def attachment_meta(attachment_id: str, request: Request):
+    item = get_attachment(attachment_id, _session_id(request))
     if not item:
         return _fail("附件不存在或已过期", code="ATTACHMENT_NOT_FOUND", stage="attachment")
     return {"success": True, "data": item, "error": None}
 
 
 @app.get("/api/attachments/{attachment_id}/download")
-def attachment_download(attachment_id: str):
+def attachment_download(attachment_id: str, request: Request):
     try:
-        item, body = download_attachment(attachment_id)
+        item, body = download_attachment(attachment_id, _session_id(request))
     except AttachmentToolError as exc:
         return _attachment_fail(exc)
     from urllib.parse import quote
@@ -478,9 +502,9 @@ def attachment_download(attachment_id: str):
 
 
 @app.post("/api/attachments/{attachment_id}/parse", response_model=AnalyzeResponse)
-def attachment_parse(attachment_id: str):
+def attachment_parse(attachment_id: str, request: Request):
     try:
-        parsed = parse_attachment(attachment_id)
+        parsed = parse_attachment(attachment_id, _session_id(request))
     except AttachmentToolError as exc:
         return _attachment_fail(exc)
     return {"success": True, "data": parsed, "error": None}
@@ -521,7 +545,7 @@ async def asr(audio: UploadFile = File(...)):
     except Exception:
         logger.exception("request_id=%s ASR 异常", current_request_id())
         return _fail("语音识别失败，请改用文字输入", code="ASR_FAILED", stage="asr", retryable=True)
-    return {"success": True, "data": {"transcript": transcript}, "error": None}
+    return {"success": True, "data": {"transcript": transcript, "language": "zh-CN", "status": "ok"}, "error": None}
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)

@@ -86,11 +86,11 @@ def _public(record: dict) -> dict:
     return {k: v for k, v in record.items() if not k.startswith("_")}
 
 
-def fetch_attachment(attachment_id: str):
-    record = attachment_store.get_record(attachment_id)
+def fetch_attachment(attachment_id: str, session_id: str = "default"):
+    record = attachment_store.get_record(attachment_id, session_id)
     if not record:
         raise AttachmentToolError("ATTACHMENT_NOT_FOUND", "附件不存在或已过期")
-    content = attachment_store.get_content(attachment_id)
+    content = attachment_store.get_content(attachment_id, session_id)
     if record.get("fetch_status") == "downloaded" and content is not None:
         return _public(record), content
     try:
@@ -98,29 +98,29 @@ def fetch_attachment(attachment_id: str):
     except URLPreviewError as exc:
         status = "blocked" if exc.code in {"URL_PRIVATE", "URL_BLOCKED", "URL_SCHEME", "URL_PORT"} else (
             "too_large" if "TOO_LARGE" in exc.code else "failed")
-        attachment_store.update(attachment_id, fetch_status=status, error=exc.message)
+        attachment_store.update(attachment_id, session_id=session_id, fetch_status=status, download_url="", error=exc.message)
         raise AttachmentToolError(exc.code, exc.message, retryable=exc.retryable) from exc
     if len(body) > ATTACHMENT_MAX_BYTES:
-        attachment_store.update(attachment_id, fetch_status="too_large", error="附件超过 10 MB 限制")
+        attachment_store.update(attachment_id, session_id=session_id, fetch_status="too_large", download_url="", error="附件超过 10 MB 限制")
         raise AttachmentToolError("ATTACHMENT_TOO_LARGE", "附件超过 10 MB 限制")
     mime = _mime_for(record, remote_mime)
     if mime in {"text/html", "application/xhtml+xml"}:
-        attachment_store.update(attachment_id, fetch_status="failed", error="下载结果是网页而不是附件")
+        attachment_store.update(attachment_id, session_id=session_id, fetch_status="failed", download_url="", error="下载结果是网页而不是附件")
         raise AttachmentToolError("ATTACHMENT_INVALID_CONTENT", "下载结果是网页而不是附件")
     digest = hashlib.sha256(body).hexdigest()
-    updated = attachment_store.set_content(attachment_id, body, mime, digest, final_url)
+    updated = attachment_store.set_content(attachment_id, body, mime, digest, final_url, session_id=session_id)
     if not updated:
         raise AttachmentToolError("ATTACHMENT_NOT_FOUND", "附件记录不存在")
     return updated, body
 
 
-def download_attachment(attachment_id: str):
-    record, body = fetch_attachment(attachment_id)
+def download_attachment(attachment_id: str, session_id: str = "default"):
+    record, body = fetch_attachment(attachment_id, session_id)
     return record, body
 
 
-def parse_attachment(attachment_id: str):
-    record, body = fetch_attachment(attachment_id)
+def parse_attachment(attachment_id: str, session_id: str = "default"):
+    record, body = fetch_attachment(attachment_id, session_id)
     name = str(record.get("attachment_name") or "attachment")
     ext = os.path.splitext(name)[1].lower()
     try:
@@ -139,7 +139,7 @@ def parse_attachment(attachment_id: str):
             matter, err = analyze_image_bytes(body, name, record.get("mime") or "image/jpeg")
             if err:
                 raise AttachmentToolError("ATTACHMENT_PARSE_FAILED", err)
-            attachment_store.update(attachment_id, parse_status="parsed", error=None, parsed_text="")
+            attachment_store.update(attachment_id, session_id=session_id, parse_status="parsed", error=None, parsed_text="")
             return {"attachment": _public(attachment_store.get_record(attachment_id) or record), "text": "", "matter": matter}
         else:
             attachment_store.update(attachment_id, parse_status="unsupported", error="暂不支持解析该附件类型")
@@ -147,11 +147,11 @@ def parse_attachment(attachment_id: str):
         text = (text or "").strip()
         if not text:
             raise AttachmentToolError("ATTACHMENT_EMPTY", "附件没有可提取的文字")
-        attachment_store.update(attachment_id, parse_status="parsed", error=None, parsed_text=text)
+        attachment_store.update(attachment_id, session_id=session_id, parse_status="parsed", error=None, parsed_text=text)
         return {"attachment": _public(attachment_store.get_record(attachment_id) or record), "text": text, "matter": None}
     except AttachmentToolError as exc:
-        attachment_store.update(attachment_id, parse_status="failed", error=exc.message)
+        attachment_store.update(attachment_id, session_id=session_id, parse_status="failed", error=exc.message)
         raise
     except Exception as exc:
-        attachment_store.update(attachment_id, parse_status="failed", error="附件解析失败：%s" % type(exc).__name__)
+        attachment_store.update(attachment_id, session_id=session_id, parse_status="failed", error="附件解析失败：%s" % type(exc).__name__)
         raise AttachmentToolError("ATTACHMENT_PARSE_FAILED", "附件解析失败，请重试", retryable=True) from exc

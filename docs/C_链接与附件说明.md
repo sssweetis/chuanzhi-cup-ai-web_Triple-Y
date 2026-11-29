@@ -222,3 +222,36 @@ smoke_test_asr.py: 4/4
 - 12/3 演示使用 `ASR_MOCK_TRANSCRIPT`；真实 ASR provider/Key/model 等 A 确认后再接。
 - A 的 DAG 已合并；后续只按 A 的反馈补站点/样例兼容性。
 - 与 B 的真实前端联调、最终页面和 12/03 接口冻结待完成。
+## 8. 国赛联调补充（12/1–12/2）
+
+### URL / Matter / DAG 最终字段
+
+- `/api/url/preview.data` 额外包含 `domain / updated_at / attachment_count / requires_login`；`updated_at` 目前等于 `fetched_at`，前端不得标成“页面更新时间”。
+- `/api/analyze-url.data` 包含 `trace`，与 Matter 的 `workflow_trace` 一致。
+- DAG 节点同时提供 `node_id/id` 和 `blocked_reason/blockedReason`，边同时提供 `from/to` 与 `source/target`，便于前端画图。
+- `/api/asr.data` 成功包含 `transcript / language / status`。
+
+### 附件会话隔离
+
+附件记录按 `session_id + attachment_id` 存储；元数据、下载、解析都按请求头 `X-Session-Id` 过滤。跨会话查询返回 `ATTACHMENT_NOT_FOUND`。固定 demo ID 属于 `X-Session-Id: default`：
+
+```text
+att_demo_kaoyan_point      报考点对照表.docx
+att_demo_kaoyan_confirm    网上确认材料清单.pdf
+att_demo_kaoyan_politics   政审表模板.xlsx
+```
+
+### 下载失败
+
+下载失败返回原始错误信封；元数据中保留 `attachment_url`，将 `download_url` 置空，并设置 `fetch_status=failed/only_link`。前端显示“仅原链接”，不得显示“已下载”。
+
+### SSRF 边界
+
+当前实现会在发起请求前解析并校验公网 IP，且重定向逐跳校验；但这仍不是完整的 DNS rebinding 防护。技术文档和答辩口径应写成“拒绝内网/metadata、限制重定向和内容大小”，不要宣称“绝对杜绝所有 SSRF”。
+
+### 已知限制
+
+- `requires_login` 目前默认 `false`，还没有真正登录页检测。
+- 独立 `/api/attachments/preview` 未提供；预览阶段先使用 `/api/url/preview` 返回的 `download_url`。
+- 10 条 URL 测试以离线单元测试为主，真实公开站点 404/重定向/防盗链仍需补测。
+- DOCX 复杂表格、合并单元格解析有限，不能宣称所有 Word 文件都能解析。

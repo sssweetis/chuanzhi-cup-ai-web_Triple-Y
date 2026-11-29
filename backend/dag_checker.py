@@ -355,6 +355,9 @@ def check_dag(matter: dict, done_node_ids: Iterable[str], now: Optional[datetime
         out = {k: v for k, v in node.items() if k != "dependencies"}
         out["status"] = status
         out["blocked_reason"] = reason
+        # B 当前 mock 使用 id/blockedReason 命名；后端同时给别名，减少前端改动
+        out["id"] = nid
+        out["blockedReason"] = reason
         out_nodes.append(out)
         for dep in node.get("dependencies", []):
             dep_id = _dep_id(dep)
@@ -362,6 +365,8 @@ def check_dag(matter: dict, done_node_ids: Iterable[str], now: Optional[datetime
                 edges.append({
                     "from": dep_id,
                     "to": nid,
+                    "source": dep_id,
+                    "target": nid,
                     "type": dep.get("type") or "finish_to_start",
                     "min_wait_seconds": dep.get("min_wait_seconds") or 0,
                     "min_wait_minutes": dep.get("min_wait_minutes"),

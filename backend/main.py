@@ -352,6 +352,12 @@ def _preview_url_response(url: str) -> dict:
     try:
         data = preview_url(url)
         data["attachments"] = register_attachments(data.get("attachments") or [])
+        # B 的工作台使用 domain / attachmentCount / updatedAt；同时保留后端原字段
+        from urllib.parse import urlparse
+        data.setdefault("domain", urlparse(data.get("final_url") or data.get("url") or "").netloc)
+        data.setdefault("updated_at", data.get("fetched_at"))
+        data.setdefault("attachment_count", len(data.get("attachments") or []))
+        data.setdefault("requires_login", False)
         return {"success": True, "data": data, "error": None}
     except URLPreviewError as exc:
         return _fail(exc.message, code=_public_url_error_code(exc.code), stage="url", retryable=exc.retryable)
@@ -450,9 +456,10 @@ def analyze_url(req: AnalyzeUrlRequest):
     }
     matter = map_attachments_to_materials(result.get("data"), data["attachments"])
     mapped_attachments = matter.get("attachments") if isinstance(matter, dict) else data["attachments"]
+    trace = (matter or {}).get("workflow_trace") or []
     return {
         "success": True,
-        "data": {"matter": matter, "source_meta": source_meta, "attachments": mapped_attachments},
+        "data": {"matter": matter, "source_meta": source_meta, "attachments": mapped_attachments, "trace": trace},
         "error": None,
     }
 
@@ -521,7 +528,7 @@ async def asr(audio: UploadFile = File(...)):
     except Exception:
         logger.exception("request_id=%s ASR 异常", current_request_id())
         return _fail("语音识别失败，请改用文字输入", code="ASR_FAILED", stage="asr", retryable=True)
-    return {"success": True, "data": {"transcript": transcript}, "error": None}
+    return {"success": True, "data": {"transcript": transcript, "language": "zh-CN", "status": "ok"}, "error": None}
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)

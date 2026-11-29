@@ -51,6 +51,93 @@ export interface AnalysisResult {
   [key: string]: unknown
 }
 
+export interface SourceRef {
+  quote: string
+  doc_id?: string
+  page?: number
+  chunk_id?: string
+  char_start?: number
+  char_end?: number
+}
+
+export interface UrlPreviewAttachment {
+  attachment_id: string
+  attachment_name: string
+  attachment_type?: string
+  attachment_url?: string
+  download_url?: string
+  mime?: string
+  size?: number
+  sha256?: string
+  fetch_status?: 'pending' | 'downloaded' | 'failed' | 'blocked' | 'too_large'
+  parse_status?: 'not_started' | 'parsed' | 'failed' | 'unsupported'
+  is_template?: boolean
+  material_id?: string
+  error?: string | null
+  source_ref?: SourceRef
+}
+
+export interface UrlPreviewData {
+  url: string
+  final_url: string
+  title: string
+  site: string
+  excerpt: string
+  text: string
+  fetched_at: string
+  attachments: UrlPreviewAttachment[]
+}
+
+export interface AnalyzeUrlData {
+  matter: AnalysisResult
+  source_meta: {
+    url: string
+    title: string
+    fetched_at: string
+    content_hash: string
+  }
+  attachments: UrlPreviewAttachment[]
+}
+
+export type AttachmentMeta = UrlPreviewAttachment & {
+  attachment_id: string
+  attachment_name: string
+  fetch_status?: 'pending' | 'downloaded' | 'failed' | 'blocked' | 'too_large'
+  parse_status?: 'not_started' | 'parsed' | 'failed' | 'unsupported'
+  error?: string | null
+}
+
+export interface DagNodeWire {
+  id: string
+  title: string
+  status: 'done' | 'ready' | 'blocked'
+  blocked_reason?: string
+  source_ref?: SourceRef
+}
+
+export interface DagCheckData {
+  is_valid: boolean
+  nodes: DagNodeWire[]
+  edges: Array<{ from: string; to: string; type?: string }>
+  violations: Array<{ rule: string; node_id?: string; message?: string }>
+  next_action: { node_id?: string; title?: string; reason?: string } | null
+}
+
+export interface AssistantAction {
+  type: 'open_panel' | 'highlight_field' | 'open_attachment'
+  panel?: 'materials' | 'attachments' | 'dag' | 'tasks' | 'input'
+  id?: string
+  label?: string
+}
+
+export interface AssistantData {
+  answer: string
+  citations: unknown[]
+  actions: AssistantAction[]
+  found: boolean
+  suggested_questions: string[]
+}
+
 export type Matter = AnalysisResult
 
 export interface ApiEnvelope<T> {

@@ -1,5 +1,14 @@
 import { AppError, type AppErrorCode } from './errors.ts'
-import type { ApiEnvelope, ApiErrorPayload, AnalysisResult } from './types.ts'
+import type {
+  AnalyzeUrlData,
+  ApiEnvelope,
+  ApiErrorPayload,
+  AnalysisResult,
+  AssistantData,
+  AttachmentMeta,
+  DagCheckData,
+  UrlPreviewData,
+} from './types.ts'
 
 const BASE_URL = ''
 export const REQUEST_WARNING_MS = 90_000
@@ -238,6 +247,66 @@ export function checkDate<
   },
 >(payload: unknown, options?: RequestOptions): Promise<T> {
   return requestJson('/api/tools/check-date', payload, options)
+}
+
+export function previewUrl(url: string, options?: RequestOptions): Promise<UrlPreviewData> {
+  return requestJson('/api/url/preview', { url }, options)
+}
+
+export function analyzeUrl(
+  url: string,
+  settings: { parseAttachments?: boolean; maxAttachments?: number } = {},
+  options?: RequestOptions,
+): Promise<AnalyzeUrlData> {
+  return requestJson(
+    '/api/analyze-url',
+    {
+      url,
+      parse_attachments: settings.parseAttachments ?? true,
+      max_attachments: settings.maxAttachments ?? 5,
+    },
+    options,
+  )
+}
+
+export async function getAttachment(attachmentId: string): Promise<AttachmentMeta> {
+  const path = `/api/attachments/${encodeURIComponent(attachmentId)}`
+  try {
+    const response = await fetch(BASE_URL + path, {
+      headers: { 'X-Session-Id': SESSION_ID },
+    })
+    return await readEnvelope<AttachmentMeta>(response, path)
+  } catch (error) {
+    throw error instanceof AppError ? error : transportError(error)
+  }
+}
+
+export function attachmentDownloadUrl(attachmentId: string): string {
+  return `${BASE_URL}/api/attachments/${encodeURIComponent(attachmentId)}/download`
+}
+
+export function parseAttachment(attachmentId: string): Promise<AttachmentMeta> {
+  return requestJson(`/api/attachments/${encodeURIComponent(attachmentId)}/parse`, {})
+}
+
+export function checkDag(
+  matter: AnalysisResult,
+  doneNodeIds: string[] = [],
+  options?: RequestOptions,
+): Promise<DagCheckData> {
+  return requestJson('/api/dag/check', { matter, done_node_ids: doneNodeIds }, options)
+}
+
+export function transcribeAudio(file: File, options?: RequestOptions): Promise<{ transcript: string }> {
+  return requestForm('/api/asr', 'audio', file, options)
+}
+
+export function askAssistant(
+  question: string,
+  context: { selected_material_id?: string } = {},
+  options?: RequestOptions,
+): Promise<AssistantData> {
+  return requestJson('/api/assistant', { question, context }, options)
 }
 
 export const apiBaseUrl = BASE_URL

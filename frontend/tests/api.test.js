@@ -108,4 +108,88 @@ describe('api cancellation and response mapping', () => {
     await analyzeNotification('通知')
     expect(globalThis.fetch.mock.calls[0][1].headers['X-Session-Id']).toBe('test-session')
   })
+
+  it('uses the C-side URL preview contract', async () => {
+    const { previewUrl } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { url: 'https://example.com', title: 'Example', attachments: [] },
+      }),
+    }))
+    await previewUrl('https://example.com')
+    const [url, init] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe('/api/url/preview')
+    expect(JSON.parse(init.body)).toEqual({ url: 'https://example.com' })
+    expect(init.headers['X-Session-Id']).toBe('test-session')
+  })
+
+  it('uses the C-side analyze URL contract', async () => {
+    const { analyzeUrl } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { matter: {}, attachments: [] } }),
+    }))
+    await analyzeUrl('https://example.com', { parseAttachments: false, maxAttachments: 3 })
+    const [url, init] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe('/api/analyze-url')
+    expect(JSON.parse(init.body)).toEqual({
+      url: 'https://example.com',
+      parse_attachments: false,
+      max_attachments: 3,
+    })
+  })
+
+  it('uses the C-side DAG contract', async () => {
+    const { checkDag } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { is_valid: true, nodes: [], edges: [] } }),
+    }))
+    await checkDag({ id: 'matter-1', dag: { nodes: [], edges: [] } }, ['n1'])
+    const [url, init] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe('/api/dag/check')
+    expect(JSON.parse(init.body)).toEqual({
+      matter: { id: 'matter-1', dag: { nodes: [], edges: [] } },
+      done_node_ids: ['n1'],
+    })
+  })
+
+  it('uses the C-side assistant contract', async () => {
+    const { askAssistant } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: { answer: '材料在材料 Tab', actions: [], found: true, suggested_questions: [] },
+      }),
+    }))
+    await askAssistant('材料表在哪里？', { selected_material_id: 'mat_1' })
+    const [url, init] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe('/api/assistant')
+    expect(JSON.parse(init.body)).toEqual({
+      question: '材料表在哪里？',
+      context: { selected_material_id: 'mat_1' },
+    })
+  })
+
+  it('uploads ASR audio using the audio field', async () => {
+    const { transcribeAudio } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ success: true, data: { transcript: '测试语音' } }),
+    }))
+    const file = new File(['voice'], 'voice.webm', { type: 'audio/webm' })
+    await transcribeAudio(file)
+    const [url, init] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe('/api/asr')
+    expect(init.body.get('audio')).toBe(file)
+    expect(init.headers['X-Session-Id']).toBe('test-session')
+  })
 })

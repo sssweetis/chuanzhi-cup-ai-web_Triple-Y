@@ -31,13 +31,16 @@
 - 独立白天/夜间模式，支持与页面风格任意组合并持久化。
 - 当前 DAG 节点、Agent 状态、下一步箭头和页面切换加入轻量动态。
 - 顶部四个模块均为独立页面：工作台、我的任务、材料库、日历。
+- 已按 C 侧契约补齐 URL 预览、URL 分析、附件、DAG、ASR、Copilot API 类型与请求函数。
+- URL 预览和 Copilot 优先调用真实接口，接口不可用时自动回退本地 mock。
+- 材料状态兼容 `prepared / pending / need_confirm / blocked`，DAG 状态兼容 `done / ready / blocked`。
 - 384px 单列布局和三档桌面布局。
 
 ## 验证结果
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：29/29 通过。
+- `npm run test`：34/34 通过，包含 C 侧 URL、DAG、Copilot 和 ASR 契约测试。
 - `npm run build`：通过。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
 - 页面运行期间 Console 错误为 0。

@@ -1,12 +1,16 @@
 // @ts-nocheck -- 国赛演示工作台使用原生 JS 模板渲染。
 import { KAOYAN_CASE, URL_PREVIEW, COPILOT_ACTIONS, VOICE_TRANSCRIPT } from '../guosaiMock.js'
+import { askAssistant, parseAttachment, previewUrl } from '../api2.js'
 import { closeModal, escapeHtml, openModal, showToast } from '../util.js'
 
 const MATERIAL_LABELS = {
+  prepared: '已准备',
+  pending: '未准备',
+  need_confirm: '需确认',
+  blocked: '被阻塞',
   ready: '已准备',
   missing: '未准备',
   confirm: '需确认',
-  blocked: '被阻塞',
 }
 
 const DAG_POS = {
@@ -71,6 +75,8 @@ const ui = {
   highlightedAttachment: '',
   input: '',
   linkPreview: false,
+  urlPreviewData: URL_PREVIEW,
+  apiLive: false,
   analyzing: false,
   analysisStep: -1,
   voiceState: 'idle',
@@ -92,7 +98,24 @@ const fmtDeadline = (value) => {
   return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
-const statusClass = (status) => `wb-status-${status}`
+const normalizeMaterialStatus = (status) => {
+  if (status === 'prepared' || status === 'ready' || status === 'uploaded' || status === 'approved') {
+    return 'ready'
+  }
+  if (status === 'need_confirm' || status === 'confirm') return 'confirm'
+  if (status === 'blocked') return 'blocked'
+  return 'missing'
+}
+
+const normalizeDagStatus = (status) => {
+  if (status === 'ready' || status === 'active') return 'active'
+  if (status === 'done') return 'done'
+  if (status === 'blocked') return 'blocked'
+  return 'missing'
+}
+
+const materialStatusClass = (status) => `wb-status-${normalizeMaterialStatus(status)}`
+const dagStatusClass = (status) => `wb-status-${normalizeDagStatus(status)}`
 
 function nextActionCard() {
   const action = KAOYAN_CASE.nextAction
@@ -107,14 +130,15 @@ function nextActionCard() {
 function composer() {
   const urlValue = ui.input.trim()
   const detectedUrl = /^https?:\/\/\S+/i.test(urlValue)
+  const previewInfo = ui.urlPreviewData || URL_PREVIEW
   const preview =
     detectedUrl && ui.linkPreview
       ? `<div class="wb-link-preview">
     <div class="wb-link-icon" aria-hidden="true">↗</div>
     <div class="wb-link-copy">
-      <b>${escapeHtml(URL_PREVIEW.title)}</b>
-      <span>${escapeHtml(URL_PREVIEW.domain)} · 更新于 ${escapeHtml(URL_PREVIEW.updatedAt)}</span>
-      <small>发现 ${URL_PREVIEW.attachmentCount} 个附件，可提取正文后核对材料。</small>
+      <b>${escapeHtml(previewInfo.title)}</b>
+      <span>${escapeHtml(previewInfo.site || previewInfo.domain || '网页链接')} · ${previewInfo.fetched_at ? '读取于 ' + escapeHtml(String(previewInfo.fetched_at).replace('T', ' ').slice(0, 16)) : '更新于 ' + escapeHtml(previewInfo.updatedAt || '')}</span>
+      <small>发现 ${Array.isArray(previewInfo.attachments) ? previewInfo.attachments.length : previewInfo.attachmentCount || 0} 个附件，可提取正文后核对材料。</small>
     </div>
     <button class="wb-btn wb-btn-primary wb-btn-sm" type="button" data-read-url>读取网页</button>
   </div>`
@@ -170,7 +194,7 @@ function voiceStatus() {
 }
 
 function leftRail() {
-  const doing = KAOYAN_CASE.materials.filter((item) => item.status !== 'ready')
+  const doing = KAOYAN_CASE.materials.filter((item) => normalizeMaterialStatus(item.status) !== 'ready')
   return `<aside class="wb-left-rail">
     <section class="wb-today-card">
       <div class="wb-today-top"><span>今天</span><b>11月29日</b></div>
@@ -253,7 +277,7 @@ function overviewPanel() {
           ) => `<button class="wb-task-line ${index === 0 ? 'is-primary' : ''}" type="button" data-material="${item.id}">
         <span class="wb-task-index">${String(index + 1).padStart(2, '0')}</span>
         <span class="wb-task-copy"><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.condition)} · ${escapeHtml(item.source)}</small></span>
-        <span class="wb-status ${statusClass(item.status)}">${MATERIAL_LABELS[item.status]}</span>
+        <span class="wb-status ${materialStatusClass(item.status)}">${MATERIAL_LABELS[item.status] || MATERIAL_LABELS[normalizeMaterialStatus(item.status)]}</span>
         <span class="wb-task-arrow">→</span>
       </button>`,
         )
@@ -282,7 +306,7 @@ function materialsPanel() {
           <td><b>${escapeHtml(item.name)}</b></td>
           <td>${escapeHtml(item.type)}</td>
           <td>${escapeHtml(item.condition)}</td>
-          <td><span class="wb-status ${statusClass(item.status)}">${MATERIAL_LABELS[item.status]}</span></td>
+          <td><span class="wb-status ${materialStatusClass(item.status)}">${MATERIAL_LABELS[item.status] || MATERIAL_LABELS[normalizeMaterialStatus(item.status)]}</span></td>
           <td>${item.template ? `<button class="wb-inline-link" type="button" data-download="${item.id}">${escapeHtml(item.template)}</button>` : '<span class="wb-muted">未提供</span>'}</td>
           <td><button class="wb-inline-link" type="button" data-source="${item.source}">${escapeHtml(item.source)}</button></td>
           <td><button class="wb-row-action" type="button" data-material-action="${item.id}">${escapeHtml(item.action)}</button></td>
@@ -313,10 +337,10 @@ function dagSvg() {
     .map((node) => {
       const pos = DAG_POS[node.id]
       const active = node.id === ui.selectedNode
-      return `<g class="wb-dag-node ${statusClass(node.status)} ${active ? 'is-selected' : ''}" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
+      return `<g class="wb-dag-node ${dagStatusClass(node.status)} ${active ? 'is-selected' : ''}" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
       <rect x="${pos.x}" y="${pos.y}" width="128" height="60" rx="8"></rect>
       <text x="${pos.x + 14}" y="${pos.y + 24}" class="wb-dag-title">${escapeHtml(node.title)}</text>
-      <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${node.status === 'active' ? '建议先做' : node.status === 'done' ? '已完成' : node.status === 'blocked' ? '被阻塞' : '缺失'}</text>
+      <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${normalizeDagStatus(node.status) === 'active' ? '建议先做' : normalizeDagStatus(node.status) === 'done' ? '已完成' : normalizeDagStatus(node.status) === 'blocked' ? '被阻塞' : '缺失'}</text>
     </g>`
     })
     .join('')
@@ -335,7 +359,7 @@ function dagSvg() {
 function dagDetail() {
   const node = KAOYAN_CASE.dag.nodes.find((item) => item.id === ui.selectedNode) || KAOYAN_CASE.dag.nodes[0]
   return `<aside class="wb-node-detail">
-    <div class="wb-node-detail-head"><span class="wb-node-icon">${node.status === 'active' ? '→' : node.status === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${node.status === 'active' ? '当前推荐' : node.status === 'blocked' ? '需要先解除前置' : node.status === 'done' ? '已完成' : '尚未开始'}</b></div></div>
+    <div class="wb-node-detail-head"><span class="wb-node-icon">${normalizeDagStatus(node.status) === 'active' ? '→' : normalizeDagStatus(node.status) === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${normalizeDagStatus(node.status) === 'active' ? '当前推荐' : normalizeDagStatus(node.status) === 'blocked' ? '需要先解除前置' : normalizeDagStatus(node.status) === 'done' ? '已完成' : '尚未开始'}</b></div></div>
     <p>${escapeHtml(node.detail)}</p>
     ${node.blockedReason ? `<div class="wb-blocked-reason"><b>卡点</b><span>${escapeHtml(node.blockedReason)}</span></div>` : ''}
     <button class="wb-source-pill" type="button" data-source="${escapeHtml(node.source)}">${escapeHtml(node.source)} <span>查看原文</span></button>
@@ -394,27 +418,32 @@ function moduleHeader(kicker, title, description, extra = '') {
 }
 
 function taskStatusLabel(status) {
-  if (status === 'active') return '可做'
-  if (status === 'blocked') return '被阻塞'
-  if (status === 'missing') return '缺失'
-  if (status === 'done') return '已完成'
+  const normalized = normalizeDagStatus(status)
+  if (normalized === 'active') return '可做'
+  if (normalized === 'blocked') return '被阻塞'
+  if (normalized === 'missing') return '缺失'
+  if (normalized === 'done') return '已完成'
   return status
 }
 
 function tasksModule() {
   const tasks = KAOYAN_CASE.dag.nodes
     .filter((node) => node.id !== 'eligibility')
-    .map((node) => ({
-      ...node,
-      action:
-        node.status === 'active'
-          ? '立即执行'
-          : node.status === 'blocked'
-            ? '查看卡点'
-            : node.status === 'missing'
-              ? '去准备'
-              : '查看详情',
-    }))
+    .map((node) => {
+      const status = normalizeDagStatus(node.status)
+      return {
+        ...node,
+        status,
+        action:
+          status === 'active'
+            ? '立即执行'
+            : status === 'blocked'
+              ? '查看卡点'
+              : status === 'missing'
+                ? '去准备'
+                : '查看详情',
+      }
+    })
   const filters = [
     ['all', '全部'],
     ['active', '可做'],
@@ -450,7 +479,7 @@ function tasksModule() {
           (task, index) => `<button type="button" class="wb-task-table-row" data-module-task="${task.id}">
             <span class="wb-task-order">${String(index + 1).padStart(2, '0')}</span>
             <span class="wb-task-table-copy"><b>${escapeHtml(task.title)}</b><small>${escapeHtml(task.detail)}</small></span>
-            <span class="wb-status ${statusClass(task.status)}">${taskStatusLabel(task.status)}</span>
+            <span class="wb-status ${dagStatusClass(task.status)}">${taskStatusLabel(task.status)}</span>
             <span class="wb-task-source">${escapeHtml(task.source)}</span>
             <span class="wb-task-open">${escapeHtml(task.action)} →</span>
           </button>`,
@@ -676,7 +705,7 @@ function render() {
       <div class="wb-top-actions">
         ${appearanceToggle()}
         ${stylePicker()}
-        <span class="wb-demo-label"><i></i>考研主案例</span>
+        <span class="wb-demo-label"><i></i>${ui.apiLive ? '实时接口' : '考研主案例'}</span>
         <button class="wb-btn wb-btn-ghost" type="button" data-nav="new">＋ 新建</button>
         <button class="wb-user-button" type="button" data-user aria-label="个人中心">TY</button>
       </div>
@@ -825,8 +854,10 @@ function bind() {
     button.onclick = () => {
       ui.input = 'https://www.sneea.cn/ptgk/2027-kaoyan-notice.html'
       ui.linkPreview = true
+      ui.urlPreviewData = URL_PREVIEW
       render()
       rootRef.querySelector('#wbInput')?.focus()
+      loadUrlPreview(ui.input.trim())
     }
   })
   const input = rootRef.querySelector('#wbInput')
@@ -840,6 +871,7 @@ function bind() {
           ui.linkPreview = next
           render()
           rootRef.querySelector('#wbInput')?.focus()
+          if (next) loadUrlPreview(ui.input.trim())
         }
       }, 320)
     }
@@ -952,19 +984,78 @@ function handleNav(nav) {
   }
 }
 
-function runCopilot(key) {
-  const action = COPILOT_ACTIONS[key] || COPILOT_ACTIONS.materials
-  ui.copilotMessage = action.response
-  ui.module = 'workspace'
-  ui.centerTab = action.panel
-  if (action.panel === 'materials') ui.highlightedMaterial = action.highlight
-  if (action.panel === 'attachments') ui.highlightedAttachment = action.highlight
-  if (action.panel === 'dag') ui.selectedNode = action.highlight
+async function loadUrlPreview(url) {
+  if (!url) return
+  try {
+    const data = await previewUrl(url)
+    ui.urlPreviewData = data
+    ui.apiLive = true
+    render()
+  } catch {
+    ui.urlPreviewData = URL_PREVIEW
+    ui.apiLive = false
+    render()
+  }
+}
+
+async function runCopilot(key) {
+  const fallback = COPILOT_ACTIONS[key] || COPILOT_ACTIONS.materials
+  const questions = {
+    materials: '材料表在哪里？',
+    missing: '为什么缺材料？',
+    next: '下一步先做什么？',
+    attachment: '报名表怎么下载？',
+  }
+  try {
+    const data = await askAssistant(questions[key] || questions.materials, {
+      selected_material_id: ui.highlightedMaterial || KAOYAN_CASE.nextAction.materialId,
+    })
+    ui.copilotMessage = data.answer
+    ui.apiLive = true
+    applyAssistantActions(data.actions || [])
+  } catch {
+    applyAssistantActions([
+      { type: 'open_panel', panel: fallback.panel },
+      {
+        type: fallback.panel === 'attachments' ? 'open_attachment' : 'highlight_field',
+        panel: fallback.panel,
+        id: fallback.highlight,
+      },
+    ])
+    ui.copilotMessage = fallback.response
+    ui.apiLive = false
+  }
   render()
-  if (action.panel !== 'dag') scrollCenter()
+  if (ui.centerTab !== 'dag') scrollCenter()
   requestAnimationFrame(() =>
     rootRef.querySelector('.is-highlighted')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
   )
+}
+
+function applyAssistantActions(actions) {
+  const panelAction = actions.find((action) => action.type === 'open_panel')
+  if (panelAction?.panel === 'tasks') {
+    ui.module = 'tasks'
+    return
+  }
+  if (panelAction?.panel === 'input') {
+    ui.module = 'workspace'
+    ui.centerTab = 'overview'
+    return
+  }
+  ui.module = 'workspace'
+  if (panelAction?.panel) ui.centerTab = panelAction.panel
+  actions.forEach((action) => {
+    if (action.type === 'highlight_field') {
+      if (action.panel === 'materials') ui.highlightedMaterial = action.id
+      if (action.panel === 'attachments') ui.highlightedAttachment = action.id
+      if (action.panel === 'dag' && action.id) ui.selectedNode = action.id
+    }
+    if (action.type === 'open_attachment') {
+      ui.centerTab = 'attachments'
+      ui.highlightedAttachment = action.id
+    }
+  })
 }
 
 function jumpTo(panel, highlight = '') {
@@ -1036,18 +1127,19 @@ function finishVoice() {
 function handleMaterialAction(id) {
   const material = KAOYAN_CASE.materials.find((item) => item.id === id)
   if (!material) return
-  if (material.status === 'missing' && material.template) {
+  const status = normalizeMaterialStatus(material.status)
+  if (status === 'missing' && material.template) {
     downloadTemplate(id)
     return
   }
-  if (material.status === 'blocked') {
+  if (status === 'blocked') {
     ui.centerTab = 'dag'
     ui.selectedNode = 'confirmation'
     render()
     scrollCenter()
     return
   }
-  if (material.status === 'confirm') {
+  if (status === 'confirm') {
     ui.rightTab = 'pending'
     render()
     showToast('已定位到待确认事项')
@@ -1102,18 +1194,15 @@ function handleAttachmentAction(action, id) {
   const attachment = KAOYAN_CASE.attachments.find((item) => item.id === id)
   if (!attachment) return
   if (action === 'download') {
-    if (attachment.status === '仅原链接') {
-      showToast('该附件仅提供原链接')
+    if (!attachment.download_url) {
+      showToast(attachment.attachment_url ? '该附件仅提供原链接' : '附件下载失败，请稍后重试')
       return
     }
-    const blob = new Blob([`${attachment.name}\n\nTriple Y 演示附件`], { type: 'text/plain;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
-    anchor.href = url
-    anchor.download = `${attachment.name}.txt`
+    anchor.href = attachment.download_url
+    anchor.download = attachment.name
     anchor.click()
-    URL.revokeObjectURL(url)
-    showToast('附件已下载', 'success')
+    showToast('已开始下载附件')
     return
   }
   if (action === 'preview') {
@@ -1124,9 +1213,18 @@ function handleAttachmentAction(action, id) {
     showToast('已加入材料库', 'success')
     return
   }
+  const attachmentId = attachment.attachment_id || attachment.id
   ui.copilotMessage = `正在解析 ${attachment.name}。解析完成后会更新材料状态。`
-  showToast('已开始解析附件')
   render()
+  parseAttachment(attachmentId)
+    .then(() => {
+      ui.apiLive = true
+      showToast('附件解析完成', 'success')
+    })
+    .catch(() => {
+      ui.apiLive = false
+      showToast('附件解析接口暂不可用，已保留当前状态')
+    })
 }
 
 function openAttachmentPreview(attachment) {

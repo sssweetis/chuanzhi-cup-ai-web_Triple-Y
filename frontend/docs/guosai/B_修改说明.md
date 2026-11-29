@@ -34,13 +34,16 @@
 - 已按 C 侧契约补齐 URL 预览、URL 分析、附件、DAG、ASR、Copilot API 类型与请求函数。
 - URL 预览和 Copilot 优先调用真实接口，接口不可用时自动回退本地 mock。
 - 材料状态兼容 `prepared / pending / need_confirm / blocked`，DAG 状态兼容 `done / ready / blocked`。
+- 已加入 A 侧 Matter adapter，将后端字段映射到工作台材料、附件、DAG、Agent 和下一步结构。
+- 工作台默认案例已切换为 A 提供的 `kaoyanMatterMock`，保留原手写 mock 作为兜底。
+- URL 预览兼容 C 契约的 POST 和 A 分支当前的 GET 两种方法。
 - 384px 单列布局和三档桌面布局。
 
 ## 验证结果
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：34/34 通过，包含 C 侧 URL、DAG、Copilot 和 ASR 契约测试。
+- `npm run test`：40/40 通过，包含 A 侧 Matter adapter 与 C 侧 URL、DAG、Copilot、ASR 契约测试。
 - `npm run build`：通过。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
 - 页面运行期间 Console 错误为 0。

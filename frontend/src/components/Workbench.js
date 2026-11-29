@@ -1,7 +1,11 @@
 // @ts-nocheck -- 国赛演示工作台使用原生 JS 模板渲染。
-import { KAOYAN_CASE, URL_PREVIEW, COPILOT_ACTIONS, VOICE_TRANSCRIPT } from '../guosaiMock.js'
+import { KAOYAN_CASE as FALLBACK_KAOYAN_CASE, URL_PREVIEW, COPILOT_ACTIONS, VOICE_TRANSCRIPT } from '../guosaiMock.js'
 import { askAssistant, parseAttachment, previewUrl } from '../api2.js'
+import kaoyanMatterMock from '../fixtures/kaoyanMatterMock.json'
+import { adaptNationalMatter } from '../adapters/nationalMatter.js'
 import { closeModal, escapeHtml, openModal, showToast } from '../util.js'
+
+const KAOYAN_CASE = adaptNationalMatter(kaoyanMatterMock, FALLBACK_KAOYAN_CASE)
 
 const MATERIAL_LABELS = {
   prepared: '已准备',
@@ -21,6 +25,17 @@ const DAG_POS = {
   payment: { x: 328, y: 204 },
   'admission-ticket': { x: 480, y: 204 },
 }
+
+const DAG_GRID = [
+  { x: 16, y: 28 },
+  { x: 176, y: 28 },
+  { x: 336, y: 28 },
+  { x: 496, y: 28 },
+  { x: 16, y: 168 },
+  { x: 176, y: 168 },
+  { x: 336, y: 168 },
+  { x: 496, y: 168 },
+]
 
 const STYLE_OPTIONS = [
   {
@@ -70,7 +85,7 @@ const ui = {
   style: loadStyle(),
   styleMenuOpen: false,
   appearance: loadAppearance(),
-  selectedNode: 'registration',
+  selectedNode: KAOYAN_CASE.nextAction.nodeId || KAOYAN_CASE.dag.nodes[0]?.id || '',
   highlightedMaterial: '',
   highlightedAttachment: '',
   input: '',
@@ -321,10 +336,14 @@ function materialsPanel() {
 function dagSvg() {
   const nodes = KAOYAN_CASE.dag.nodes
   const nodeById = Object.fromEntries(nodes.map((node) => [node.id, node]))
+  const positions = Object.fromEntries(
+    nodes.map((node, index) => [node.id, DAG_POS[node.id] || DAG_GRID[index] || { x: 16, y: 28 }]),
+  )
   const edgeLines = KAOYAN_CASE.dag.edges
     .map(([from, to]) => {
-      const start = DAG_POS[from]
-      const end = DAG_POS[to]
+      const start = positions[from]
+      const end = positions[to]
+      if (!start || !end) return ''
       const x1 = start.x + 128
       const y1 = start.y + 30
       const x2 = end.x
@@ -335,11 +354,12 @@ function dagSvg() {
     .join('')
   const nodeEls = nodes
     .map((node) => {
-      const pos = DAG_POS[node.id]
+      const pos = positions[node.id]
       const active = node.id === ui.selectedNode
+      const title = node.title.length > 11 ? `${node.title.slice(0, 10)}…` : node.title
       return `<g class="wb-dag-node ${dagStatusClass(node.status)} ${active ? 'is-selected' : ''}" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
       <rect x="${pos.x}" y="${pos.y}" width="128" height="60" rx="8"></rect>
-      <text x="${pos.x + 14}" y="${pos.y + 24}" class="wb-dag-title">${escapeHtml(node.title)}</text>
+        <text x="${pos.x + 14}" y="${pos.y + 24}" class="wb-dag-title">${escapeHtml(title)}</text>
       <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${normalizeDagStatus(node.status) === 'active' ? '建议先做' : normalizeDagStatus(node.status) === 'done' ? '已完成' : normalizeDagStatus(node.status) === 'blocked' ? '被阻塞' : '缺失'}</text>
     </g>`
     })
@@ -347,7 +367,7 @@ function dagSvg() {
   return `<section class="wb-dag-panel">
     <div class="wb-panel-title"><div><span>依赖图</span><small>点击节点查看卡点和原文依据</small></div><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div>
     <div class="wb-dag-scroll">
-      <svg class="wb-dag" viewBox="0 0 640 300" role="img" aria-label="考研报名依赖图">
+      <svg class="wb-dag" viewBox="0 0 640 270" role="img" aria-label="考研报名依赖图">
         <defs><marker id="wbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"></path></marker></defs>
         ${edgeLines}${nodeEls}
       </svg>
@@ -1008,7 +1028,11 @@ async function runCopilot(key) {
   }
   try {
     const data = await askAssistant(questions[key] || questions.materials, {
+      page: 'matter',
+      matter: kaoyanMatterMock,
       selected_material_id: ui.highlightedMaterial || KAOYAN_CASE.nextAction.materialId,
+      attachments: KAOYAN_CASE.attachments,
+      done_node_ids: KAOYAN_CASE.dag.nodes.filter((node) => node.status === 'done').map((node) => node.id),
     })
     ui.copilotMessage = data.answer
     ui.apiLive = true
@@ -1134,7 +1158,8 @@ function handleMaterialAction(id) {
   }
   if (status === 'blocked') {
     ui.centerTab = 'dag'
-    ui.selectedNode = 'confirmation'
+    ui.selectedNode =
+      KAOYAN_CASE.dag.nodes.find((node) => node.title.includes('确认'))?.id || KAOYAN_CASE.dag.nodes[0]?.id || ''
     render()
     scrollCenter()
     return

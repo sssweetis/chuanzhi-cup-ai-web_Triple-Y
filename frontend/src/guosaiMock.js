@@ -254,22 +254,22 @@ export const COPILOT_ACTIONS = {
   materials: {
     response: '材料表已经打开，我高亮了“考研报名表”。先下载模板并确认学籍验证报告版本。',
     panel: 'materials',
-    highlight: 'registration-form',
+    highlight: 'mat_registration',
   },
   missing: {
     response: '当前缺失的是报名表和证件照；学籍报告不是缺失，而是版本待确认。',
     panel: 'materials',
-    highlight: 'student-report',
+    highlight: 'mat_student_report',
   },
   next: {
     response: '下一步先完成网上报名。后续证件照上传和网上确认都会被它阻塞。',
     panel: 'dag',
-    highlight: 'registration',
+    highlight: 'n2',
   },
   attachment: {
     response: '报名表模板在附件 Tab 中，可下载后填写；公告网页只保留原链接。',
     panel: 'attachments',
-    highlight: 'att-application',
+    highlight: 'att_application',
   },
 }
 

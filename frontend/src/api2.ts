@@ -249,8 +249,20 @@ export function checkDate<
   return requestJson('/api/tools/check-date', payload, options)
 }
 
-export function previewUrl(url: string, options?: RequestOptions): Promise<UrlPreviewData> {
-  return requestJson('/api/url/preview', { url }, options)
+export async function previewUrl(url: string, options?: RequestOptions): Promise<UrlPreviewData> {
+  try {
+    return await requestJson<UrlPreviewData>('/api/url/preview', { url }, options)
+  } catch (error) {
+    // A 分支当前实现为 GET；C 的契约写的是 POST。兼容两种部署。
+    if (!(error instanceof AppError) || ![404, 405].includes(error.status || 0)) throw error
+    const path = `/api/url/preview?url=${encodeURIComponent(url)}`
+    const response = await fetchWithWarning(
+      BASE_URL + path,
+      { method: 'GET', headers: { 'X-Session-Id': SESSION_ID } },
+      options || {},
+    )
+    return readEnvelope<UrlPreviewData>(response, path)
+  }
 }
 
 export function analyzeUrl(
@@ -303,7 +315,7 @@ export function transcribeAudio(file: File, options?: RequestOptions): Promise<{
 
 export function askAssistant(
   question: string,
-  context: { selected_material_id?: string } = {},
+  context: Record<string, unknown> & { selected_material_id?: string } = {},
   options?: RequestOptions,
 ): Promise<AssistantData> {
   return requestJson('/api/assistant', { question, context }, options)

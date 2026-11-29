@@ -1,0 +1,217 @@
+const MATERIAL_STATUS = {
+  prepared: 'prepared',
+  pending: 'pending',
+  need_confirm: 'need_confirm',
+  blocked: 'blocked',
+  ready: 'prepared',
+  missing: 'pending',
+  confirm: 'need_confirm',
+  unchecked: 'pending',
+  not_started: 'pending',
+}
+
+const DAG_STATUS = {
+  done: 'done',
+  ready: 'ready',
+  active: 'ready',
+  blocked: 'blocked',
+  missing: 'missing',
+  pending: 'missing',
+  not_started: 'missing',
+}
+
+const formatSize = (bytes) => {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '仅原链接'
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / 1024 / 1024).toFixed(1)} MB`
+}
+
+const traceLabel = (item, index) =>
+  item?.name || item?.title || item?.step_name || item?.tool || item?.stage || `处理步骤 ${index + 1}`
+
+const traceDetail = (item) => {
+  if (typeof item?.detail === 'string') return item.detail
+  if (typeof item?.message === 'string') return item.message
+  try {
+    return JSON.stringify(item)
+  } catch {
+    return String(item || '')
+  }
+}
+
+const traceDuration = (item) => {
+  if (typeof item?.duration === 'string') return item.duration
+  if (Number.isFinite(item?.duration_ms)) return `${(item.duration_ms / 1000).toFixed(1)}s`
+  if (Number.isFinite(item?.elapsed_ms)) return `${(item.elapsed_ms / 1000).toFixed(1)}s`
+  return item?.status === 'failed' ? '失败' : '完成'
+}
+
+const traceStatus = (item) => {
+  if (item?.status === 'failed' || item?.status === 'error') return 'failed'
+  if (item?.status === 'pending' || item?.status === 'running') return 'pending'
+  return 'done'
+}
+
+export function adaptNationalMatter(matter, fallback = {}) {
+  const attachments = (matter.attachments || []).map((attachment) => ({
+    id: attachment.attachment_id,
+    attachment_id: attachment.attachment_id,
+    name: attachment.attachment_name,
+    attachment_name: attachment.attachment_name,
+    type: attachment.mime?.includes('pdf') ? 'PDF' : attachment.attachment_type || '文件',
+    size: formatSize(attachment.size),
+    size_bytes: attachment.size,
+    status:
+      attachment.fetch_status === 'downloaded'
+        ? attachment.parse_status === 'parsed'
+          ? '已解析'
+          : '可下载'
+        : attachment.fetch_status === 'blocked' || !attachment.download_url
+          ? '仅原链接'
+          : '待处理',
+    source: attachment.source_page_url || attachment.anchor_text || fallback.source || '',
+    attachment_url: attachment.attachment_url || '',
+    download_url: attachment.download_url || '',
+    mime: attachment.mime || '',
+    fetch_status: attachment.fetch_status || '',
+    parse_status: attachment.parse_status || '',
+    is_template: Boolean(attachment.is_template),
+    material_id: attachment.material_id || '',
+    error: attachment.error || null,
+  }))
+  const attachmentMap = Object.fromEntries(attachments.map((attachment) => [attachment.attachment_id, attachment]))
+
+  const materials = (matter.materials || []).map((material) => ({
+    id: material.material_id,
+    name: material.material_name,
+    type: material.material_type || 'required',
+    condition:
+      material.condition ||
+      (material.material_type === 'required' ? '必填' : material.material_type === 'optional' ? '可选' : '条件待确认'),
+    status: MATERIAL_STATUS[material.status] || 'pending',
+    template: attachmentMap[material.template_attachment_id]?.attachment_name || '',
+    source: material.source_ref?.quote || '原文未标注',
+    source_ref: material.source_ref || null,
+    is_suggestion: Boolean(material.is_suggestion),
+  }))
+
+  const stepList = matter.step_list || []
+  const dagNodeMap = new Map((matter.dag?.nodes || []).map((node) => [node.node_id || node.id, node]))
+  const violationMap = new Map(
+    (matter.dag?.violations || []).map((violation) => [violation.node_id || violation.id, violation]),
+  )
+  const dagNodes = stepList.map((step, index) => {
+    const node = dagNodeMap.get(step.step_id) || {}
+    const violation = violationMap.get(step.step_id)
+    const dependencies = step.dependencies || []
+    const rawStatus =
+      node.status ||
+      (!['pending', 'not_started', undefined].includes(step.status)
+        ? step.status
+        : dependencies.length
+          ? 'missing'
+          : 'ready')
+    return {
+      id: step.step_id || node.node_id || node.id,
+      title: node.title || step.title || `步骤 ${index + 1}`,
+      status: DAG_STATUS[rawStatus] || 'missing',
+      rawStatus,
+      blockedReason: node.blocked_reason || node.blockedReason || violation?.message || step.blocked_reason || '',
+      source: node.source_ref?.quote || step.source_ref?.quote || '原文未标注',
+      source_ref: node.source_ref || step.source_ref || null,
+      detail:
+        node.detail ||
+        node.blocked_reason ||
+        node.blockedReason ||
+        violation?.message ||
+        step.source_ref?.quote ||
+        '等待更多上下文',
+    }
+  })
+  for (const node of matter.dag?.nodes || []) {
+    const id = node.node_id || node.id
+    if (dagNodes.some((item) => item.id === id)) continue
+    const violation = violationMap.get(id)
+    dagNodes.push({
+      id,
+      title: node.title || id,
+      status: DAG_STATUS[node.status] || 'missing',
+      rawStatus: node.status,
+      blockedReason: node.blocked_reason || node.blockedReason || violation?.message || '',
+      source: node.source_ref?.quote || '原文未标注',
+      source_ref: node.source_ref || null,
+      detail: node.detail || node.blocked_reason || node.blockedReason || violation?.message || '等待更多上下文',
+    })
+  }
+
+  const dagEdges = []
+  for (const edge of matter.dag?.edges || []) {
+    const from = edge.from || edge.source
+    const to = edge.to || edge.target
+    if (from && to) dagEdges.push([from, to])
+  }
+  stepList.forEach((step) => {
+    for (const dependency of step.dependencies || []) {
+      const from = typeof dependency === 'string' ? dependency : dependency.step_id || dependency.from
+      if (from && step.step_id && !dagEdges.some(([a, b]) => a === from && b === step.step_id)) {
+        dagEdges.push([from, step.step_id])
+      }
+    }
+  })
+
+  const todo = (matter.todo_list || []).find((item) => ['pending', 'need_confirm', 'blocked'].includes(item.status))
+  const primaryMaterial = materials.find((item) => ['pending', 'need_confirm', 'blocked'].includes(item.status))
+  const summaryItems = (matter.todo_list || [])
+    .slice(0, 3)
+    .map((item) => item.action)
+    .filter(Boolean)
+
+  const pending = materials
+    .filter((material) => material.status === 'need_confirm')
+    .map((material) => ({
+      id: `pending-${material.id}`,
+      title: `确认${material.name}`,
+      message: material.condition || material.source,
+      action: '去材料表',
+    }))
+
+  return {
+    ...fallback,
+    id: matter.id || fallback.id,
+    title: matter.title || fallback.title,
+    source: fallback.source || '全国硕士研究生招生考试公告',
+    deadline: matter.deadline?.due_at || fallback.deadline,
+    priority: matter.priority || fallback.priority || 'medium',
+    status: matter.status || fallback.status || 'not_started',
+    summary:
+      summaryItems.length > 0
+        ? `当前待办包括：${summaryItems.join('、')}。${fallback.summary || ''}`.trim()
+        : fallback.summary || '',
+    materials,
+    attachments,
+    dag: { nodes: dagNodes, edges: dagEdges },
+    trace: (matter.workflow_trace || fallback.trace || []).map((item, index) => ({
+      title: traceLabel(item, index),
+      status: traceStatus(item),
+      duration: traceDuration(item),
+      detail: traceDetail(item),
+    })),
+    pending,
+    sources: (matter.sources || []).map((source, index) => ({
+      id: `source-${index + 1}`,
+      title: source.title || `原文依据 ${index + 1}`,
+      quote: source.quote || source.text || '',
+    })),
+    nextAction: {
+      nodeId: todo?.step_id || dagNodes.find((node) => node.status === 'ready')?.id || dagNodes[0]?.id,
+      materialId: todo?.material_id || primaryMaterial?.id || materials[0]?.id,
+      title: todo?.action || `先处理${primaryMaterial?.name || fallback.nextAction?.title || '当前事项'}`,
+      reason:
+        todo?.source_ref?.quote ||
+        primaryMaterial?.source ||
+        fallback.nextAction?.reason ||
+        '这是当前依赖链中最早可以推进的事项。',
+    },
+  }
+}

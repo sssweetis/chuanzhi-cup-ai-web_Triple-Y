@@ -66,7 +66,7 @@ preparing
 - `npm run ci`：类型、Lint、测试、构建串行执行
 - `npm run format:check`：Prettier
 
-当前 50 个 Vitest 用例覆盖：
+当前 51 个 Vitest 用例覆盖：
 
 - 12 个用户错误场景
 - 结构化错误 message 与敏感技术信息过滤
@@ -80,6 +80,7 @@ preparing
 - 带时区 ISO、空日期与非法日期
 - ErrorState aria-live
 - URL 输入、网页预览与 Matter 转换
+- 真实解析请求期间的加载状态与完成后清理
 - DAG 节点点击、状态别名与卡点详情
 - 8 节点、13 节点和孤立节点的动态布局
 - 附件下载、Copilot 面板定位与高亮

@@ -64,6 +64,9 @@
 ## 联调待办
 
 - 前端适配层已接入 `/api/url/preview`、`/api/analyze-url`、`/api/dag/check`、附件下载与解析、`/api/assistant` 和 `/api/asr`；自动化测试使用模拟网络响应，不等同于真实后端端到端通过。
+- 工作台解析请求等待期间只显示连续加载状态，不再用定时器伪造阶段完成；ASR、附件下载和 Copilot 均调用对应接口。
 - `/api/url/preview` 当前按 C 的最终契约优先使用 POST，并保留 GET 的 404/405 兼容回退；待 A、C 确认唯一最终方法后可删除回退。
+- A 已确认 `b8beef5` 只新增 smoke 脚本，`cc61072` 的考研 Matter fixture 就是最终字段版本。
+- 正式联调分支建议从当前前端 `main` 新建 `feat/national-integration`，再合并 A 的 `feat/national-ai`；C 的 `feat/national-url` 必须先包含 A 的最新别名和 mock。
 - 2026-11-30 核对时，C 提供的 `10.138.68.69:8000`、`26.91.154.199:8000` 和本机 `127.0.0.1:8000` 均无法连接，因此尚未完成真实 URL → Matter → DAG → 附件 → Copilot → ASR 的端到端联调。
 - 待 C 提供可访问的 `feat/national-url`（当前为 `af6bf25`）测试地址后，使用 `scripts/smoke_national_api.py` 和前端工作台各跑一遍，再重新拍摄最终联调截图。

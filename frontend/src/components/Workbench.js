@@ -89,7 +89,7 @@ const ui = {
   apiLoading: false,
   apiError: '',
   analyzing: false,
-  analysisStep: -1,
+  analysisLabel: '',
   voiceState: 'idle',
   voiceNote: '',
   copilotMessage: '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。',
@@ -98,7 +98,6 @@ const ui = {
 
 let rootRef = null
 let urlInputTimer = null
-let analysisTimer = null
 let voiceRecorder = null
 let voiceStream = null
 let voiceChunks = []
@@ -160,7 +159,7 @@ function composer() {
   const analyzing = ui.analyzing
     ? `<div class="wb-analysis-progress" role="status" aria-live="polite">
     <span class="wb-spinner" aria-hidden="true"></span>
-    <span>${escapeHtml(['正在读取内容…', '提取正文与附件…', '解析材料与依赖…', '核对日期…'][Math.max(0, ui.analysisStep)] || '正在准备…')}</span>
+    <span>${escapeHtml(ui.analysisLabel || '正在整理通知…')}</span>
   </div>`
     : ''
   const voice = ui.voiceState !== 'idle' ? voiceStatus() : ''
@@ -1154,16 +1153,12 @@ async function runAnalysis(source) {
     return
   }
   ui.analyzing = true
-  ui.analysisStep = 0
+  ui.analysisLabel =
+    source === 'url' ? '正在读取网页、提取附件并解析 Matter…' : '正在调用通知解析接口并生成 Matter…'
   ui.apiError = ''
   ui.copilotMessage =
     source === 'url' ? '正在读取网页并发现附件，稍后会把卡点整理出来。' : '正在整理通知，稍后会把卡点整理出来。'
   render()
-  clearInterval(analysisTimer)
-  analysisTimer = setInterval(() => {
-    ui.analysisStep = Math.min(3, ui.analysisStep + 1)
-    render()
-  }, 550)
   try {
     const result = source === 'url' ? await loadUrlMatter(text, BASE_CASE) : await loadTextMatter(text, BASE_CASE)
     await applyMatterResult(result)
@@ -1181,9 +1176,8 @@ async function runAnalysis(source) {
     ui.copilotMessage = `当前仍展示演示案例。${message}`
     showToast(message, 'error')
   } finally {
-    clearInterval(analysisTimer)
     ui.analyzing = false
-    ui.analysisStep = -1
+    ui.analysisLabel = ''
     ui.centerTab = 'overview'
     render()
   }
@@ -1192,14 +1186,10 @@ async function runAnalysis(source) {
 async function runFileAnalysis(file) {
   if (!file || ui.analyzing) return
   ui.analyzing = true
-  ui.analysisStep = 0
+  ui.analysisLabel = '正在上传文件并调用解析接口…'
   ui.apiError = ''
   ui.copilotMessage = '正在上传并解析截图/PDF，输入内容不会丢失。'
   render()
-  analysisTimer = setInterval(() => {
-    ui.analysisStep = Math.min(3, ui.analysisStep + 1)
-    render()
-  }, 500)
   try {
     const result = await loadLocalMatter(file, BASE_CASE)
     await applyMatterResult(result)
@@ -1213,9 +1203,8 @@ async function runFileAnalysis(file) {
     ui.copilotMessage = `当前仍展示演示案例。${message}`
     showToast(message, 'error')
   } finally {
-    clearInterval(analysisTimer)
     ui.analyzing = false
-    ui.analysisStep = -1
+    ui.analysisLabel = ''
     ui.centerTab = 'overview'
     render()
   }

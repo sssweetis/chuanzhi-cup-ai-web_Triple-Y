@@ -79,6 +79,35 @@ describe('national workbench', () => {
     expect(host.querySelector('.wb-case-title h2')?.textContent).toContain('硕士研究生招生考试')
   })
 
+  it('shows an honest loading state while the real URL analysis is pending', async () => {
+    const { host, api } = await mountWorkbench()
+    let resolveAnalysis
+    api.loadUrlMatter.mockReturnValue(
+      new Promise((resolve) => {
+        resolveAnalysis = resolve
+      }),
+    )
+    const input = host.querySelector('#wbInput')
+    input.value = 'https://example.com'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await tick(380)
+    await tick(20)
+
+    host.querySelector('[data-read-url]')?.click()
+    await tick(20)
+
+    expect(api.loadUrlMatter).toHaveBeenCalledWith('https://example.com', expect.any(Object))
+    expect(host.querySelector('.wb-analysis-progress')?.textContent).toContain('正在读取网页')
+
+    resolveAnalysis({
+      matter: kaoyanMatterMock,
+      raw: kaoyanMatterMock,
+      caseData: adaptNationalMatter(kaoyanMatterMock),
+    })
+    await tick(20)
+    expect(host.querySelector('.wb-analysis-progress')).toBeNull()
+  })
+
   it('shows screenshot/PDF fallback when URL preview fails', async () => {
     const { host, api } = await mountWorkbench()
     api.loadUrlPreview.mockRejectedValue(new Error('network down'))

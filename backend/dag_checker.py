@@ -193,6 +193,13 @@ def build_dag(matter: dict) -> dict:
                 "min_wait_minutes": dep.get("min_wait_minutes"),
                 "label": dep.get("label") or "",
             })
+    # 给 /api/analyze-url 的 matter.dag 也补 B 已使用的兼容别名
+    for node in nodes:
+        node["id"] = node.get("node_id")
+        node["blockedReason"] = node.get("blocked_reason") or ""
+    for edge in edges:
+        edge["source"] = edge.get("from")
+        edge["target"] = edge.get("to")
     return {"required_node_ids": required_ids, "nodes": nodes, "edges": edges}
 
 

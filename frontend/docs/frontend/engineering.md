@@ -66,7 +66,7 @@ preparing
 - `npm run ci`：类型、Lint、测试、构建串行执行
 - `npm run format:check`：Prettier
 
-当前 29 个测试覆盖：
+当前 50 个 Vitest 用例覆盖：
 
 - 12 个用户错误场景
 - 结构化错误 message 与敏感技术信息过滤
@@ -79,6 +79,13 @@ preparing
 - 空结果
 - 带时区 ISO、空日期与非法日期
 - ErrorState aria-live
+- URL 输入、网页预览与 Matter 转换
+- DAG 节点点击、状态别名与卡点详情
+- 8 节点、13 节点和孤立节点的动态布局
+- 附件下载、Copilot 面板定位与高亮
+- 语音失败后的文字输入恢复
+
+`npm run test:layout` 另用本机无头浏览器检查 1920、1440、1024、390 四个视口，确认无横向溢出，移动端提供 Copilot 入口。
 
 ## 可访问性
 

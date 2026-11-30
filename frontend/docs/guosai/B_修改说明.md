@@ -61,10 +61,9 @@
   - 按住语音 → 松开转写 → 插入输入框：通过。
   - 待确认处理：2 项降为 1 项：通过。
 
-## 待联调
+## 联调待办
 
-- `/api/url/preview`、`/api/analyze-url`：当前使用 mock 预览和四阶段进度。
-- `/api/attachments/{id}/download|parse`：当前下载为演示文件，解析为前端反馈。
-- `/api/asr`：当前使用前端演示转写，失败状态和恢复入口已就位。
-- `/api/dag/check`、`/api/assistant`：当前使用本地考研案例和 Copilot 动作映射。
-- 材料状态、日期和附件地址需要在后端接口接通后替换为真实响应。
+- 前端适配层已接入 `/api/url/preview`、`/api/analyze-url`、`/api/dag/check`、附件下载与解析、`/api/assistant` 和 `/api/asr`；自动化测试使用模拟网络响应，不等同于真实后端端到端通过。
+- `/api/url/preview` 当前按 C 的最终契约优先使用 POST，并保留 GET 的 404/405 兼容回退；待 A、C 确认唯一最终方法后可删除回退。
+- 2026-11-30 核对时，C 提供的 `10.138.68.69:8000`、`26.91.154.199:8000` 和本机 `127.0.0.1:8000` 均无法连接，因此尚未完成真实 URL → Matter → DAG → 附件 → Copilot → ASR 的端到端联调。
+- 待 C 提供可访问的 `feat/national-url`（当前为 `af6bf25`）测试地址后，使用 `scripts/smoke_national_api.py` 和前端工作台各跑一遍，再重新拍摄最终联调截图。

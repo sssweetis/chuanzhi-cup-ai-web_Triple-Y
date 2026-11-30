@@ -15,7 +15,7 @@ import {
 import { adaptNationalMatter } from './nationalMatter.js'
 
 const normalizeNodeStatus = (status) => {
-  if (status === 'ready' || status === 'active') return 'ready'
+  if (status === 'ready' || status === 'active') return 'active'
   if (status === 'done') return 'done'
   if (status === 'blocked') return 'blocked'
   return 'missing'

@@ -1238,7 +1238,10 @@ async function applyMatterResult(result) {
         },
       }
       ui.selectedNode =
-        dag.next_action?.node_id || dag.uiNodes.find((node) => node.status === 'active')?.id || dag.uiNodes[0]?.id || ''
+        dag.next_action?.node_id ||
+        dag.uiNodes.find((node) => ['active', 'ready'].includes(node.status))?.id ||
+        dag.uiNodes[0]?.id ||
+        ''
     }
   } catch {
     // Matter 已成功时，DAG 校验失败不回退整份结果。

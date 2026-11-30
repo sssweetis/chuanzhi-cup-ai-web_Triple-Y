@@ -2,8 +2,8 @@
 
 ## 来源
 
-- 后端 AI 分支：`feat/national-ai`，A 最新告知 `b8beef5`；本地 mock 来自已拉取的 `cc61072`
-- 后端 URL 分支：`feat/national-url`，提交 `8461818`
+- 后端 AI 分支：`feat/national-ai`，当前远程最新为 `b8beef5`；现有 fixture 来自 `cc61072`，待核对最新 fixture 差异后再替换
+- 后端 URL 分支：`feat/national-url`，当前远程最新为 `af6bf25`
 - 考研 Matter mock：`frontend/src/fixtures/kaoyanMatterMock.json`
 - 映射实现：`frontend/src/adapters/nationalMatter.js`
 

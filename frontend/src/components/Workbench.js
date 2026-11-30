@@ -1,11 +1,23 @@
 // @ts-nocheck -- 国赛演示工作台使用原生 JS 模板渲染。
-import { KAOYAN_CASE as FALLBACK_KAOYAN_CASE, URL_PREVIEW, COPILOT_ACTIONS, VOICE_TRANSCRIPT } from '../guosaiMock.js'
-import { askAssistant, parseAttachment, previewUrl } from '../api2.js'
+import { KAOYAN_CASE as FALLBACK_CASE, URL_PREVIEW, COPILOT_ACTIONS } from '../guosaiMock.js'
 import kaoyanMatterMock from '../fixtures/kaoyanMatterMock.json'
 import { adaptNationalMatter } from '../adapters/nationalMatter.js'
+import { layoutDagNodes } from '../adapters/dagLayout.js'
+import {
+  loadAssistant,
+  loadAsr,
+  loadAttachmentBlob,
+  loadAttachmentParse,
+  loadDag,
+  loadLocalMatter,
+  loadTextMatter,
+  loadUrlMatter,
+  loadUrlPreview,
+} from '../adapters/nationalApi.js'
+import { userErrorMessage } from '../errors.js'
 import { closeModal, escapeHtml, openModal, showToast } from '../util.js'
 
-const KAOYAN_CASE = adaptNationalMatter(kaoyanMatterMock, FALLBACK_KAOYAN_CASE)
+const BASE_CASE = adaptNationalMatter(kaoyanMatterMock, FALLBACK_CASE)
 
 const MATERIAL_LABELS = {
   prepared: '已准备',
@@ -16,26 +28,6 @@ const MATERIAL_LABELS = {
   missing: '未准备',
   confirm: '需确认',
 }
-
-const DAG_POS = {
-  eligibility: { x: 24, y: 58 },
-  registration: { x: 176, y: 58 },
-  'photo-upload': { x: 328, y: 58 },
-  confirmation: { x: 176, y: 204 },
-  payment: { x: 328, y: 204 },
-  'admission-ticket': { x: 480, y: 204 },
-}
-
-const DAG_GRID = [
-  { x: 16, y: 28 },
-  { x: 176, y: 28 },
-  { x: 336, y: 28 },
-  { x: 496, y: 28 },
-  { x: 16, y: 168 },
-  { x: 176, y: 168 },
-  { x: 336, y: 168 },
-  { x: 496, y: 168 },
-]
 
 const STYLE_OPTIONS = [
   {
@@ -85,25 +77,32 @@ const ui = {
   style: loadStyle(),
   styleMenuOpen: false,
   appearance: loadAppearance(),
-  selectedNode: KAOYAN_CASE.nextAction.nodeId || KAOYAN_CASE.dag.nodes[0]?.id || '',
+  currentCase: BASE_CASE,
+  currentMatter: kaoyanMatterMock,
+  selectedNode: BASE_CASE.nextAction.nodeId || BASE_CASE.dag.nodes[0]?.id || '',
   highlightedMaterial: '',
   highlightedAttachment: '',
   input: '',
   linkPreview: false,
   urlPreviewData: URL_PREVIEW,
   apiLive: false,
+  apiLoading: false,
+  apiError: '',
   analyzing: false,
   analysisStep: -1,
   voiceState: 'idle',
   voiceNote: '',
   copilotMessage: '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。',
-  pending: new Set(KAOYAN_CASE.pending.map((item) => item.id)),
+  pending: new Set(BASE_CASE.pending.map((item) => item.id)),
 }
 
 let rootRef = null
 let urlInputTimer = null
 let analysisTimer = null
-let voiceTimer = null
+let voiceRecorder = null
+let voiceStream = null
+let voiceChunks = []
+let voiceStopRequested = false
 let bound = false
 
 const fmtDeadline = (value) => {
@@ -133,7 +132,7 @@ const materialStatusClass = (status) => `wb-status-${normalizeMaterialStatus(sta
 const dagStatusClass = (status) => `wb-status-${normalizeDagStatus(status)}`
 
 function nextActionCard() {
-  const action = KAOYAN_CASE.nextAction
+  const action = ui.currentCase.nextAction
   return `<button class="wb-next-card" type="button" data-next-action>
     <span class="wb-next-kicker">下一步</span>
     <strong>${escapeHtml(action.title)}</strong>
@@ -155,7 +154,7 @@ function composer() {
       <span>${escapeHtml(previewInfo.site || previewInfo.domain || '网页链接')} · ${previewInfo.fetched_at ? '读取于 ' + escapeHtml(String(previewInfo.fetched_at).replace('T', ' ').slice(0, 16)) : '更新于 ' + escapeHtml(previewInfo.updatedAt || '')}</span>
       <small>发现 ${Array.isArray(previewInfo.attachments) ? previewInfo.attachments.length : previewInfo.attachmentCount || 0} 个附件，可提取正文后核对材料。</small>
     </div>
-    <button class="wb-btn wb-btn-primary wb-btn-sm" type="button" data-read-url>读取网页</button>
+    <button class="wb-btn wb-btn-primary wb-btn-sm" type="button" data-read-url ${ui.apiLoading ? 'disabled' : ''}>${ui.apiLoading ? '读取中…' : '读取网页'}</button>
   </div>`
       : ''
   const analyzing = ui.analyzing
@@ -189,10 +188,23 @@ function composer() {
     ${voice}
     ${preview}
     ${analyzing}
+    ${
+      ui.apiError
+        ? `<div class="wb-api-error" role="alert">
+            <span>!</span>
+            <div><b>真实接口暂不可用</b><p>${escapeHtml(ui.apiError)}</p></div>
+            <button type="button" data-upload-hint>改用截图 / PDF</button>
+            <button type="button" data-retry-analysis>重试</button>
+          </div>`
+        : ''
+    }
   </section>`
 }
 
 function voiceStatus() {
+  if (ui.voiceState === 'starting') {
+    return '<div class="wb-voice-state" role="status" aria-live="polite"><span class="wb-spinner"></span>正在准备麦克风…</div>'
+  }
   if (ui.voiceState === 'recording') {
     return '<div class="wb-voice-state is-recording" role="status" aria-live="polite"><span class="wb-pulse"></span>正在录音，松开后转为文字</div>'
   }
@@ -209,7 +221,7 @@ function voiceStatus() {
 }
 
 function leftRail() {
-  const doing = KAOYAN_CASE.materials.filter((item) => normalizeMaterialStatus(item.status) !== 'ready')
+  const doing = ui.currentCase.materials.filter((item) => normalizeMaterialStatus(item.status) !== 'ready')
   return `<aside class="wb-left-rail">
     <section class="wb-today-card">
       <div class="wb-today-top"><span>今天</span><b>11月29日</b></div>
@@ -246,8 +258,8 @@ function caseHeader() {
   return `<section class="wb-case-header">
     <div class="wb-case-title">
       <div class="wb-case-overline"><span>当前事项</span><span class="wb-risk-pill">紧急</span><span class="wb-live-pill"><i></i>资料已核对</span></div>
-      <h2>${escapeHtml(KAOYAN_CASE.title)}</h2>
-      <p>${escapeHtml(KAOYAN_CASE.source)} <span>·</span> 截止 ${fmtDeadline(KAOYAN_CASE.deadline)}</p>
+      <h2>${escapeHtml(ui.currentCase.title)}</h2>
+      <p>${escapeHtml(ui.currentCase.source)} <span>·</span> 截止 ${fmtDeadline(ui.currentCase.deadline)}</p>
     </div>
     <div class="wb-case-actions">
       <button class="wb-btn wb-btn-ghost" type="button" data-open-calendar>加入日历</button>
@@ -273,7 +285,7 @@ function overviewPanel() {
   return `<div class="wb-overview-grid">
     <section class="wb-summary-panel">
       <div class="wb-section-kicker">当前情况</div>
-      <p>${escapeHtml(KAOYAN_CASE.summary)}</p>
+      <p>${escapeHtml(ui.currentCase.summary)}</p>
       <div class="wb-summary-metrics">
         <div><span>材料完成</span><b>2 / 6</b></div>
         <div><span>可执行步骤</span><b>1</b></div>
@@ -283,7 +295,7 @@ function overviewPanel() {
     </section>
     <section class="wb-task-list-panel">
       <div class="wb-panel-title"><div><span>下一步清单</span><small>按依赖关系排序</small></div><button type="button" data-center-tab="dag">查看流程图</button></div>
-      ${KAOYAN_CASE.materials
+      ${ui.currentCase.materials
         .slice(0, 4)
         .map(
           (
@@ -315,7 +327,7 @@ function materialsPanel() {
     <div class="wb-table-scroll">
       <table class="wb-material-table">
         <thead><tr><th>材料</th><th>类型</th><th>条件</th><th>状态</th><th>模板 / 附件</th><th>来源</th><th>操作</th></tr></thead>
-        <tbody>${KAOYAN_CASE.materials
+        <tbody>${ui.currentCase.materials
           .map(
             (item) => `<tr id="mat-${item.id}" class="${ui.highlightedMaterial === item.id ? 'is-highlighted' : ''}">
           <td><b>${escapeHtml(item.name)}</b></td>
@@ -334,12 +346,11 @@ function materialsPanel() {
 }
 
 function dagSvg() {
-  const nodes = KAOYAN_CASE.dag.nodes
+  const nodes = ui.currentCase.dag.nodes
   const nodeById = Object.fromEntries(nodes.map((node) => [node.id, node]))
-  const positions = Object.fromEntries(
-    nodes.map((node, index) => [node.id, DAG_POS[node.id] || DAG_GRID[index] || { x: 16, y: 28 }]),
-  )
-  const edgeLines = KAOYAN_CASE.dag.edges
+  const layout = layoutDagNodes(nodes)
+  const positions = layout.positions
+  const edgeLines = ui.currentCase.dag.edges
     .map(([from, to]) => {
       const start = positions[from]
       const end = positions[to]
@@ -367,7 +378,7 @@ function dagSvg() {
   return `<section class="wb-dag-panel">
     <div class="wb-panel-title"><div><span>依赖图</span><small>点击节点查看卡点和原文依据</small></div><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div>
     <div class="wb-dag-scroll">
-      <svg class="wb-dag" viewBox="0 0 640 270" role="img" aria-label="考研报名依赖图">
+      <svg class="wb-dag" viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="考研报名依赖图">
         <defs><marker id="wbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"></path></marker></defs>
         ${edgeLines}${nodeEls}
       </svg>
@@ -377,7 +388,7 @@ function dagSvg() {
 }
 
 function dagDetail() {
-  const node = KAOYAN_CASE.dag.nodes.find((item) => item.id === ui.selectedNode) || KAOYAN_CASE.dag.nodes[0]
+  const node = ui.currentCase.dag.nodes.find((item) => item.id === ui.selectedNode) || ui.currentCase.dag.nodes[0]
   return `<aside class="wb-node-detail">
     <div class="wb-node-detail-head"><span class="wb-node-icon">${normalizeDagStatus(node.status) === 'active' ? '→' : normalizeDagStatus(node.status) === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${normalizeDagStatus(node.status) === 'active' ? '当前推荐' : normalizeDagStatus(node.status) === 'blocked' ? '需要先解除前置' : normalizeDagStatus(node.status) === 'done' ? '已完成' : '尚未开始'}</b></div></div>
     <p>${escapeHtml(node.detail)}</p>
@@ -392,7 +403,7 @@ function attachmentsPanel() {
     <div class="wb-table-scroll">
       <table class="wb-attachment-table">
         <thead><tr><th>文件名</th><th>类型</th><th>大小</th><th>状态</th><th>来源</th><th>操作</th></tr></thead>
-        <tbody>${KAOYAN_CASE.attachments
+        <tbody>${ui.currentCase.attachments
           .map(
             (item) => `<tr id="att-${item.id}" class="${ui.highlightedAttachment === item.id ? 'is-highlighted' : ''}">
           <td><b>${escapeHtml(item.name)}</b></td><td>${escapeHtml(item.type)}</td><td>${escapeHtml(item.size)}</td>
@@ -415,7 +426,7 @@ function attachmentsPanel() {
 function sourcesPanel() {
   return `<section class="wb-source-list">
     <div class="wb-panel-title"><div><span>原文依据</span><small>每个结论都能回到公告原文</small></div></div>
-    ${KAOYAN_CASE.sources
+    ${ui.currentCase.sources
       .map(
         (source, index) => `<article class="wb-source-card">
       <span class="wb-source-index">${String(index + 1).padStart(2, '0')}</span>
@@ -447,7 +458,7 @@ function taskStatusLabel(status) {
 }
 
 function tasksModule() {
-  const tasks = KAOYAN_CASE.dag.nodes
+  const tasks = ui.currentCase.dag.nodes
     .filter((node) => node.id !== 'eligibility')
     .map((node) => {
       const status = normalizeDagStatus(node.status)
@@ -609,7 +620,7 @@ function rightContent() {
 
 function tracePanel() {
   return `<div class="wb-trace-list">
-    ${KAOYAN_CASE.trace
+    ${ui.currentCase.trace
       .map(
         (
           item,
@@ -624,7 +635,7 @@ function tracePanel() {
 }
 
 function pendingPanel() {
-  const items = KAOYAN_CASE.pending.filter((item) => ui.pending.has(item.id))
+  const items = ui.currentCase.pending.filter((item) => ui.pending.has(item.id))
   if (!items.length)
     return '<div class="wb-empty-state"><span>✓</span><b>没有待确认事项</b><p>材料与字段均已核对。</p></div>'
   return `<div class="wb-pending-list">
@@ -744,6 +755,8 @@ function render() {
       </main>
       ${rightRail()}
     </div>
+    <button class="wb-mobile-agent-link" type="button" data-agent-jump>Agent 与 Copilot${ui.pending.size ? `<span>${ui.pending.size}</span>` : ''}</button>
+    <input id="wbFallbackUpload" type="file" accept="image/jpeg,image/png,image/webp,.pdf" hidden>
   </div>`
   bind()
 }
@@ -804,7 +817,7 @@ function bind() {
     button.onclick = () => handleNav(button.dataset.nav)
   })
   rootRef.querySelectorAll('[data-next-action]').forEach((button) => {
-    button.onclick = () => jumpTo('materials', KAOYAN_CASE.nextAction.materialId)
+    button.onclick = () => jumpTo('materials', ui.currentCase.nextAction.materialId)
   })
   rootRef.querySelectorAll('[data-material]').forEach((button) => {
     button.onclick = () => jumpTo('materials', button.dataset.material)
@@ -877,7 +890,7 @@ function bind() {
       ui.urlPreviewData = URL_PREVIEW
       render()
       rootRef.querySelector('#wbInput')?.focus()
-      loadUrlPreview(ui.input.trim())
+      refreshUrlPreview(ui.input.trim())
     }
   })
   const input = rootRef.querySelector('#wbInput')
@@ -891,7 +904,7 @@ function bind() {
           ui.linkPreview = next
           render()
           rootRef.querySelector('#wbInput')?.focus()
-          if (next) loadUrlPreview(ui.input.trim())
+          if (next) refreshUrlPreview(ui.input.trim())
         }
       }, 320)
     }
@@ -903,7 +916,17 @@ function bind() {
     button.onclick = () => runAnalysis('url')
   })
   rootRef.querySelectorAll('[data-upload-hint]').forEach((button) => {
-    button.onclick = () => showToast('截图和 PDF 上传会在下一步接入；当前可直接查看考研案例')
+    button.onclick = () => rootRef.querySelector('#wbFallbackUpload')?.click()
+  })
+  const fallbackUpload = rootRef.querySelector('#wbFallbackUpload')
+  if (fallbackUpload) {
+    fallbackUpload.onchange = () => {
+      const file = fallbackUpload.files?.[0]
+      if (file) runFileAnalysis(file)
+    }
+  }
+  rootRef.querySelectorAll('[data-retry-analysis]').forEach((button) => {
+    button.onclick = () => runAnalysis(ui.linkPreview ? 'url' : 'text')
   })
   rootRef.querySelectorAll('[data-voice]').forEach((button) => {
     button.addEventListener('pointerdown', startVoice)
@@ -928,7 +951,7 @@ function bind() {
     button.onclick = () => {
       ui.module = 'calendar'
       render()
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      scrollPageTop()
     }
   })
   rootRef.querySelectorAll('[data-placeholder-case]').forEach((button) => {
@@ -939,6 +962,15 @@ function bind() {
   })
   rootRef.querySelectorAll('[data-user]').forEach((button) => {
     button.onclick = () => showToast('个人中心：Triple Y 演示账号')
+  })
+  rootRef.querySelectorAll('[data-agent-jump]').forEach((button) => {
+    button.onclick = () => {
+      if (ui.module !== 'workspace') {
+        ui.module = 'workspace'
+        render()
+      }
+      scrollElementIntoView('.wb-agent-panel', { behavior: 'smooth', block: 'start' })
+    }
   })
   rootRef.querySelectorAll('[data-help]').forEach((button) => {
     button.onclick = openHelp
@@ -961,7 +993,7 @@ function bind() {
       ui.centerTab = 'dag'
       ui.selectedNode = button.dataset.moduleTask
       render()
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      scrollPageTop()
     }
   })
 }
@@ -972,26 +1004,26 @@ function handleNav(nav) {
     ui.centerTab = 'overview'
     ui.rightTab = 'trace'
     render()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollPageTop()
     return
   }
   if (nav === 'tasks') {
     ui.module = 'tasks'
     render()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollPageTop()
     return
   }
   if (nav === 'materials') {
     ui.module = 'materials'
     ui.highlightedMaterial = ''
     render()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollPageTop()
     return
   }
   if (nav === 'calendar') {
     ui.module = 'calendar'
     render()
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    scrollPageTop()
     return
   }
   if (nav === 'new') {
@@ -1004,16 +1036,21 @@ function handleNav(nav) {
   }
 }
 
-async function loadUrlPreview(url) {
+async function refreshUrlPreview(url) {
   if (!url) return
+  ui.apiLoading = true
+  ui.apiError = ''
+  render()
   try {
-    const data = await previewUrl(url)
+    const data = await loadUrlPreview(url)
     ui.urlPreviewData = data
     ui.apiLive = true
-    render()
-  } catch {
+  } catch (error) {
     ui.urlPreviewData = URL_PREVIEW
     ui.apiLive = false
+    ui.apiError = userErrorMessage(error, '网页预览失败，请改用截图或 PDF。')
+  } finally {
+    ui.apiLoading = false
     render()
   }
 }
@@ -1027,12 +1064,12 @@ async function runCopilot(key) {
     attachment: '报名表怎么下载？',
   }
   try {
-    const data = await askAssistant(questions[key] || questions.materials, {
+    const data = await loadAssistant(questions[key] || questions.materials, {
       page: 'matter',
-      matter: kaoyanMatterMock,
-      selected_material_id: ui.highlightedMaterial || KAOYAN_CASE.nextAction.materialId,
-      attachments: KAOYAN_CASE.attachments,
-      done_node_ids: KAOYAN_CASE.dag.nodes.filter((node) => node.status === 'done').map((node) => node.id),
+      matter: ui.currentMatter,
+      selected_material_id: ui.highlightedMaterial || ui.currentCase.nextAction.materialId,
+      attachments: ui.currentCase.attachments,
+      done_node_ids: ui.currentCase.dag.nodes.filter((node) => node.status === 'done').map((node) => node.id),
     })
     ui.copilotMessage = data.answer
     ui.apiLive = true
@@ -1051,9 +1088,7 @@ async function runCopilot(key) {
   }
   render()
   if (ui.centerTab !== 'dag') scrollCenter()
-  requestAnimationFrame(() =>
-    rootRef.querySelector('.is-highlighted')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
-  )
+  requestAnimationFrame(() => scrollElementIntoView('.is-highlighted', { block: 'center', behavior: 'smooth' }))
 }
 
 function applyAssistantActions(actions) {
@@ -1089,67 +1124,199 @@ function jumpTo(panel, highlight = '') {
   ui.highlightedAttachment = panel === 'attachments' ? highlight : ''
   render()
   scrollCenter()
-  requestAnimationFrame(() =>
-    rootRef.querySelector('.is-highlighted')?.scrollIntoView({ block: 'center', behavior: 'smooth' }),
-  )
+  requestAnimationFrame(() => scrollElementIntoView('.is-highlighted', { block: 'center', behavior: 'smooth' }))
 }
 
 function scrollCenter() {
-  rootRef.querySelector('.wb-center-content')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  scrollElementIntoView('.wb-center-content', { behavior: 'smooth', block: 'start' })
 }
 
-function runAnalysis(source) {
+function scrollPageTop() {
+  try {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  } catch {
+    // jsdom 等非浏览器环境不支持窗口滚动。
+  }
+}
+
+function scrollElementIntoView(selector, options) {
+  const element = rootRef?.querySelector(selector)
+  if (typeof element?.scrollIntoView !== 'function') return
+  element.scrollIntoView(options)
+}
+
+async function runAnalysis(source) {
   if (ui.analyzing) return
+  const text = ui.input.trim()
+  if (!text) {
+    showToast('先粘贴通知或网页链接')
+    rootRef.querySelector('#wbInput')?.focus()
+    return
+  }
   ui.analyzing = true
   ui.analysisStep = 0
+  ui.apiError = ''
   ui.copilotMessage =
     source === 'url' ? '正在读取网页并发现附件，稍后会把卡点整理出来。' : '正在整理通知，稍后会把卡点整理出来。'
   render()
   clearInterval(analysisTimer)
   analysisTimer = setInterval(() => {
-    ui.analysisStep += 1
-    if (ui.analysisStep > 3) {
-      clearInterval(analysisTimer)
-      ui.analyzing = false
-      ui.analysisStep = -1
-      ui.centerTab = 'overview'
-      ui.copilotMessage = '已整理完成。当前最优先的是完成网上报名，我已经把卡点写进依赖图。'
-      render()
-      showToast('已生成考研报名主案例', 'success')
-      return
-    }
+    ui.analysisStep = Math.min(3, ui.analysisStep + 1)
     render()
   }, 550)
+  try {
+    const result = source === 'url' ? await loadUrlMatter(text, BASE_CASE) : await loadTextMatter(text, BASE_CASE)
+    await applyMatterResult(result)
+    ui.apiLive = true
+    ui.apiError = ''
+    ui.copilotMessage = '真实接口已返回 Matter。下一步、材料、DAG 和 Agent 轨迹均已更新。'
+    showToast('真实接口解析完成', 'success')
+  } catch (error) {
+    const message = userErrorMessage(
+      error,
+      source === 'url' ? '网页读取失败，请改用截图或 PDF。' : '通知解析失败，请重试。',
+    )
+    ui.apiLive = false
+    ui.apiError = message
+    ui.copilotMessage = `当前仍展示演示案例。${message}`
+    showToast(message, 'error')
+  } finally {
+    clearInterval(analysisTimer)
+    ui.analyzing = false
+    ui.analysisStep = -1
+    ui.centerTab = 'overview'
+    render()
+  }
 }
 
-function startVoice() {
-  if (ui.voiceState === 'recording' || ui.voiceState === 'transcribing') return
-  ui.voiceState = 'recording'
+async function runFileAnalysis(file) {
+  if (!file || ui.analyzing) return
+  ui.analyzing = true
+  ui.analysisStep = 0
+  ui.apiError = ''
+  ui.copilotMessage = '正在上传并解析截图/PDF，输入内容不会丢失。'
+  render()
+  analysisTimer = setInterval(() => {
+    ui.analysisStep = Math.min(3, ui.analysisStep + 1)
+    render()
+  }, 500)
+  try {
+    const result = await loadLocalMatter(file, BASE_CASE)
+    await applyMatterResult(result)
+    ui.apiLive = true
+    ui.copilotMessage = '文件解析完成，已切换为真实 Matter。'
+    showToast('文件解析完成', 'success')
+  } catch (error) {
+    const message = userErrorMessage(error, '文件解析失败，请改用文字输入或重新上传。')
+    ui.apiLive = false
+    ui.apiError = message
+    ui.copilotMessage = `当前仍展示演示案例。${message}`
+    showToast(message, 'error')
+  } finally {
+    clearInterval(analysisTimer)
+    ui.analyzing = false
+    ui.analysisStep = -1
+    ui.centerTab = 'overview'
+    render()
+  }
+}
+
+async function applyMatterResult(result) {
+  ui.currentMatter = result.matter
+  ui.currentCase = result.caseData
+  ui.pending = new Set(result.caseData.pending.map((item) => item.id))
+  ui.selectedNode = result.caseData.nextAction.nodeId || result.caseData.dag.nodes[0]?.id || ''
+  const doneNodeIds = result.caseData.dag.nodes.filter((node) => node.status === 'done').map((node) => node.id)
+  try {
+    const dag = await loadDag(result.matter, doneNodeIds)
+    if (dag.uiNodes.length) {
+      ui.currentCase = {
+        ...ui.currentCase,
+        dag: {
+          nodes: dag.uiNodes,
+          edges: dag.uiEdges,
+        },
+      }
+      ui.selectedNode =
+        dag.next_action?.node_id || dag.uiNodes.find((node) => node.status === 'active')?.id || dag.uiNodes[0]?.id || ''
+    }
+  } catch {
+    // Matter 已成功时，DAG 校验失败不回退整份结果。
+  }
+}
+
+async function startVoice() {
+  if (['starting', 'recording', 'transcribing'].includes(ui.voiceState)) return
+  voiceStopRequested = false
+  ui.voiceState = 'starting'
   ui.voiceNote = ''
   render()
+  if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+    ui.voiceState = 'error'
+    ui.voiceNote = '当前浏览器无法录音。'
+    render()
+    return
+  }
+  try {
+    voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    voiceChunks = []
+    voiceRecorder = new MediaRecorder(voiceStream)
+    voiceRecorder.ondataavailable = (event) => {
+      if (event.data?.size) voiceChunks.push(event.data)
+    }
+    voiceRecorder.onstop = transcribeRecordedVoice
+    voiceRecorder.start()
+    ui.voiceState = 'recording'
+    render()
+    if (voiceStopRequested) finishVoice()
+  } catch (error) {
+    ui.voiceState = 'error'
+    ui.voiceNote = error?.name === 'NotAllowedError' ? '麦克风权限未开启。' : '无法启动录音。'
+    render()
+  }
 }
 
 function finishVoice() {
-  if (ui.voiceState !== 'recording') return
+  if (ui.voiceState === 'starting') {
+    voiceStopRequested = true
+    return
+  }
+  if (ui.voiceState !== 'recording' || !voiceRecorder) return
   ui.voiceState = 'transcribing'
   render()
-  clearTimeout(voiceTimer)
-  voiceTimer = setTimeout(() => {
-    if (!navigator.onLine) {
-      ui.voiceState = 'error'
-    } else {
-      ui.input = VOICE_TRANSCRIPT
-      ui.linkPreview = false
-      ui.voiceState = 'success'
-      ui.voiceNote = '已识别为 1 条考研报名通知。'
-      ui.copilotMessage = '语音已转成文字。你可以直接开始整理，或者继续修改。'
-    }
+  voiceRecorder.stop()
+}
+
+async function transcribeRecordedVoice() {
+  voiceStream?.getTracks().forEach((track) => track.stop())
+  const mime = voiceRecorder?.mimeType || 'audio/webm'
+  const blob = new Blob(voiceChunks, { type: mime })
+  const extension = mime.includes('ogg') ? 'ogg' : mime.includes('mp4') ? 'm4a' : 'webm'
+  const file = new File([blob], `voice.${extension}`, { type: mime })
+  try {
+    if (!file.size) throw new Error('音频为空')
+    const data = await loadAsr(file)
+    if (!data.transcript) throw new Error('未识别到文字')
+    ui.input = data.transcript
+    ui.linkPreview = false
+    ui.voiceState = 'success'
+    ui.voiceNote = `已识别 ${data.language || '中文语音'}。`
+    ui.apiLive = true
+    ui.copilotMessage = '语音已转成文字。你可以直接开始整理，或者继续修改。'
+  } catch (error) {
+    ui.voiceState = 'error'
+    ui.voiceNote = error?.backendMessage || error?.message || '语音转写失败。'
+    ui.apiLive = false
+  } finally {
+    voiceRecorder = null
+    voiceStream = null
+    voiceChunks = []
     render()
-  }, 850)
+  }
 }
 
 function handleMaterialAction(id) {
-  const material = KAOYAN_CASE.materials.find((item) => item.id === id)
+  const material = ui.currentCase.materials.find((item) => item.id === id)
   if (!material) return
   const status = normalizeMaterialStatus(material.status)
   if (status === 'missing' && material.template) {
@@ -1159,7 +1326,7 @@ function handleMaterialAction(id) {
   if (status === 'blocked') {
     ui.centerTab = 'dag'
     ui.selectedNode =
-      KAOYAN_CASE.dag.nodes.find((node) => node.title.includes('确认'))?.id || KAOYAN_CASE.dag.nodes[0]?.id || ''
+      ui.currentCase.dag.nodes.find((node) => node.title.includes('确认'))?.id || ui.currentCase.dag.nodes[0]?.id || ''
     render()
     scrollCenter()
     return
@@ -1173,23 +1340,15 @@ function handleMaterialAction(id) {
   showToast(`${material.name}已打开`)
 }
 
-function downloadTemplate(id) {
-  const material = KAOYAN_CASE.materials.find((item) => item.id === id)
+async function downloadTemplate(id) {
+  const material = ui.currentCase.materials.find((item) => item.id === id)
   if (!material) return
-  const name = material.template || `${material.name}.txt`
-  if (name.includes('学籍')) {
-    showToast('该文件仅提供原链接，请前往学信网下载')
+  const attachment = ui.currentCase.attachments.find((item) => item.id === material.template_attachment_id)
+  if (!attachment) {
+    showToast('后端没有返回对应模板附件')
     return
   }
-  const content = `${material.name}\n\n这是 Triple Y 演示下载文件。\n来源：${material.source}`
-  const blob = new Blob([`\uFEFF${content}`], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name.replace(/\.pdf$/i, '.txt')
-  anchor.click()
-  URL.revokeObjectURL(url)
-  showToast('模板已下载', 'success')
+  await downloadAttachmentToDisk(attachment)
 }
 
 function openSource(source) {
@@ -1208,30 +1367,22 @@ function openSource(source) {
     mask.querySelector('#wbSourceClose').onclick = () => closeModal(mask)
   }
   const sourceItem =
-    KAOYAN_CASE.sources.find((item) => item.title.includes(source) || item.quote.includes(source)) ||
-    KAOYAN_CASE.sources[0]
+    ui.currentCase.sources.find((item) => item.title.includes(source) || item.quote.includes(source)) ||
+    ui.currentCase.sources[0]
   mask.querySelector('#wbSourceQuote').innerHTML =
-    `<b>${escapeHtml(sourceItem.title)}</b><p>“${escapeHtml(sourceItem.quote)}”</p><small>${escapeHtml(KAOYAN_CASE.source)}</small>`
+    `<b>${escapeHtml(sourceItem.title)}</b><p>“${escapeHtml(sourceItem.quote)}”</p><small>${escapeHtml(ui.currentCase.source)}</small>`
   openModal(mask, { initialFocus: '#wbSourceClose' })
 }
 
 function handleAttachmentAction(action, id) {
-  const attachment = KAOYAN_CASE.attachments.find((item) => item.id === id)
+  const attachment = ui.currentCase.attachments.find((item) => item.id === id)
   if (!attachment) return
   if (action === 'download') {
-    if (!attachment.download_url) {
-      showToast(attachment.attachment_url ? '该附件仅提供原链接' : '附件下载失败，请稍后重试')
-      return
-    }
-    const anchor = document.createElement('a')
-    anchor.href = attachment.download_url
-    anchor.download = attachment.name
-    anchor.click()
-    showToast('已开始下载附件')
+    downloadAttachmentToDisk(attachment)
     return
   }
   if (action === 'preview') {
-    openAttachmentPreview(attachment)
+    previewAttachment(attachment)
     return
   }
   if (action === 'library') {
@@ -1241,36 +1392,96 @@ function handleAttachmentAction(action, id) {
   const attachmentId = attachment.attachment_id || attachment.id
   ui.copilotMessage = `正在解析 ${attachment.name}。解析完成后会更新材料状态。`
   render()
-  parseAttachment(attachmentId)
-    .then(() => {
+  loadAttachmentParse(attachmentId)
+    .then((metadata) => {
+      const attachments = ui.currentCase.attachments.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              fetch_status: metadata.fetch_status || item.fetch_status,
+              parse_status: metadata.parse_status || 'parsed',
+              status: metadata.parse_status === 'parsed' ? '已解析' : item.status,
+            }
+          : item,
+      )
+      ui.currentCase = { ...ui.currentCase, attachments }
       ui.apiLive = true
+      ui.apiError = ''
       showToast('附件解析完成', 'success')
+      render()
     })
-    .catch(() => {
+    .catch((error) => {
       ui.apiLive = false
-      showToast('附件解析接口暂不可用，已保留当前状态')
+      ui.apiError = userErrorMessage(error, '附件解析失败，请稍后重试。')
+      showToast(ui.apiError, 'error')
+      render()
     })
 }
 
-function openAttachmentPreview(attachment) {
-  let mask = document.getElementById('wbAttachmentMask')
-  if (!mask) {
-    mask = document.createElement('div')
-    mask.id = 'wbAttachmentMask'
-    mask.className = 'mask'
-    mask.innerHTML = `<div class="modal wb-preview-modal">
-      <div class="modal-kicker">附件预览</div>
-      <h3 id="wbPreviewTitle"></h3>
-      <div class="wb-preview-paper" id="wbPreviewBody"></div>
-      <div class="modal-foot"><button class="btn btn-primary" id="wbPreviewClose" type="button">关闭</button></div>
-    </div>`
-    document.body.appendChild(mask)
-    mask.querySelector('#wbPreviewClose').onclick = () => closeModal(mask)
+function attachmentUnavailable(attachment) {
+  return (
+    !attachment.download_url ||
+    ['failed', 'blocked', 'too_large', 'only_link'].includes(attachment.fetch_status) ||
+    Boolean(attachment.error)
+  )
+}
+
+function openOriginalAttachment(attachment) {
+  if (!attachment.attachment_url) {
+    showToast('附件下载失败，后端未提供原链接')
+    return
   }
-  mask.querySelector('#wbPreviewTitle').textContent = attachment.name
-  mask.querySelector('#wbPreviewBody').innerHTML =
-    `<div class="wb-mini-doc-head">2027 考研报名材料</div><p>${attachment.name}</p><span>来源：${escapeHtml(attachment.source)}</span><div class="wb-doc-line"></div><div class="wb-doc-line short"></div><div class="wb-doc-line"></div>`
-  openModal(mask, { initialFocus: '#wbPreviewClose' })
+  window.open(attachment.attachment_url, '_blank', 'noopener')
+  showToast('受控下载不可用，已打开仅原链接')
+}
+
+function triggerBlobDownload(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+async function downloadAttachmentToDisk(attachment) {
+  if (attachmentUnavailable(attachment)) {
+    openOriginalAttachment(attachment)
+    return
+  }
+  try {
+    const blob = await loadAttachmentBlob(attachment.attachment_id || attachment.id)
+    triggerBlobDownload(blob, attachment.name)
+    ui.apiLive = true
+    showToast('附件已下载', 'success')
+  } catch (error) {
+    ui.apiLive = false
+    const message = userErrorMessage(error, '附件下载失败，请改用原链接。')
+    showToast(message, 'error')
+    openOriginalAttachment(attachment)
+  }
+}
+
+async function previewAttachment(attachment) {
+  if (attachmentUnavailable(attachment)) {
+    openOriginalAttachment(attachment)
+    return
+  }
+  if (!attachment.mime?.includes('pdf') && !attachment.mime?.startsWith('image/')) {
+    await downloadAttachmentToDisk(attachment)
+    return
+  }
+  try {
+    const blob = await loadAttachmentBlob(attachment.attachment_id || attachment.id)
+    const url = URL.createObjectURL(blob)
+    window.open(url, '_blank', 'noopener')
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    ui.apiLive = true
+  } catch (error) {
+    ui.apiLive = false
+    showToast(userErrorMessage(error, '附件预览失败，请改用原链接。'), 'error')
+    openOriginalAttachment(attachment)
+  }
 }
 
 function openHelp() {

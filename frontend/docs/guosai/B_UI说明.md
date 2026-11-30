@@ -1,5 +1,7 @@
 # 国赛版工作台 UI 说明
 
+> 当前状态（2026-11-30）：UI 已完成；真实 API 已接入；后端不可达时自动回退 A 的考研 Matter mock，并明确显示真实接口暂不可用。
+
 ## 设计方向
 
 围绕“评委一眼看懂下一步”重做首屏，不继续堆功能入口。页面采用三栏工作台：
@@ -114,6 +116,6 @@
 18. ![夜间清晰专业](screenshots/18-night-clear-1920.png)
 19. ![白天清晰专业](screenshots/19-day-clear-1920.png)
 
-## Mock 边界
+## 接口与 Mock 边界
 
-当前使用 `src/guosaiMock.js` 提供考研主案例、DAG、附件、Agent 和 Copilot 事件。真实接口接入后保持 UI 状态字段不变，只替换数据来源。
+工作台优先使用 `src/adapters/nationalApi.js` 调用真实接口。`src/guosaiMock.js` 和 A 的考研 Matter fixture 只作为后端不可达时的降级展示。截图包含当前集成 UI，不声明为真实后端成功联调截图。

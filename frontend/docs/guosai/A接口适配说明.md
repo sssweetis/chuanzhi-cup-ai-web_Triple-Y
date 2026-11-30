@@ -2,7 +2,7 @@
 
 ## 来源
 
-- 后端 AI 分支：`feat/national-ai`，提交 `cc61072`
+- 后端 AI 分支：`feat/national-ai`，A 最新告知 `b8beef5`；本地 mock 来自已拉取的 `cc61072`
 - 后端 URL 分支：`feat/national-url`，提交 `8461818`
 - 考研 Matter mock：`frontend/src/fixtures/kaoyanMatterMock.json`
 - 映射实现：`frontend/src/adapters/nationalMatter.js`
@@ -38,6 +38,9 @@
 
 - 工作台默认使用 A 的考研 Matter mock 渲染 6 项材料、3 个附件和 8 个 DAG 节点。
 - URL 预览优先调用真实接口；接口不可用时回退本地预览。
+- 工作台已改为真实调用 `/api/analyze-url`、`/api/analyze`、图片/PDF 分析、DAG、Copilot 和 ASR。
+- 附件下载通过带 `X-Session-Id` 的 Blob 请求完成，不再生成前端假文件。
+- ASR 使用浏览器录音并上传 `audio` 字段；失败时显示“改用文字”。
 - Copilot 优先调用 `/api/assistant`；接口不可用时回退本地动作映射。
 - 附件解析调用 `/api/attachments/{id}/parse`，失败时保留当前材料状态。
 - ASR 函数已按 `audio` 字段实现，真实 provider 未配置时继续显示“改用文字”兜底。

@@ -1,0 +1,182 @@
+import { spawn } from 'node:child_process'
+import { createServer } from 'node:http'
+import { access, readFile } from 'node:fs/promises'
+import { extname, join } from 'node:path'
+
+const frontendRoot = process.cwd()
+const distRoot = join(frontendRoot, 'dist')
+const appPort = 5180
+const debugPort = 9350
+const chromeCandidates = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+].filter(Boolean)
+
+const contentTypes = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+}
+
+async function firstExisting(paths) {
+  for (const path of paths) {
+    try {
+      await access(path)
+      return path
+    } catch {
+      // 尝试下一个浏览器路径。
+    }
+  }
+  return ''
+}
+
+const chromePath = await firstExisting(chromeCandidates)
+if (!chromePath) {
+  console.log('SKIP: Chrome/Edge not found. Set CHROME_PATH to run layout checks.')
+  process.exit(0)
+}
+
+await access(join(distRoot, 'index.html'))
+
+const server = createServer(async (request, response) => {
+  try {
+    const url = new URL(request.url || '/', `http://${request.headers.host}`)
+    const relative = url.pathname === '/' ? 'index.html' : url.pathname.replace(/^\/+/, '')
+    const filePath = join(distRoot, relative)
+    const data = await readFile(filePath)
+    response.writeHead(200, {
+      'Content-Type': contentTypes[extname(filePath)] || 'application/octet-stream',
+    })
+    response.end(data)
+  } catch {
+    response.writeHead(404)
+    response.end('Not found')
+  }
+})
+
+await new Promise((resolve) => server.listen(appPort, '127.0.0.1', resolve))
+
+const profile = join(frontendRoot, `.layout-check-${Date.now()}`)
+const chrome = spawn(
+  chromePath,
+  [
+    '--headless=new',
+    '--disable-gpu',
+    '--no-first-run',
+    '--remote-allow-origins=*',
+    `--remote-debugging-port=${debugPort}`,
+    `--user-data-dir=${profile}`,
+    `http://127.0.0.1:${appPort}/`,
+  ],
+  { stdio: 'ignore' },
+)
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function getTarget() {
+  for (let index = 0; index < 80; index += 1) {
+    try {
+      const list = await fetch(`http://127.0.0.1:${debugPort}/json/list`).then((response) => response.json())
+      const page = list.find((item) => item.type === 'page')
+      if (page) return page
+    } catch {
+      // Chrome 尚未完成启动。
+    }
+    await sleep(100)
+  }
+  throw new Error('Chrome DevTools target unavailable')
+}
+
+const page = await getTarget()
+const socket = new WebSocket(page.webSocketDebuggerUrl)
+await new Promise((resolve, reject) => {
+  socket.addEventListener('open', resolve, { once: true })
+  socket.addEventListener('error', reject, { once: true })
+})
+
+const pending = new Map()
+let messageId = 0
+socket.addEventListener('message', (event) => {
+  const message = JSON.parse(event.data)
+  if (!message.id) return
+  const task = pending.get(message.id)
+  if (!task) return
+  pending.delete(message.id)
+  if (message.error) task.reject(new Error(message.error.message))
+  else task.resolve(message.result)
+})
+
+function send(method, params = {}) {
+  const id = ++messageId
+  socket.send(JSON.stringify({ id, method, params }))
+  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }))
+}
+
+async function evaluate(expression) {
+  const result = await send('Runtime.evaluate', {
+    expression,
+    returnByValue: true,
+    awaitPromise: true,
+  })
+  if (result.exceptionDetails) {
+    throw new Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text)
+  }
+  return result.result.value
+}
+
+await Promise.all([send('Page.enable'), send('Runtime.enable')])
+
+const viewports = [
+  [1920, 1080],
+  [1440, 900],
+  [1024, 768],
+  [390, 844],
+]
+const results = []
+
+for (const [width, height] of viewports) {
+  await send('Emulation.setDeviceMetricsOverride', {
+    width,
+    height,
+    deviceScaleFactor: 1,
+    mobile: width < 600,
+  })
+  await send('Page.navigate', { url: `http://127.0.0.1:${appPort}/` })
+  await sleep(800)
+  await evaluate(`sessionStorage.setItem('triple-y-splash-seen','1')`)
+  await send('Page.navigate', { url: `http://127.0.0.1:${appPort}/` })
+  await sleep(700)
+  const metrics = await evaluate(`(() => {
+    const next = document.querySelector('.wb-next-card')?.getBoundingClientRect()
+    const agentButton = document.querySelector('[data-agent-jump]')
+    return {
+      width: innerWidth,
+      height: innerHeight,
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      nextVisible: Boolean(next && next.width > 0 && next.height > 0),
+      agentEntryVisible: agentButton ? getComputedStyle(agentButton).display !== 'none' : false,
+      textLength: document.body.innerText.length
+    }
+  })()`)
+  results.push(metrics)
+}
+
+const failed = results.some(
+  (item) =>
+    item.overflowX !== 0 ||
+    !item.nextVisible ||
+    item.textLength < 300 ||
+    (item.width <= 820 && !item.agentEntryVisible),
+)
+
+console.log(JSON.stringify({ results, failed }, null, 2))
+
+socket.close()
+chrome.kill()
+server.close()
+process.exitCode = failed ? 1 : 0

@@ -981,12 +981,65 @@ body {
   cursor: pointer;
 }
 
+.wb-api-error {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+  padding: 9px 10px;
+  border: 1px solid #efc4ca;
+  border-radius: 7px;
+  background: var(--wb-red-soft);
+  color: var(--wb-red);
+}
+
+.wb-api-error > span {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.58);
+  font-weight: 800;
+}
+
+.wb-api-error b,
+.wb-api-error p {
+  display: block;
+}
+
+.wb-api-error b {
+  font-size: 10px;
+}
+
+.wb-api-error p {
+  margin-top: 1px;
+  font-size: 9px;
+}
+
+.wb-api-error button {
+  min-height: 27px;
+  padding: 0 8px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .wb-pulse {
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--wb-red);
   animation: wbPulse 1.1s infinite;
+}
+
+.wb-mobile-agent-link {
+  display: none;
 }
 
 @keyframes wbPulse {
@@ -3292,6 +3345,37 @@ body {
     position: static;
   }
 
+  .wb-mobile-agent-link {
+    position: fixed;
+    z-index: 45;
+    right: 14px;
+    bottom: 16px;
+    display: inline-flex;
+    min-height: 39px;
+    align-items: center;
+    gap: 7px;
+    padding: 0 13px;
+    border: 1px solid #625bd1;
+    border-radius: 999px;
+    background: #625bd1;
+    box-shadow: 0 10px 28px rgba(67, 59, 158, 0.28);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 750;
+    cursor: pointer;
+  }
+
+  .wb-mobile-agent-link span {
+    display: grid;
+    min-width: 18px;
+    height: 18px;
+    place-items: center;
+    border-radius: 999px;
+    background: #fff;
+    color: #625bd1;
+    font-size: 8px;
+  }
+
   .wb-hero-grid {
     grid-template-columns: 1fr;
   }
@@ -3412,6 +3496,14 @@ body {
 
   .wb-quick-questions {
     grid-template-columns: 1fr;
+  }
+
+  .wb-api-error {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  .wb-api-error button {
+    grid-column: span 1;
   }
 
   .wb-module-header {

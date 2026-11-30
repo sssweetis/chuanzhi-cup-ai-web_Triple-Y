@@ -1,3 +1,4 @@
+import './setup.js'
 import { describe, expect, it } from 'vitest'
 import kaoyanMatterMock from '../src/fixtures/kaoyanMatterMock.json'
 import { adaptNationalMatter } from '../src/adapters/nationalMatter.js'

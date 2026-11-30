@@ -1,5 +1,7 @@
 # B 修改说明
 
+> 当前状态（2026-11-30）：UI 完成；真实 URL、Matter、DAG、附件、Copilot 和 ASR 已接入；后端不可达时回退 demo mock。截图仍是当前 UI 验收截图，不等同于真实后端联调成功截图。
+
 ## 修改目标
 
 将原“通知转任务”首页升级为国赛演示工作台，重点解决首屏下一步、材料操作、DAG 卡点、Agent 轨迹、Copilot 跳转和语音输入展示。
@@ -9,10 +11,13 @@
 - `frontend/index.html`：更新标题、主题色和页面描述。
 - `frontend/src/main.js`：切换为国赛工作台入口，开屏缩短到 420ms。
 - `frontend/src/components/Workbench.js`：新增三栏工作台、交互和状态管理。
+- `frontend/src/adapters/nationalApi.js`：统一 URL、Matter、DAG、附件、Copilot 和 ASR 真实接口调用。
+- `frontend/src/adapters/nationalMatter.js`：后端 Matter 到工作台字段的适配。
+- `frontend/src/adapters/dagLayout.js`：按节点数动态计算 DAG 布局。
 - `frontend/src/guosaiMock.js`：新增考研报名主案例、DAG、材料、附件、Agent、Copilot 数据。
 - `frontend/src/workbench.css`：新增工作台视觉、状态、响应式和可访问性样式。
 - `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
-- `frontend/docs/guosai/screenshots/`：8 张 1920/390 演示截图。
+- `frontend/docs/guosai/screenshots/`：19 张桌面、移动端、多风格和日夜模式截图。
 
 原有 `InputPanel`、`Calendar`、`TaskList`、`CheckForm`、`ModeCard` 等组件未删除，保留后端联调后的复用入口。
 
@@ -43,7 +48,8 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：40/40 通过，包含 A 侧 Matter adapter 与 C 侧 URL、DAG、Copilot、ASR 契约测试。
+- `npm run test`：49/49 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
+- `npm run test:layout`：1920/1440/1024/390 四档均无横向滚动，首屏下一步可见，390px Agent 入口可见。
 - `npm run build`：通过。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
 - 页面运行期间 Console 错误为 0。

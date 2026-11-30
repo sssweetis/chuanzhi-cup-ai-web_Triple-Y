@@ -297,6 +297,24 @@ export function attachmentDownloadUrl(attachmentId: string): string {
   return `${BASE_URL}/api/attachments/${encodeURIComponent(attachmentId)}/download`
 }
 
+export async function downloadAttachment(attachmentId: string): Promise<Blob> {
+  const path = `/api/attachments/${encodeURIComponent(attachmentId)}/download`
+  const response = await fetch(BASE_URL + path, {
+    headers: { 'X-Session-Id': SESSION_ID },
+  })
+  const contentType = response.headers.get('content-type') || ''
+  if (!response.ok || contentType.includes('application/json')) {
+    let payload: ApiErrorPayload = { error: { message: '附件下载失败' } }
+    try {
+      payload = (await response.json()) as ApiErrorPayload
+    } catch {
+      // 非 JSON 错误响应保留通用文案。
+    }
+    throw responseError(response.status, payload, path)
+  }
+  return response.blob()
+}
+
 export function parseAttachment(attachmentId: string): Promise<AttachmentMeta> {
   return requestJson(`/api/attachments/${encodeURIComponent(attachmentId)}/parse`, {})
 }
@@ -309,7 +327,10 @@ export function checkDag(
   return requestJson('/api/dag/check', { matter, done_node_ids: doneNodeIds }, options)
 }
 
-export function transcribeAudio(file: File, options?: RequestOptions): Promise<{ transcript: string }> {
+export function transcribeAudio(
+  file: File,
+  options?: RequestOptions,
+): Promise<{ transcript: string; language?: string; status?: string }> {
   return requestForm('/api/asr', 'audio', file, options)
 }
 

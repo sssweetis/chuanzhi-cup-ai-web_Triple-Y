@@ -1,3 +1,4 @@
+import './setup.js'
 import { describe, expect, it, vi } from 'vitest'
 import {
   AppError,

@@ -1,4 +1,5 @@
 // @ts-nocheck -- fetch mocks intentionally implement only the Response fields used by the API layer.
+import './setup.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 async function loadApi() {

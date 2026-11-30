@@ -108,18 +108,22 @@ export type AttachmentMeta = UrlPreviewAttachment & {
 }
 
 export interface DagNodeWire {
-  id: string
+  id?: string
+  node_id?: string
   title: string
   status: 'done' | 'ready' | 'blocked'
   blocked_reason?: string
+  blockedReason?: string
+  detail?: string
+  source?: string
   source_ref?: SourceRef
 }
 
 export interface DagCheckData {
   is_valid: boolean
   nodes: DagNodeWire[]
-  edges: Array<{ from: string; to: string; type?: string }>
-  violations: Array<{ rule: string; node_id?: string; message?: string }>
+  edges: Array<{ from?: string; to?: string; source?: string; target?: string; type?: string }>
+  violations: Array<{ rule: string; node_id?: string; id?: string; message?: string }>
   next_action: { node_id?: string; title?: string; reason?: string } | null
 }
 

@@ -91,6 +91,7 @@ export function adaptNationalMatter(matter, fallback = {}) {
       (material.material_type === 'required' ? '必填' : material.material_type === 'optional' ? '可选' : '条件待确认'),
     status: MATERIAL_STATUS[material.status] || 'pending',
     template: attachmentMap[material.template_attachment_id]?.attachment_name || '',
+    template_attachment_id: material.template_attachment_id || '',
     source: material.source_ref?.quote || '原文未标注',
     source_ref: material.source_ref || null,
     is_suggestion: Boolean(material.is_suggestion),

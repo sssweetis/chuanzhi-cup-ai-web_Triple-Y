@@ -53,33 +53,105 @@ const traceStatus = (item) => {
   return 'done'
 }
 
-export function adaptNationalMatter(matter, fallback = {}) {
-  const attachments = (matter.attachments || []).map((attachment) => ({
-    id: attachment.attachment_id,
-    attachment_id: attachment.attachment_id,
-    name: attachment.attachment_name,
-    attachment_name: attachment.attachment_name,
-    type: attachment.mime?.includes('pdf') ? 'PDF' : attachment.attachment_type || '文件',
-    size: formatSize(attachment.size),
-    size_bytes: attachment.size,
-    status:
-      attachment.fetch_status === 'downloaded'
-        ? attachment.parse_status === 'parsed'
-          ? '已解析'
-          : '可下载'
-        : attachment.fetch_status === 'blocked' || !attachment.download_url
-          ? '仅原链接'
-          : '待处理',
-    source: attachment.source_page_url || attachment.anchor_text || fallback.source || '',
-    attachment_url: attachment.attachment_url || '',
-    download_url: attachment.download_url || '',
-    mime: attachment.mime || '',
-    fetch_status: attachment.fetch_status || '',
-    parse_status: attachment.parse_status || '',
-    is_template: Boolean(attachment.is_template),
-    material_id: attachment.material_id || '',
-    error: attachment.error || null,
+const buildSchedule = (matter) => {
+  const candidates = [...(matter.todo_list || []), ...(matter.step_list || [])].map((item, index) => ({
+    id: item.step_id || item.node_id || item.id || `schedule-${index + 1}`,
+    title: item.action || item.title || `待办 ${index + 1}`,
+    due_at: item.due_at || '',
+    status: item.status || 'pending',
   }))
+  if (matter.deadline?.due_at) {
+    candidates.push({
+      id: 'deadline',
+      title: `${matter.title || fallbackTitle(matter)}截止`,
+      due_at: matter.deadline.due_at,
+      status: 'deadline',
+    })
+  }
+
+  const seen = new Set()
+  return candidates
+    .filter((item) => {
+      const date = new Date(item.due_at)
+      if (!item.due_at || Number.isNaN(date.getTime())) return false
+      const key = `${item.id}|${item.due_at}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+    .sort((a, b) => (Date.parse(a.due_at) || 0) - (Date.parse(b.due_at) || 0))
+}
+
+const fallbackTitle = (matter) => matter.title || '当前事项'
+
+// 顶层附件携带下载元数据（download_url/fetch_status/parse_status/error/mime/size），
+// Matter 内附件只挂关联字段；按 attachment_id 合并，元数据以顶层为准。
+function mergeAttachments(inner = [], outer = []) {
+  const byId = new Map()
+  for (const attachment of inner) {
+    const id = attachment?.attachment_id || attachment?.id
+    if (id) byId.set(id, { ...attachment })
+  }
+  for (const attachment of outer) {
+    const id = attachment?.attachment_id || attachment?.id
+    if (!id) continue
+    byId.set(id, { ...(byId.get(id) || {}), ...attachment })
+  }
+  return Array.from(byId.values())
+}
+
+// 兼容两种后端形状：/api/analyze-url 返回嵌套 { matter, attachments, trace }，
+// /api/analyze、analyze-image、analyze-pdf 与本地 fixture 返回扁平 Matter。
+function normalizeInput(input) {
+  if (!input || typeof input !== 'object') return { matter: {} }
+  if (input.matter && typeof input.matter === 'object') {
+    const attachments = mergeAttachments(input.matter.attachments, input.attachments)
+    return {
+      matter: {
+        ...input.matter,
+        attachments,
+        workflow_trace: input.matter.workflow_trace || input.trace || input.matter.workflow_trace,
+      },
+    }
+  }
+  return { matter: input }
+}
+
+const UNAVAILABLE_FETCH_STATUS = ['failed', 'blocked', 'too_large', 'only_link']
+
+export function adaptNationalMatter(input, fallback = {}) {
+  const { matter } = normalizeInput(input)
+  const attachments = (matter.attachments || []).map((attachment) => {
+    const unavailable =
+      !attachment.download_url ||
+      UNAVAILABLE_FETCH_STATUS.includes(attachment.fetch_status) ||
+      Boolean(attachment.error)
+    return {
+      id: attachment.attachment_id,
+      attachment_id: attachment.attachment_id,
+      name: attachment.attachment_name,
+      attachment_name: attachment.attachment_name,
+      type: attachment.mime?.includes('pdf') ? 'PDF' : attachment.attachment_type || '文件',
+      size: formatSize(attachment.size),
+      size_bytes: attachment.size,
+      status: unavailable
+        ? '仅原链接'
+        : attachment.fetch_status === 'downloaded'
+          ? attachment.parse_status === 'parsed'
+            ? '已解析'
+            : '可下载'
+          : '待处理',
+      source: attachment.source_page_url || attachment.anchor_text || fallback.source || '',
+      attachment_url: attachment.attachment_url || '',
+      download_url: attachment.download_url || '',
+      mime: attachment.mime || '',
+      fetch_status: attachment.fetch_status || '',
+      parse_status: attachment.parse_status || '',
+      is_template: Boolean(attachment.is_template),
+      material_id: attachment.material_id || '',
+      error: attachment.error || null,
+    }
+  })
   const attachmentMap = Object.fromEntries(attachments.map((attachment) => [attachment.attachment_id, attachment]))
 
   const materials = (matter.materials || []).map((material) => ({
@@ -185,6 +257,7 @@ export function adaptNationalMatter(matter, fallback = {}) {
     deadline: matter.deadline?.due_at || fallback.deadline,
     priority: matter.priority || fallback.priority || 'medium',
     status: matter.status || fallback.status || 'not_started',
+    schedule: buildSchedule(matter),
     summary:
       summaryItems.length > 0
         ? `当前待办包括：${summaryItems.join('、')}。${fallback.summary || ''}`.trim()

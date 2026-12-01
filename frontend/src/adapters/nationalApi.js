@@ -27,10 +27,11 @@ export function loadUrlPreview(url, options) {
 
 export async function loadUrlMatter(url, fallbackCase, options) {
   const data = await analyzeUrl(url, { parseAttachments: true, maxAttachments: 5 }, options)
+  const matter = data.matter || data
   return {
     raw: data,
-    matter: data.matter,
-    caseData: adaptNationalMatter(data.matter, fallbackCase),
+    matter,
+    caseData: adaptNationalMatter(data, fallbackCase),
   }
 }
 

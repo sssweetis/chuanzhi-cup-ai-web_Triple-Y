@@ -1,5 +1,7 @@
 # A 侧接口适配说明
 
+> 当前状态（2026-12-01 复核）：字段适配与请求函数已按契约完成；自动化测试使用模拟网络响应，尚未连接真实后端做端到端验证。后端不可达时回退本地考研 mock，相关截图为 UI 验收截图。
+
 ## 来源
 
 - 后端 AI 分支：`feat/national-ai`，当前远程最新为 `b8beef5`；该提交只新增 smoke 脚本，fixture 仍以 `cc61072` 为最终版
@@ -39,7 +41,7 @@
 - 工作台默认使用 A 的考研 Matter mock 渲染 6 项材料、3 个附件和 8 个 DAG 节点。
 - URL 预览优先调用真实接口；接口不可用时回退本地预览。
 - URL、文字和截图/PDF 解析使用真实请求；等待期间只显示连续加载状态，不再用定时器伪造阶段完成。
-- 工作台已改为真实调用 `/api/analyze-url`、`/api/analyze`、图片/PDF 分析、DAG、Copilot 和 ASR。
+- 适配层已按契约封装 `/api/analyze-url`、`/api/analyze`、图片/PDF 分析、DAG、Copilot 和 ASR 请求；待真实后端联调验证。
 - 附件下载通过带 `X-Session-Id` 的 Blob 请求完成，不再生成前端假文件。
 - ASR 使用浏览器录音并上传 `audio` 字段；失败时显示“改用文字”。
 - Copilot 优先调用 `/api/assistant`；接口不可用时回退本地动作映射。

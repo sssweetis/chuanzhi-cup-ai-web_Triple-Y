@@ -15,7 +15,8 @@
     "ci": "npm run typecheck && npm run lint && npm run test && npm run build",
     "format": "prettier --write \"src/**/*.{js,ts,css}\" \"public/prototypes/**/*.{html,css,js}\"",
     "format:check": "prettier --check \"src/**/*.{js,ts,css}\" \"public/prototypes/**/*.{html,css,js}\"",
-    "capture:errors": "node scripts/capture-error-states.mjs"
+    "capture:errors": "node scripts/capture-error-states.mjs",
+    "capture:workbench": "node scripts/capture-workbench-screenshots.mjs"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^7.18.0",

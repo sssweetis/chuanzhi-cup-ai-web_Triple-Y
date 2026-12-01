@@ -90,6 +90,11 @@ const ui = {
   apiError: '',
   analyzing: false,
   analysisLabel: '',
+  dagLoading: false,
+  dagNotice: '',
+  copilotLoading: false,
+  copilotMode: 'ready',
+  calendarMonth: '',
   voiceState: 'idle',
   voiceNote: '',
   copilotMessage: '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。',
@@ -106,9 +111,71 @@ let bound = false
 
 const fmtDeadline = (value) => {
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '未识别'
+  if (Number.isNaN(date.getTime())) return '未识别到截止时间'
   const pad = (number) => String(number).padStart(2, '0')
   return `${date.getMonth() + 1}月${date.getDate()}日 ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+const materialCounts = () => {
+  const items = ui.currentCase.materials || []
+  const ready = items.filter((item) => normalizeMaterialStatus(item.status) === 'ready').length
+  const blocked = items.filter((item) => normalizeMaterialStatus(item.status) === 'blocked').length
+  const confirm = items.filter((item) => normalizeMaterialStatus(item.status) === 'confirm').length
+  return {
+    total: items.length,
+    ready,
+    blocked,
+    confirm,
+    unresolved: items.length - ready,
+  }
+}
+
+const dagCounts = () => {
+  const nodes = ui.currentCase.dag?.nodes || []
+  return {
+    total: nodes.length,
+    active: nodes.filter((node) => normalizeDagStatus(node.status) === 'active').length,
+    blocked: nodes.filter((node) => normalizeDagStatus(node.status) === 'blocked').length,
+    missing: nodes.filter((node) => normalizeDagStatus(node.status) === 'missing').length,
+    done: nodes.filter((node) => normalizeDagStatus(node.status) === 'done').length,
+  }
+}
+
+const timelineEvents = () =>
+  (ui.currentCase.schedule || []).filter((item) => {
+    const date = new Date(item.due_at)
+    return item.due_at && !Number.isNaN(date.getTime())
+  })
+
+const calendarCursor = () => {
+  if (ui.calendarMonth) return new Date(`${ui.calendarMonth}-01T00:00:00`)
+  const first = timelineEvents()[0]
+  if (first) {
+    const date = new Date(first.due_at)
+    return new Date(date.getFullYear(), date.getMonth(), 1)
+  }
+  const today = new Date()
+  return new Date(today.getFullYear(), today.getMonth(), 1)
+}
+
+const monthKey = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`
+
+const eventsForDay = (date, day) =>
+  timelineEvents().filter((item) => {
+    const due = new Date(item.due_at)
+    return (
+      due.getFullYear() === date.getFullYear() &&
+      due.getMonth() === date.getMonth() &&
+      due.getDate() === day
+    )
+  })
+
+const calendarDayLabel = (event) => `${new Date(event.due_at).getDate()}日：${event.title}`
+
+const deadlineState = () => {
+  const due = new Date(ui.currentCase.deadline)
+  if (Number.isNaN(due.getTime())) return 'unknown'
+  return due.getTime() < Date.now() ? 'overdue' : 'upcoming'
 }
 
 const normalizeMaterialStatus = (status) => {
@@ -220,30 +287,44 @@ function voiceStatus() {
 }
 
 function leftRail() {
-  const doing = ui.currentCase.materials.filter((item) => normalizeMaterialStatus(item.status) !== 'ready')
+  const counts = materialCounts()
+  const dag = dagCounts()
+  const now = new Date()
+  const progress = counts.total ? Math.round((counts.ready / counts.total) * 100) : 0
+  const completed = (ui.currentCase.dag?.nodes || []).filter((node) => normalizeDagStatus(node.status) === 'done').slice(0, 2)
+  const overdue = deadlineState() === 'overdue'
+  const urgency = overdue ? '已逾期' : dag.blocked ? '有卡点' : counts.confirm ? '待确认' : '可推进'
   return `<aside class="wb-left-rail">
     <section class="wb-today-card">
-      <div class="wb-today-top"><span>今天</span><b>11月29日</b></div>
-      <div class="wb-today-ring"><strong>${doing.length}</strong><span>项待推进</span></div>
-      <p>1 个主事项 · 2 个材料卡点</p>
-      <div class="wb-today-progress"><i style="width:38%"></i></div>
+      <div class="wb-today-top"><span>今天</span><b>${now.getMonth() + 1}月${now.getDate()}日</b></div>
+      <div class="wb-today-ring"><strong>${counts.unresolved}</strong><span>项待推进</span></div>
+      <p>${counts.total} 项材料 · ${dag.blocked} 个流程卡点</p>
+      <div class="wb-today-progress"><i style="width:${progress}%"></i></div>
     </section>
     <section class="wb-rail-section">
       <div class="wb-rail-title"><span>进行中事项</span><button type="button" data-nav="tasks">全部</button></div>
       <button class="wb-case-item is-active" type="button" data-load-case>
         <span class="wb-case-dot"></span>
-        <span><b>考研报名与材料核对</b><small>12月3日 17:00 截止</small></span>
-        <em>紧急</em>
+        <span><b>${escapeHtml(ui.currentCase.title)}</b><small>${escapeHtml(fmtDeadline(ui.currentCase.deadline))} 截止</small></span>
+        <em>${urgency}</em>
       </button>
-      <button class="wb-case-item" type="button" data-placeholder-case>
+      <button class="wb-case-item" type="button" data-nav="new">
         <span class="wb-case-dot is-blue"></span>
-        <span><b>奖学金材料提交</b><small>下周一开始</small></span>
+        <span><b>新建通知任务</b><small>粘贴文字、链接或上传截图</small></span>
       </button>
     </section>
     <section class="wb-rail-section">
       <div class="wb-rail-title"><span>最近完成</span></div>
-      <div class="wb-done-item"><span>✓</span><div><b>确认报考点资格</b><small>今天 09:12</small></div></div>
-      <div class="wb-done-item"><span>✓</span><div><b>下载报名表模板</b><small>昨天 18:40</small></div></div>
+      ${
+        completed.length
+          ? completed
+              .map(
+                (node) =>
+                  `<div class="wb-done-item"><span>✓</span><div><b>${escapeHtml(node.title)}</b><small>已在流程中完成</small></div></div>`,
+              )
+              .join('')
+          : '<div class="wb-rail-empty">完成步骤后会显示在这里。</div>'
+      }
     </section>
     <section class="wb-rail-links">
       <button type="button" data-nav="materials"><span>▦</span>材料库</button>
@@ -254,9 +335,14 @@ function leftRail() {
 }
 
 function caseHeader() {
+  const counts = materialCounts()
+  const dag = dagCounts()
+  const overdue = deadlineState() === 'overdue'
+  const risk = overdue ? '已逾期' : dag.blocked ? '有流程卡点' : counts.confirm ? '有材料待确认' : '当前可推进'
+  const readiness = counts.total && counts.ready === counts.total ? '材料已齐' : `${counts.ready}/${counts.total} 项材料已准备`
   return `<section class="wb-case-header">
     <div class="wb-case-title">
-      <div class="wb-case-overline"><span>当前事项</span><span class="wb-risk-pill">紧急</span><span class="wb-live-pill"><i></i>资料已核对</span></div>
+      <div class="wb-case-overline"><span>当前事项</span><span class="wb-risk-pill ${overdue ? 'is-muted' : dag.blocked ? '' : 'is-amber'}">${escapeHtml(risk)}</span><span class="wb-live-pill"><i></i>${escapeHtml(readiness)}</span></div>
       <h2>${escapeHtml(ui.currentCase.title)}</h2>
       <p>${escapeHtml(ui.currentCase.source)} <span>·</span> 截止 ${fmtDeadline(ui.currentCase.deadline)}</p>
     </div>
@@ -276,21 +362,40 @@ function centerTabs() {
     ['source', '原文依据'],
   ]
   return `<div class="wb-center-tabs" role="tablist" aria-label="事项详情">
-    ${tabs.map(([key, label]) => `<button type="button" role="tab" data-center-tab="${key}" aria-selected="${ui.centerTab === key}" class="${ui.centerTab === key ? 'is-active' : ''}">${label}${key === 'materials' ? '<span class="wb-tab-count">6</span>' : ''}</button>`).join('')}
+    ${tabs.map(([key, label]) => `<button type="button" role="tab" data-center-tab="${key}" aria-selected="${ui.centerTab === key}" class="${ui.centerTab === key ? 'is-active' : ''}">${label}${key === 'materials' ? `<span class="wb-tab-count">${ui.currentCase.materials.length}</span>` : ''}</button>`).join('')}
   </div>`
 }
 
 function overviewPanel() {
+  const counts = materialCounts()
+  const dag = dagCounts()
+  const overdue = deadlineState() === 'overdue'
+  const firstBlocked = (ui.currentCase.materials || []).find(
+    (item) => normalizeMaterialStatus(item.status) === 'blocked',
+  )
+  const firstPending = (ui.currentCase.materials || []).find(
+    (item) => normalizeMaterialStatus(item.status) === 'confirm',
+  )
+  const riskText = overdue
+    ? '通知中的截止时间已经过去，请确认是否仍可补办，并以最新通知为准。'
+    : firstBlocked
+      ? `${firstBlocked.name}尚未完成，相关步骤暂时无法推进。`
+      : firstPending
+        ? `${firstPending.name}需要确认，请先核对条件和来源。`
+        : '当前材料未发现阻断性问题，可以按流程继续。'
+  const noteItems = (ui.currentCase.materials || [])
+    .filter((item) => normalizeMaterialStatus(item.status) !== 'ready')
+    .slice(0, 3)
   return `<div class="wb-overview-grid">
     <section class="wb-summary-panel">
       <div class="wb-section-kicker">当前情况</div>
       <p>${escapeHtml(ui.currentCase.summary)}</p>
       <div class="wb-summary-metrics">
-        <div><span>材料完成</span><b>2 / 6</b></div>
-        <div><span>可执行步骤</span><b>1</b></div>
-        <div><span>待确认</span><b class="is-amber">2</b></div>
+        <div><span>材料完成</span><b>${counts.ready} / ${counts.total}</b></div>
+        <div><span>可执行步骤</span><b>${dag.active}</b></div>
+        <div><span>待确认</span><b class="is-amber">${counts.confirm}</b></div>
       </div>
-      <div class="wb-risk-strip"><span>!</span><p><b>卡点：</b>网上报名未完成，证件照、网上确认和缴费均被阻塞。</p></div>
+      <div class="wb-risk-strip ${overdue ? 'is-muted' : ''}"><span>!</span><p><b>${overdue ? '逾期：' : firstBlocked ? '卡点：' : firstPending ? '待确认：' : '状态：'}</b>${escapeHtml(riskText)}</p></div>
     </section>
     <section class="wb-task-list-panel">
       <div class="wb-panel-title"><div><span>下一步清单</span><small>按依赖关系排序</small></div><button type="button" data-center-tab="dag">查看流程图</button></div>
@@ -313,9 +418,16 @@ function overviewPanel() {
   <section class="wb-note-panel">
     <div class="wb-panel-title"><div><span>系统发现</span><small>来自原文和材料核对</small></div></div>
     <div class="wb-note-grid">
-      <div><span class="wb-note-mark is-green">✓</span><p><b>报考点匹配</b><small>户籍地和报考点要求一致。</small></p></div>
-      <div><span class="wb-note-mark is-amber">!</span><p><b>学籍报告版本待确认</b><small>公告要求最新版，现有文件生成于 90 天前。</small></p></div>
-      <div><span class="wb-note-mark is-red">×</span><p><b>证件照缺失</b><small>尚未找到白底 480×640 图片。</small></p></div>
+      ${
+        noteItems.length
+          ? noteItems
+              .map((item) => {
+                const status = normalizeMaterialStatus(item.status)
+                return `<div><span class="wb-note-mark ${status === 'blocked' ? 'is-red' : 'is-amber'}">${status === 'blocked' ? '×' : '!'}</span><p><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.condition)} · ${escapeHtml(item.source)}</small></p></div>`
+              })
+              .join('')
+          : '<div><span class="wb-note-mark is-green">✓</span><p><b>材料状态正常</b><small>当前没有发现待确认或缺失材料。</small></p></div>'
+      }
     </div>
   </section>`
 }
@@ -345,11 +457,22 @@ function materialsPanel() {
 }
 
 function dagSvg() {
-  const nodes = ui.currentCase.dag.nodes
+  const nodes = ui.currentCase.dag?.nodes || []
+  if (ui.dagLoading) {
+    return `<section class="wb-dag-panel">
+      <div class="wb-empty-state" role="status" aria-live="polite"><span class="wb-spinner"></span><b>正在校验流程依赖</b><p>完成后会标出可执行步骤、阻塞点和缺失节点。</p></div>
+    </section>`
+  }
+  if (!nodes.length) {
+    return `<section class="wb-dag-panel">
+      <div class="wb-empty-state"><span>!</span><b>没有识别到可展示的流程节点</b><p>当前通知可能只有截止时间，或后端尚未返回 DAG。</p><button class="wb-row-action" type="button" data-refresh-dag>重新校验</button></div>
+      ${ui.dagNotice ? `<div class="wb-inline-notice" role="status">${escapeHtml(ui.dagNotice)}</div>` : ''}
+    </section>`
+  }
   const nodeById = Object.fromEntries(nodes.map((node) => [node.id, node]))
   const layout = layoutDagNodes(nodes)
   const positions = layout.positions
-  const edgeLines = ui.currentCase.dag.edges
+  const edgeLines = (ui.currentCase.dag?.edges || [])
     .map(([from, to]) => {
       const start = positions[from]
       const end = positions[to]
@@ -359,7 +482,7 @@ function dagSvg() {
       const x2 = end.x
       const y2 = end.y + 30
       const mid = (x1 + x2) / 2
-      return `<path d="M ${x1} ${y1} H ${mid} V ${y2} H ${x2}" class="wb-dag-edge ${nodeById[to].status === 'blocked' ? 'is-blocked' : ''}" marker-end="url(#wbArrow)"/>`
+      return `<path d="M ${x1} ${y1} H ${mid} V ${y2} H ${x2}" class="wb-dag-edge ${nodeById[to]?.status === 'blocked' ? 'is-blocked' : ''}" marker-end="url(#wbArrow)"/>`
     })
     .join('')
   const nodeEls = nodes
@@ -376,6 +499,7 @@ function dagSvg() {
     .join('')
   return `<section class="wb-dag-panel">
     <div class="wb-panel-title"><div><span>依赖图</span><small>点击节点查看卡点和原文依据</small></div><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div>
+    ${ui.dagNotice ? `<div class="wb-inline-notice" role="status">${escapeHtml(ui.dagNotice)}</div>` : ''}
     <div class="wb-dag-scroll">
       <svg class="wb-dag" viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="考研报名依赖图">
         <defs><marker id="wbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"></path></marker></defs>
@@ -388,35 +512,58 @@ function dagSvg() {
 
 function dagDetail() {
   const node = ui.currentCase.dag.nodes.find((item) => item.id === ui.selectedNode) || ui.currentCase.dag.nodes[0]
+  if (!node) {
+    return '<aside class="wb-node-detail"><div class="wb-empty-state"><b>选择一个流程节点</b><p>点击图中节点查看前置、卡点和原文依据。</p></div></aside>'
+  }
+  const nodes = ui.currentCase.dag.nodes
+  const edges = ui.currentCase.dag.edges || []
+  const prerequisites = edges
+    .filter(([, to]) => to === node.id)
+    .map(([from]) => nodes.find((item) => item.id === from)?.title)
+    .filter(Boolean)
+  const following = edges
+    .filter(([from]) => from === node.id)
+    .map(([, to]) => nodes.find((item) => item.id === to)?.title)
+    .filter(Boolean)
   return `<aside class="wb-node-detail">
     <div class="wb-node-detail-head"><span class="wb-node-icon">${normalizeDagStatus(node.status) === 'active' ? '→' : normalizeDagStatus(node.status) === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${normalizeDagStatus(node.status) === 'active' ? '当前推荐' : normalizeDagStatus(node.status) === 'blocked' ? '需要先解除前置' : normalizeDagStatus(node.status) === 'done' ? '已完成' : '尚未开始'}</b></div></div>
     <p>${escapeHtml(node.detail)}</p>
     ${node.blockedReason ? `<div class="wb-blocked-reason"><b>卡点</b><span>${escapeHtml(node.blockedReason)}</span></div>` : ''}
+    <div class="wb-node-links">
+      <div><b>前置</b><span>${escapeHtml(prerequisites.join('、') || '无前置步骤')}</span></div>
+      <div><b>完成后解锁</b><span>${escapeHtml(following.join('、') || '当前流程末端')}</span></div>
+    </div>
     <button class="wb-source-pill" type="button" data-source="${escapeHtml(node.source)}">${escapeHtml(node.source)} <span>查看原文</span></button>
   </aside>`
 }
 
 function attachmentsPanel() {
+  const attachments = ui.currentCase.attachments || []
+  const attachmentStatusClass = (status) => {
+    if (status === '已解析' || status === '可下载') return 'wb-status-ready'
+    if (status === '待处理') return 'wb-status-confirm'
+    return 'wb-status-blocked'
+  }
   return `<section class="wb-table-panel">
-    <div class="wb-panel-title"><div><span>附件</span><small>下载、预览、加入材料库或解析</small></div><span class="wb-soft-badge">3 个附件</span></div>
+    <div class="wb-panel-title"><div><span>附件</span><small>下载、预览、加入材料库或解析</small></div><span class="wb-soft-badge">${attachments.length} 个附件</span></div>
     <div class="wb-table-scroll">
       <table class="wb-attachment-table">
         <thead><tr><th>文件名</th><th>类型</th><th>大小</th><th>状态</th><th>来源</th><th>操作</th></tr></thead>
-        <tbody>${ui.currentCase.attachments
+        <tbody>${attachments.length ? attachments
           .map(
             (item) => `<tr id="att-${item.id}" class="${ui.highlightedAttachment === item.id ? 'is-highlighted' : ''}">
           <td><b>${escapeHtml(item.name)}</b></td><td>${escapeHtml(item.type)}</td><td>${escapeHtml(item.size)}</td>
-          <td><span class="wb-status ${item.status === '仅原链接' ? 'wb-status-blocked' : 'wb-status-ready'}">${escapeHtml(item.status)}</span></td>
+          <td><span class="wb-status ${attachmentStatusClass(item.status)}">${escapeHtml(item.status)}</span></td>
           <td>${escapeHtml(item.source)}</td>
           <td><div class="wb-row-actions">
             <button type="button" data-attachment-action="download" data-attachment="${item.id}">下载</button>
             <button type="button" data-attachment-action="preview" data-attachment="${item.id}">预览</button>
             <button type="button" data-attachment-action="library" data-attachment="${item.id}">加入材料库</button>
-            <button type="button" data-attachment-action="parse" data-attachment="${item.id}">解析</button>
+            <button type="button" data-attachment-action="parse" data-attachment="${item.id}" ${attachmentUnavailable(item) ? 'disabled title="当前仅可打开原链接"' : ''}>解析</button>
           </div></td>
         </tr>`,
           )
-          .join('')}</tbody>
+          .join('') : '<tr><td colspan="6"><div class="wb-table-empty"><b>当前通知没有可展示的附件</b><span>可以重新上传截图、PDF，或检查原通知是否包含附件。</span></div></td></tr>'}</tbody>
       </table>
     </div>
   </section>`
@@ -429,10 +576,10 @@ function sourcesPanel() {
       .map(
         (source, index) => `<article class="wb-source-card">
       <span class="wb-source-index">${String(index + 1).padStart(2, '0')}</span>
-      <div><b>${escapeHtml(source.title)}</b><p>“${escapeHtml(source.quote)}”</p><small>陕西省教育考试院 · 报考点公告</small></div>
+      <div><b>${escapeHtml(source.title)}</b><p>“${escapeHtml(source.quote)}”</p><small>${escapeHtml(ui.currentCase.source)}</small></div>
     </article>`,
       )
-      .join('')}
+      .join('') || '<div class="wb-empty-state"><span>!</span><b>没有返回原文依据</b><p>请检查通知原文或重新解析。</p></div>'}
   </section>`
 }
 
@@ -457,8 +604,8 @@ function taskStatusLabel(status) {
 }
 
 function tasksModule() {
-  const tasks = ui.currentCase.dag.nodes
-    .filter((node) => node.id !== 'eligibility')
+  const stats = dagCounts()
+  const tasks = (ui.currentCase.dag?.nodes || [])
     .map((node) => {
       const status = normalizeDagStatus(node.status)
       return {
@@ -484,16 +631,16 @@ function tasksModule() {
   const visible = ui.taskFilter === 'all' ? tasks : tasks.filter((task) => task.status === ui.taskFilter)
   return `${moduleHeader(
     '我的任务',
-    '考研报名与材料核对',
+    ui.currentCase.title,
     '按依赖关系排序。被阻塞的任务必须优先处理前置事项。',
     '<button class="wb-btn wb-btn-primary" type="button" data-nav="new">＋ 新建事项</button>',
   )}
   <section class="wb-module-panel">
     <div class="wb-module-stats">
-      <div><span>待推进</span><b>4</b><small>其中 1 项可立即执行</small></div>
-      <div><span>被阻塞</span><b class="is-amber">3</b><small>等待网上报名完成</small></div>
-      <div><span>待确认</span><b class="is-red">2</b><small>考生类型和证件照</small></div>
-      <div><span>截止时间</span><b>12.03</b><small>17:00 前完成核对</small></div>
+      <div><span>待推进</span><b>${stats.active + stats.blocked + stats.missing}</b><small>其中 ${stats.active} 项可立即执行</small></div>
+      <div><span>被阻塞</span><b class="is-amber">${stats.blocked}</b><small>${stats.blocked ? '需要先完成前置步骤' : '当前没有阻塞步骤'}</small></div>
+      <div><span>待确认</span><b class="is-red">${ui.pending.size}</b><small>${ui.pending.size ? '请检查材料与字段' : '没有待确认项'}</small></div>
+      <div><span>截止时间</span><b>${escapeHtml(fmtDeadline(ui.currentCase.deadline).replace(' ', ' · '))}</b><small>按通知原文核对</small></div>
     </div>
     <div class="wb-filter-row">
       ${filters
@@ -536,47 +683,59 @@ function materialsModule() {
 }
 
 function bigCalendarDays() {
-  const eventMap = new Map([
-    [1, '网上报名开放'],
-    [3, '材料核对截止'],
-    [5, '网上确认开始'],
-    [9, '缴费提醒'],
-    [12, '准考证打印'],
-    [19, '考前提醒'],
-    [25, '考试第一天'],
-  ])
+  const cursor = calendarCursor()
   const cells = []
-  const startOffset = 2
+  const startOffset = new Date(cursor.getFullYear(), cursor.getMonth(), 1).getDay()
+  const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate()
+  const today = new Date()
+  const nowTime = Date.now()
   for (let index = 0; index < startOffset; index += 1) cells.push('<div class="is-empty"></div>')
-  for (let day = 1; day <= 31; day += 1) {
-    const event = eventMap.get(day)
-    cells.push(`<button type="button" class="wb-big-calendar-day ${event ? 'has-event' : ''} ${day === 29 ? 'is-today' : ''}" data-calendar-day="${day}">
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const events = eventsForDay(cursor, day)
+    const isToday =
+      today.getFullYear() === cursor.getFullYear() &&
+      today.getMonth() === cursor.getMonth() &&
+      today.getDate() === day
+    const isPast = events.length > 0 && events.every((event) => new Date(event.due_at).getTime() < nowTime)
+    cells.push(`<button type="button" class="wb-big-calendar-day ${events.length ? 'has-event' : ''} ${isToday ? 'is-today' : ''} ${isPast ? 'is-overdue' : ''}" data-calendar-day="${day}">
       <span>${day}</span>
-      ${event ? `<small>${escapeHtml(event)}</small>` : ''}
+      ${events[0] ? `<small>${escapeHtml(events[0].title)}</small>` : ''}
     </button>`)
   }
   return cells.join('')
 }
 
 function calendarModule() {
+  const cursor = calendarCursor()
+  const monthEvents = timelineEvents().filter((event) => {
+    const due = new Date(event.due_at)
+    return due.getFullYear() === cursor.getFullYear() && due.getMonth() === cursor.getMonth()
+  })
   return `${moduleHeader(
     '日历',
-    '2026 年 12 月',
+    `${cursor.getFullYear()} 年 ${cursor.getMonth() + 1} 月`,
     '当前事项、考试节点和其他重要安排集中展示。',
     '<button class="wb-btn wb-btn-primary" type="button" data-open-calendar>回到 Agent 日历</button>',
   )}
   <div class="wb-calendar-module-grid">
     <section class="wb-big-calendar">
-      <div class="wb-big-calendar-head"><button type="button" aria-label="上个月">‹</button><b>2026年12月</b><button type="button" aria-label="下个月">›</button></div>
+      <div class="wb-big-calendar-head"><button type="button" data-calendar-shift="-1" aria-label="上个月">‹</button><b>${cursor.getFullYear()}年${cursor.getMonth() + 1}月</b><button type="button" data-calendar-shift="1" aria-label="下个月">›</button></div>
       <div class="wb-big-calendar-week"><span>周日</span><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span></div>
       <div class="wb-big-calendar-grid">${bigCalendarDays()}</div>
     </section>
     <section class="wb-agenda-panel">
       <div class="wb-panel-title"><div><span>近期安排</span><small>按时间排序</small></div></div>
-      <div class="wb-agenda-item is-critical"><time>12月3日</time><div><b>考研材料核对截止</b><small>17:00 · 网上确认前置</small></div></div>
-      <div class="wb-agenda-item"><time>12月5日</time><div><b>网上确认开始</b><small>需要报名号和身份证</small></div></div>
-      <div class="wb-agenda-item"><time>12月9日</time><div><b>网上缴费提醒</b><small>确认通过后 24 小时内</small></div></div>
-      <div class="wb-agenda-item"><time>12月12日</time><div><b>准考证打印开放</b><small>以研招网通知为准</small></div></div>
+      ${
+        monthEvents.length
+          ? monthEvents
+              .slice(0, 6)
+              .map((event, index) => {
+                const due = new Date(event.due_at)
+                return `<button class="wb-agenda-item ${index === 0 ? 'is-critical' : ''}" type="button" data-calendar-event="${event.id}" data-calendar-day="${due.getDate()}"><time>${due.getMonth() + 1}月${due.getDate()}日</time><div><b>${escapeHtml(event.title)}</b><small>${due.getHours()}:${String(due.getMinutes()).padStart(2, '0')} · ${escapeHtml(ui.currentCase.title)}</small></div></button>`
+              })
+              .join('')
+          : '<div class="wb-empty-state"><b>这个月没有截止事项</b><p>可切换到其他月份查看。</p></div>'
+      }
     </section>
   </div>`
 }
@@ -597,9 +756,10 @@ function centerPanel() {
 }
 
 function rightRail() {
+  const agentStatus = ui.analyzing || ui.dagLoading || ui.copilotLoading ? '正在处理当前事项' : '已完成当前事项解析'
   return `<aside class="wb-right-rail">
     <section class="wb-agent-panel">
-      <div class="wb-agent-head"><div><span class="wb-agent-pulse"></span><b>Agent</b><small>正在处理当前事项</small></div><button class="wb-icon-btn" type="button" data-help aria-label="Agent 使用说明">?</button></div>
+      <div class="wb-agent-head"><div><span class="wb-agent-pulse"></span><b>Agent</b><small>${agentStatus}</small></div><button class="wb-icon-btn" type="button" data-help aria-label="Agent 使用说明">?</button></div>
       <div class="wb-agent-tabs" role="tablist" aria-label="Agent 面板">
         <button type="button" data-right-tab="trace" aria-selected="${ui.rightTab === 'trace'}" class="${ui.rightTab === 'trace' ? 'is-active' : ''}">轨迹</button>
         <button type="button" data-right-tab="pending" aria-selected="${ui.rightTab === 'pending'}" class="${ui.rightTab === 'pending' ? 'is-active' : ''}">待确认<span class="wb-red-dot">${ui.pending.size}</span></button>
@@ -651,37 +811,58 @@ function pendingPanel() {
 }
 
 function calendarPanel() {
-  const highlighted = new Set([1, 3, 5, 9, 12, 19, 20, 25])
-  const startOffset = 2
+  const cursor = calendarCursor()
+  const startOffset = new Date(cursor.getFullYear(), cursor.getMonth(), 1).getDay()
+  const daysInMonth = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate()
+  const today = new Date()
+  const nowTime = Date.now()
   const days = []
   for (let i = 0; i < startOffset; i += 1) days.push('<span class="is-muted"></span>')
-  for (let day = 1; day <= 31; day += 1) {
-    const event = highlighted.has(day)
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const events = eventsForDay(cursor, day)
+    const isToday =
+      today.getFullYear() === cursor.getFullYear() &&
+      today.getMonth() === cursor.getMonth() &&
+      today.getDate() === day
+    const isPast = events.length > 0 && events.every((event) => new Date(event.due_at).getTime() < nowTime)
     days.push(
-      `<button type="button" class="${event ? 'has-event' : ''} ${day === 29 ? 'is-today' : ''}" data-calendar-day="${day}"><span>${day}</span>${event ? '<i></i>' : ''}</button>`,
+      `<button type="button" class="${events.length ? 'has-event' : ''} ${isToday ? 'is-today' : ''} ${isPast ? 'is-overdue' : ''}" data-calendar-day="${day}"><span>${day}</span>${events.length ? '<i></i>' : ''}</button>`,
     )
   }
+  const monthEvents = timelineEvents().filter((event) => {
+    const due = new Date(event.due_at)
+    return due.getFullYear() === cursor.getFullYear() && due.getMonth() === cursor.getMonth()
+  })
   return `<div class="wb-mini-calendar">
-    <div class="wb-calendar-head"><button type="button" aria-label="上个月">‹</button><b>2026年12月</b><button type="button" aria-label="下个月">›</button></div>
+    <div class="wb-calendar-head"><button type="button" data-calendar-shift="-1" aria-label="上个月">‹</button><b>${cursor.getFullYear()}年${cursor.getMonth() + 1}月</b><button type="button" data-calendar-shift="1" aria-label="下个月">›</button></div>
     <div class="wb-calendar-week"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
     <div class="wb-calendar-grid">${days.join('')}</div>
-    <div class="wb-calendar-note"><span></span>12月3日 17:00 报考点材料核对截止</div>
+    ${
+      monthEvents[0]
+        ? `<div class="wb-calendar-note ${new Date(monthEvents[0].due_at).getTime() < Date.now() ? 'is-overdue' : ''}"><span></span>${escapeHtml(calendarDayLabel(monthEvents[0]))}</div>`
+        : '<div class="wb-calendar-note is-empty"><span></span>这个月没有截止事项</div>'
+    }
   </div>`
 }
 
 function copilotPanel() {
+  const statusLabel = ui.copilotLoading ? '思考中' : ui.copilotMode === 'fallback' ? '本地导航' : '在线'
+  const statusClass = ui.copilotLoading ? 'is-loading' : ui.copilotMode === 'fallback' ? 'is-fallback' : ''
   return `<section class="wb-copilot-panel">
-    <div class="wb-copilot-head"><div class="wb-copilot-avatar">AI</div><div><b>Copilot</b><small>当前事项导航</small></div><span class="wb-live-pill"><i></i>在线</span></div>
-    <div class="wb-chat-message" aria-live="polite">${escapeHtml(ui.copilotMessage)}</div>
+    <div class="wb-copilot-head"><div class="wb-copilot-avatar">AI</div><div><b>Copilot</b><small>当前事项导航</small></div><span class="wb-live-pill ${statusClass}"><i></i>${statusLabel}</span></div>
+    <div class="wb-chat-message ${ui.copilotMode === 'fallback' ? 'is-fallback' : ''}" aria-live="polite" aria-busy="${ui.copilotLoading}">
+      ${escapeHtml(ui.copilotMessage)}
+      ${ui.copilotLoading ? '<div class="wb-copilot-loading" role="status"><span></span><span></span><span></span><em>正在查看当前事项…</em></div>' : ''}
+    </div>
     <div class="wb-quick-questions">
-      <button type="button" data-copilot="materials">材料表在哪里？</button>
-      <button type="button" data-copilot="missing">为什么缺成绩单？</button>
-      <button type="button" data-copilot="next">下一步先做什么？</button>
-      <button type="button" data-copilot="attachment">报名表怎么下载？</button>
+      <button type="button" data-copilot="materials" ${ui.copilotLoading ? 'disabled' : ''}>材料表在哪里？</button>
+      <button type="button" data-copilot="missing" ${ui.copilotLoading ? 'disabled' : ''}>为什么缺成绩单？</button>
+      <button type="button" data-copilot="next" ${ui.copilotLoading ? 'disabled' : ''}>下一步先做什么？</button>
+      <button type="button" data-copilot="attachment" ${ui.copilotLoading ? 'disabled' : ''}>报名表怎么下载？</button>
     </div>
     <form class="wb-chat-form" id="wbChatForm">
       <input id="wbChatInput" type="text" aria-label="向 Copilot 提问" placeholder="问问当前事项…">
-      <button type="submit" aria-label="发送">↑</button>
+      <button type="submit" aria-label="发送" ${ui.copilotLoading ? 'disabled' : ''}>↑</button>
     </form>
   </section>`
 }
@@ -719,6 +900,31 @@ function appearanceToggle() {
     <span class="wb-mode-icon" aria-hidden="true"><i></i></span>
     <span>${isNight ? '夜间' : '白天'}</span>
   </button>`
+}
+
+function shiftCalendarMonth(delta) {
+  const cursor = calendarCursor()
+  ui.calendarMonth = monthKey(new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1))
+  render()
+}
+
+function openCalendarDay(day) {
+  const cursor = calendarCursor()
+  const events = eventsForDay(cursor, day)
+  const nodes = ui.currentCase.dag?.nodes || []
+  if (!events.length) {
+    showToast(`${cursor.getFullYear()}年${cursor.getMonth() + 1}月${day}日没有截止事项`)
+    return
+  }
+  showToast(events.map(calendarDayLabel).join('；'))
+  const target = events.find((event) => nodes.some((node) => node.id === event.id))
+  if (target) {
+    ui.module = 'workspace'
+    ui.centerTab = 'dag'
+    ui.selectedNode = target.id
+    render()
+    scrollPageTop()
+  }
 }
 
 function render() {
@@ -855,12 +1061,18 @@ function bind() {
     }
   })
   rootRef.querySelectorAll('[data-copilot]').forEach((button) => {
-    button.onclick = () => runCopilot(button.dataset.copilot)
+    button.onclick = () => {
+      if (!ui.copilotLoading) runCopilot(button.dataset.copilot)
+    }
+  })
+  rootRef.querySelectorAll('[data-refresh-dag]').forEach((button) => {
+    button.onclick = retryDagValidation
   })
   const chatForm = rootRef.querySelector('#wbChatForm')
   if (chatForm) {
     chatForm.onsubmit = (event) => {
       event.preventDefault()
+      if (ui.copilotLoading) return
       const input = rootRef.querySelector('#wbChatInput')
       const value = input.value.trim()
       if (!value) return
@@ -975,10 +1187,10 @@ function bind() {
     button.onclick = openHelp
   })
   rootRef.querySelectorAll('[data-calendar-day]').forEach((button) => {
-    button.onclick = () => {
-      const day = button.dataset.calendarDay
-      showToast(day === '3' ? '12月3日：报考点材料核对截止' : `12月${day}日没有阻断性事项`)
-    }
+    button.onclick = () => openCalendarDay(Number(button.dataset.calendarDay))
+  })
+  rootRef.querySelectorAll('[data-calendar-shift]').forEach((button) => {
+    button.onclick = () => shiftCalendarMonth(Number(button.dataset.calendarShift))
   })
   rootRef.querySelectorAll('[data-task-filter]').forEach((button) => {
     button.onclick = () => {
@@ -1055,6 +1267,7 @@ async function refreshUrlPreview(url) {
 }
 
 async function runCopilot(key) {
+  if (ui.copilotLoading) return
   const fallback = COPILOT_ACTIONS[key] || COPILOT_ACTIONS.materials
   const questions = {
     materials: '材料表在哪里？',
@@ -1062,16 +1275,24 @@ async function runCopilot(key) {
     next: '下一步先做什么？',
     attachment: '报名表怎么下载？',
   }
+  ui.copilotLoading = true
+  ui.copilotMode = 'loading'
+  ui.copilotMessage = '正在查看当前事项的材料、流程和原文依据…'
+  render()
   try {
     const data = await loadAssistant(questions[key] || questions.materials, {
       page: 'matter',
       matter: ui.currentMatter,
       selected_material_id: ui.highlightedMaterial || ui.currentCase.nextAction.materialId,
       attachments: ui.currentCase.attachments,
-      done_node_ids: ui.currentCase.dag.nodes.filter((node) => node.status === 'done').map((node) => node.id),
+      done_node_ids: (ui.currentCase.dag?.nodes || [])
+        .filter((node) => normalizeDagStatus(node.status) === 'done')
+        .map((node) => node.id),
     })
+    if (!data?.answer?.trim()) throw new Error('empty assistant answer')
     ui.copilotMessage = data.answer
     ui.apiLive = true
+    ui.copilotMode = 'ready'
     applyAssistantActions(data.actions || [])
   } catch {
     applyAssistantActions([
@@ -1082,9 +1303,11 @@ async function runCopilot(key) {
         id: fallback.highlight,
       },
     ])
-    ui.copilotMessage = fallback.response
+    ui.copilotMessage = `真实 Copilot 暂不可用，已切换为本地导航。${fallback.response}`
     ui.apiLive = false
+    ui.copilotMode = 'fallback'
   }
+  ui.copilotLoading = false
   render()
   if (ui.centerTab !== 'dag') scrollCenter()
   requestAnimationFrame(() => scrollElementIntoView('.is-highlighted', { block: 'center', behavior: 'smooth' }))
@@ -1213,8 +1436,12 @@ async function runFileAnalysis(file) {
 async function applyMatterResult(result) {
   ui.currentMatter = result.matter
   ui.currentCase = result.caseData
+  ui.calendarMonth = ''
+  ui.dagLoading = true
+  ui.dagNotice = ''
   ui.pending = new Set(result.caseData.pending.map((item) => item.id))
   ui.selectedNode = result.caseData.nextAction.nodeId || result.caseData.dag.nodes[0]?.id || ''
+  render()
   const doneNodeIds = result.caseData.dag.nodes.filter((node) => node.status === 'done').map((node) => node.id)
   try {
     const dag = await loadDag(result.matter, doneNodeIds)
@@ -1231,9 +1458,47 @@ async function applyMatterResult(result) {
         dag.uiNodes.find((node) => ['active', 'ready'].includes(node.status))?.id ||
         dag.uiNodes[0]?.id ||
         ''
+    } else {
+      ui.dagNotice = '后端没有返回流程节点，当前展示通知中可直接识别的步骤。'
     }
   } catch {
-    // Matter 已成功时，DAG 校验失败不回退整份结果。
+    ui.dagNotice = 'DAG 校验暂时失败，当前保留通知中提取到的流程。'
+  } finally {
+    ui.dagLoading = false
+    render()
+  }
+}
+
+async function retryDagValidation() {
+  if (ui.dagLoading || !ui.currentMatter) return
+  ui.dagLoading = true
+  ui.dagNotice = ''
+  render()
+  const doneNodeIds = ui.currentCase.dag.nodes
+    .filter((node) => normalizeDagStatus(node.status) === 'done')
+    .map((node) => node.id)
+  try {
+    const dag = await loadDag(ui.currentMatter, doneNodeIds)
+    if (!dag.uiNodes.length) throw new Error('empty dag')
+    ui.currentCase = {
+      ...ui.currentCase,
+      dag: {
+        nodes: dag.uiNodes,
+        edges: dag.uiEdges,
+      },
+    }
+    ui.selectedNode =
+      dag.next_action?.node_id ||
+      dag.uiNodes.find((node) => ['active', 'ready'].includes(node.status))?.id ||
+      dag.uiNodes[0]?.id ||
+      ''
+    showToast('流程校验已更新', 'success')
+  } catch {
+    ui.dagNotice = '仍未获取到流程节点，请稍后重试或检查通知内容。'
+    showToast(ui.dagNotice, 'error')
+  } finally {
+    ui.dagLoading = false
+    render()
   }
 }
 
@@ -1344,6 +1609,11 @@ async function downloadTemplate(id) {
 }
 
 function openSource(source) {
+  const sources = ui.currentCase.sources || []
+  if (!sources.length) {
+    showToast('当前事项没有可展示的原文依据')
+    return
+  }
   let mask = document.getElementById('wbSourceMask')
   if (!mask) {
     mask = document.createElement('div')
@@ -1359,8 +1629,7 @@ function openSource(source) {
     mask.querySelector('#wbSourceClose').onclick = () => closeModal(mask)
   }
   const sourceItem =
-    ui.currentCase.sources.find((item) => item.title.includes(source) || item.quote.includes(source)) ||
-    ui.currentCase.sources[0]
+    sources.find((item) => item.title.includes(source) || item.quote.includes(source)) || sources[0]
   mask.querySelector('#wbSourceQuote').innerHTML =
     `<b>${escapeHtml(sourceItem.title)}</b><p>“${escapeHtml(sourceItem.quote)}”</p><small>${escapeHtml(ui.currentCase.source)}</small>`
   openModal(mask, { initialFocus: '#wbSourceClose' })

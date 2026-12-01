@@ -65,8 +65,9 @@ preparing
 - `npm run test`：Vitest + jsdom
 - `npm run ci`：类型、Lint、测试、构建串行执行
 - `npm run format:check`：Prettier
+- `npm run capture:workbench`：用本机无头浏览器重新生成国赛工作台截图
 
-当前 51 个 Vitest 用例覆盖：
+当前 58 个 Vitest 用例覆盖：
 
 - 12 个用户错误场景
 - 结构化错误 message 与敏感技术信息过滤
@@ -85,6 +86,8 @@ preparing
 - 8 节点、13 节点和孤立节点的动态布局
 - 附件下载、Copilot 面板定位与高亮
 - 语音失败后的文字输入恢复
+- DAG 空图、附件空表与 Copilot 加载状态
+- 真实截止日期日历与月份切换
 
 `npm run test:layout` 另用本机无头浏览器检查 1920、1440、1024、390 四个视口，确认无横向溢出，移动端提供 Copilot 入口。
 

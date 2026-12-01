@@ -108,6 +108,88 @@ describe('national workbench', () => {
     expect(host.querySelector('.wb-analysis-progress')).toBeNull()
   })
 
+  it('shows explicit empty states when the DAG and attachments are missing', async () => {
+    const { host, api } = await mountWorkbench()
+    const emptyMatter = {
+      title: '没有流程的通知',
+      materials: [],
+      attachments: [],
+      step_list: [],
+      dag: { nodes: [], edges: [] },
+      todo_list: [],
+      sources: [],
+    }
+    api.loadTextMatter.mockResolvedValue({
+      matter: emptyMatter,
+      raw: emptyMatter,
+      caseData: adaptNationalMatter(emptyMatter),
+    })
+    api.loadDag.mockResolvedValue({
+      nodes: [],
+      edges: [],
+      uiNodes: [],
+      uiEdges: [],
+      next_action: null,
+    })
+
+    const input = host.querySelector('#wbInput')
+    input.value = '没有流程的通知'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    host.querySelector('[data-analyze]')?.click()
+    await tick(30)
+
+    expect(host.querySelector('.wb-case-title')?.textContent).toContain('未识别到截止时间')
+
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-dag-panel')?.textContent).toContain('没有识别到可展示的流程节点')
+
+    host.querySelector('[data-center-tab="attachments"]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-attachment-table')?.textContent).toContain('当前通知没有可展示的附件')
+  })
+
+  it('shows Copilot loading state and prevents duplicate questions', async () => {
+    const { host, api } = await mountWorkbench()
+    let resolveAssistant
+    api.loadAssistant.mockReturnValue(
+      new Promise((resolve) => {
+        resolveAssistant = resolve
+      }),
+    )
+
+    host.querySelector('[data-copilot="materials"]')?.click()
+    await tick(20)
+
+    expect(host.querySelector('.wb-copilot-loading')?.textContent).toContain('正在查看当前事项')
+    expect(host.querySelector('[data-copilot="missing"]')?.disabled).toBe(true)
+
+    resolveAssistant({
+      answer: '材料在材料表里。',
+      actions: [{ type: 'open_panel', panel: 'materials' }],
+      citations: [],
+      found: true,
+      suggested_questions: [],
+    })
+    await tick(20)
+
+    expect(host.querySelector('.wb-copilot-loading')).toBeNull()
+    expect(host.querySelector('.wb-chat-message')?.textContent).toContain('材料在材料表里')
+    expect(host.querySelector('[data-copilot="missing"]')?.disabled).toBe(false)
+  })
+
+  it('builds the calendar from backend due dates and supports month navigation', async () => {
+    const { host } = await mountWorkbench()
+    host.querySelector('[data-right-tab="calendar"]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2026年10月')
+    expect(host.querySelectorAll('.wb-calendar-grid .has-event').length).toBeGreaterThan(0)
+
+    host.querySelector('[data-calendar-shift="1"]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2026年11月')
+  })
+
   it('shows screenshot/PDF fallback when URL preview fails', async () => {
     const { host, api } = await mountWorkbench()
     api.loadUrlPreview.mockRejectedValue(new Error('network down'))

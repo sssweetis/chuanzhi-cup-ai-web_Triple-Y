@@ -1,6 +1,6 @@
 # B 修改说明
 
-> 当前状态（2026-11-30）：UI 完成；真实 URL、Matter、DAG、附件、Copilot 和 ASR 已接入；后端不可达时回退 demo mock。截图仍是当前 UI 验收截图，不等同于真实后端联调成功截图。
+> 当前状态（2026-12-01 复核）：UI 完成；URL、Matter、DAG、附件、Copilot 和 ASR 的请求与字段映射已在适配层按 C 侧契约接好，并带加载、错误与兜底；但尚未完成真实后端端到端联调，后端不可达时回退 demo mock。截图仍是当前 UI 验收截图，不等同于真实后端联调成功截图。
 
 ## 修改目标
 
@@ -11,13 +11,13 @@
 - `frontend/index.html`：更新标题、主题色和页面描述。
 - `frontend/src/main.js`：切换为国赛工作台入口，开屏缩短到 420ms。
 - `frontend/src/components/Workbench.js`：新增三栏工作台、交互和状态管理。
-- `frontend/src/adapters/nationalApi.js`：统一 URL、Matter、DAG、附件、Copilot 和 ASR 真实接口调用。
+- `frontend/src/adapters/nationalApi.js`：按契约封装 URL、Matter、DAG、附件、Copilot 和 ASR 的请求与兜底。
 - `frontend/src/adapters/nationalMatter.js`：后端 Matter 到工作台字段的适配。
 - `frontend/src/adapters/dagLayout.js`：按节点数动态计算 DAG 布局。
 - `frontend/src/guosaiMock.js`：新增考研报名主案例、DAG、材料、附件、Agent、Copilot 数据。
 - `frontend/src/workbench.css`：新增工作台视觉、状态、响应式和可访问性样式。
 - `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
-- `frontend/docs/guosai/screenshots/`：19 张桌面、移动端、多风格和日夜模式截图。
+- `frontend/docs/guosai/screenshots/`：19 张桌面、移动端、多风格和日夜模式截图，可由 `npm run capture:workbench` 重新生成。
 
 原有 `InputPanel`、`Calendar`、`TaskList`、`CheckForm`、`ModeCard` 等组件未删除，保留后端联调后的复用入口。
 
@@ -40,6 +40,9 @@
 - URL 预览和 Copilot 优先调用真实接口，接口不可用时自动回退本地 mock。
 - 材料状态兼容 `prepared / pending / need_confirm / blocked`，DAG 状态兼容 `done / ready / blocked`。
 - 已加入 A 侧 Matter adapter，将后端字段映射到工作台材料、附件、DAG、Agent 和下一步结构。
+- 工作台摘要、材料数量、流程数量、截止时间和日历改为跟随当前 Matter，不再使用写死日期。
+- DAG 空图、校验失败、附件空表和 Copilot 空结果均有独立状态；DAG 节点详情补充前置与后续步骤。
+- 逾期状态统一使用灰色，不继续显示为红色紧急事项。
 - 工作台默认案例已切换为 A 提供的 `kaoyanMatterMock`，保留原手写 mock 作为兜底。
 - URL 预览兼容 C 契约的 POST 和 A 分支当前的 GET 两种方法。
 - 384px 单列布局和三档桌面布局。
@@ -48,12 +51,13 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：49/49 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
+- `npm run test`：58/58 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
 - `npm run test:layout`：1920/1440/1024/390 四档均无横向滚动，首屏下一步可见，390px Agent 入口可见。
 - `npm run build`：通过。
+- `npm run capture:workbench`：19 张截图重新生成，尺寸与文件名已核对。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
-- 页面运行期间 Console 错误为 0。
-- 交互检查：
+- 页面运行期间 Console 错误为 0（本地 mock 演示环境）。
+- 交互检查（本地 mock 演示环境走查结论，不等同真实后端联调通过）：
   - 下一步 → 材料表 → 高亮考研报名表：通过。
   - Copilot 下载报名表 → 附件 Tab → 高亮附件：通过。
   - DAG 点击网上确认节点 → 显示卡点：通过。

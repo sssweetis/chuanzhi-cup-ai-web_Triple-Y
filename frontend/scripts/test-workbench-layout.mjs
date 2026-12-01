@@ -100,9 +100,16 @@ await new Promise((resolve, reject) => {
 })
 
 const pending = new Map()
+const consoleErrors = []
 let messageId = 0
 socket.addEventListener('message', (event) => {
   const message = JSON.parse(event.data)
+  if (message.method === 'Runtime.exceptionThrown') {
+    consoleErrors.push(message.params.exceptionDetails?.exception?.description || message.params.exceptionDetails?.text || 'Runtime exception')
+  }
+  if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+    consoleErrors.push(message.params.args?.map((item) => item.value || item.description || '').join(' ') || 'console.error')
+  }
   if (!message.id) return
   const task = pending.get(message.id)
   if (!task) return
@@ -174,9 +181,9 @@ const failed = results.some(
     (item.width <= 820 && !item.agentEntryVisible),
 )
 
-console.log(JSON.stringify({ results, failed }, null, 2))
+console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))
 
 socket.close()
 chrome.kill()
 server.close()
-process.exitCode = failed ? 1 : 0
+process.exitCode = failed || consoleErrors.length ? 1 : 0

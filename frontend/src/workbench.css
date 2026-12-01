@@ -724,6 +724,14 @@ body {
   font-size: 9px;
 }
 
+.wb-rail-empty {
+  padding: 12px 6px;
+  color: var(--wb-muted);
+  font-size: 9px;
+  line-height: 1.6;
+  text-align: center;
+}
+
 .wb-rail-links {
   overflow: hidden;
 }
@@ -1154,6 +1162,16 @@ body {
   color: var(--wb-red);
 }
 
+.wb-risk-pill.is-amber {
+  background: var(--wb-amber-soft);
+  color: var(--wb-amber);
+}
+
+.wb-risk-pill.is-muted {
+  background: #efeff2;
+  color: #77747f;
+}
+
 .wb-case-title h2 {
   margin-top: 4px;
   font-size: 18px;
@@ -1301,6 +1319,15 @@ body {
   border-radius: 7px;
   background: var(--wb-amber-soft);
   color: #744c0b;
+}
+
+.wb-risk-strip.is-muted {
+  background: #f0f0f3;
+  color: #66636d;
+}
+
+.wb-risk-strip.is-muted > span {
+  background: #d8d7dc;
 }
 
 .wb-risk-strip > span {
@@ -1596,6 +1623,31 @@ body {
   background: #f7f5ff;
 }
 
+.wb-row-actions button:disabled {
+  border-color: #eceaf1;
+  background: #f7f6f9;
+  color: #a9a5b3;
+  cursor: not-allowed;
+}
+
+.wb-table-empty {
+  display: grid;
+  min-height: 130px;
+  place-content: center;
+  gap: 4px;
+  color: var(--wb-muted);
+  text-align: center;
+}
+
+.wb-table-empty b {
+  color: var(--wb-ink-soft);
+  font-size: 10.5px;
+}
+
+.wb-table-empty span {
+  font-size: 9px;
+}
+
 .wb-muted {
   color: var(--wb-muted);
 }
@@ -1816,6 +1868,43 @@ body {
   color: var(--wb-purple);
   font-size: 8.5px;
   cursor: pointer;
+}
+
+.wb-inline-notice {
+  margin-bottom: 9px;
+  padding: 8px 10px;
+  border: 1px solid #ead6a9;
+  border-radius: 7px;
+  background: var(--wb-amber-soft);
+  color: #77520e;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
+.wb-node-links {
+  display: grid;
+  gap: 6px;
+  margin-top: 9px;
+}
+
+.wb-node-links div {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: var(--wb-surface-soft);
+}
+
+.wb-node-links b {
+  color: var(--wb-muted);
+  font-size: 8.5px;
+}
+
+.wb-node-links span {
+  color: var(--wb-ink-soft);
+  font-size: 8.5px;
+  line-height: 1.55;
 }
 
 .wb-right-rail {
@@ -2120,6 +2209,10 @@ body {
   background: var(--wb-red);
 }
 
+.wb-calendar-grid button.is-overdue.has-event i {
+  background: #9a98a1;
+}
+
 .wb-calendar-grid button.is-today i {
   background: #fff;
 }
@@ -2141,6 +2234,16 @@ body {
   height: 5px;
   border-radius: 50%;
   background: currentColor;
+}
+
+.wb-calendar-note.is-empty {
+  background: var(--wb-surface-soft);
+  color: var(--wb-muted);
+}
+
+.wb-calendar-note.is-overdue {
+  background: #f0f0f3;
+  color: #6f6c76;
 }
 
 .wb-copilot-panel {
@@ -2180,6 +2283,19 @@ body {
   font-size: 8.5px;
 }
 
+.wb-live-pill.is-loading i {
+  background: var(--wb-amber);
+}
+
+.wb-live-pill.is-fallback {
+  background: var(--wb-amber-soft);
+  color: #77520e;
+}
+
+.wb-live-pill.is-fallback i {
+  background: var(--wb-amber);
+}
+
 .wb-chat-message {
   margin-top: 10px;
   padding: 10px;
@@ -2188,6 +2304,54 @@ body {
   color: var(--wb-ink-soft);
   font-size: 9.5px;
   line-height: 1.65;
+}
+
+.wb-chat-message.is-fallback {
+  border: 1px solid #efdcae;
+  background: #fffaf0;
+}
+
+.wb-copilot-loading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  color: var(--wb-muted);
+}
+
+.wb-copilot-loading > span:not(:last-of-type) {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--wb-purple);
+  animation: wb-copilot-dot 1s ease-in-out infinite;
+}
+
+.wb-copilot-loading > span:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.wb-copilot-loading > span:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+.wb-copilot-loading em {
+  margin-left: 3px;
+  font-size: 8.5px;
+  font-style: normal;
+}
+
+@keyframes wb-copilot-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
 }
 
 .wb-quick-questions {
@@ -2213,6 +2377,13 @@ body {
   border-color: #cbc5ef;
   background: #faf9ff;
   color: var(--wb-purple);
+}
+
+.wb-quick-questions button:disabled {
+  border-color: #eceaf1;
+  background: #f8f7fa;
+  color: #aaa6b4;
+  cursor: wait;
 }
 
 .wb-chat-form {
@@ -2249,6 +2420,11 @@ body {
   font-size: 14px;
   font-weight: 800;
   cursor: pointer;
+}
+
+.wb-chat-form button:disabled {
+  background: #c7c2e9;
+  cursor: wait;
 }
 
 .wb-source-modal {
@@ -2667,6 +2843,10 @@ body {
   background: #faf8ff;
 }
 
+.wb-big-calendar-day.is-overdue small {
+  color: #8e8b95;
+}
+
 .wb-big-calendar-day.is-today {
   border-color: var(--wb-purple);
   box-shadow: inset 0 0 0 1px var(--wb-purple);
@@ -2674,10 +2854,20 @@ body {
 
 .wb-agenda-item {
   display: grid;
+  width: 100%;
   grid-template-columns: 54px minmax(0, 1fr);
   gap: 9px;
   padding: 10px 4px;
+  border: 0;
   border-top: 1px solid #eeecf3;
+  background: transparent;
+  color: var(--wb-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.wb-agenda-item:hover {
+  background: var(--wb-surface-soft);
 }
 
 .wb-agenda-item time {

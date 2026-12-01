@@ -126,6 +126,8 @@
 
 以上截图由 `npm run build && npm run capture:workbench` 于 2026-12-01 重新生成。语音截图展示浏览器真实录音中的界面状态；当前后端未部署公网，截图不代表 ASR、附件下载或 Copilot 的真实端到端已经通过。
 
+演示顺序、讲解边界和通过标准见 `B_演示走查.md`。
+
 ## 接口与 Mock 边界
 
 工作台优先使用 `src/adapters/nationalApi.js` 调用真实接口。`src/guosaiMock.js` 和 A 的考研 Matter fixture 只作为后端不可达时的降级展示。截图包含当前集成 UI，不声明为真实后端成功联调截图。

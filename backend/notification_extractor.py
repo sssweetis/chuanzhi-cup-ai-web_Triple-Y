@@ -255,7 +255,7 @@ class Attachment:
         att_name = _safe_str(d.get("attachment_name")).strip()
         if not att_name and src:
             att_name = _safe_str(src.get("quote"))[:8] + "..."
-        
+
         return cls(
             attachment_id=_safe_str(d.get("attachment_id")) or f"att_{uuid.uuid4().hex[:6]}",
             attachment_name=att_name if att_name else "未命名附件",
@@ -288,7 +288,7 @@ class Material:
         m_name = _safe_str(d.get("material_name")).strip()
         if not m_name and src:
             m_name = _safe_str(src.get("quote"))[:8] + "..."
-            
+
         return cls(
             material_id=_safe_str(d.get("material_id")) or f"mat_{uuid.uuid4().hex[:6]}",
             material_name=m_name if m_name else "未命名材料",
@@ -402,7 +402,7 @@ class Step:
         rev = _safe_dict(d.get("review"))
         sid = d.get("sub_step_id") if is_sub_step else d.get("step_id")
         if not sid: sid = d.get("step_id") or d.get("sub_step_id") or f"step_{uuid.uuid4().hex[:6]}"
-        
+
         raw_deps = _safe_list(d.get("dependencies"))
         parsed_deps = []
         for dep in raw_deps:
@@ -447,7 +447,7 @@ class Warning:
         w_type = _safe_str(d.get("warning_type"))
         if not w_type:
             w_type = "deadline_risk"
-            
+
         return cls(
             warning_id=_safe_str(d.get("warning_id")) or f"warn_{uuid.uuid4().hex[:6]}",
             warning_type=w_type,
@@ -481,6 +481,7 @@ class Matter:
     todo_list: List[Todo] = field(default_factory=list)
     warning_list: List[Warning] = field(default_factory=list)
     sources: List[SourceRef] = field(default_factory=list)
+    dag: Dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> Dict:
         result = {
@@ -500,6 +501,7 @@ class Matter:
         if self.todo_list: result["todo_list"] = [t.to_dict() for t in self.todo_list]
         if self.warning_list: result["warning_list"] = [w.to_dict() for w in self.warning_list]
         if self.sources: result["sources"] = [s.to_dict() for s in self.sources]
+        if self.dag: result["dag"] = self.dag
         return result
 
     @classmethod
@@ -528,10 +530,11 @@ class Matter:
         m.todo_list = [Todo.from_dict(t) for t in _safe_list(d.get("todo_list"))]
         m.warning_list = [Warning.from_dict(w) for w in _safe_list(d.get("warning_list"))]
         m.sources = [SourceRef.from_dict(s) for s in _safe_list(d.get("sources"))]
+        m.dag = _safe_dict(d.get("dag"))
         return m
 
 MODE_FORBIDDEN_FIELDS = {
-    "simple": {"owner", "assignees", "participants", "contact", "default_location", "key_points", "attachments", "materials", "step_list", "todo_list", "warning_list", "permissions", "audit_log", "comments", "recurrence"},
+    "simple": {"owner", "assignees", "participants", "contact", "default_location", "key_points", "attachments", "materials", "step_list", "todo_list", "warning_list", "dag", "permissions", "audit_log", "comments", "recurrence"},
     "standard": {"recurrence", "permissions", "audit_log", "comments"},
     "complex": set(),
 }
@@ -695,7 +698,7 @@ MATTER_SCHEMA = {
         "status": {"enum": ["not_started", "in_progress", "completed", "cancelled", "skipped", "failed", "delayed", "pending_review", "submitted", "need_resubmit"]},
         "timezone": {"type": "string"}, "deadline": {"type": ["object", "null"]}, "step_list": {"type": "array"},
         "materials": {"type": "array"}, "attachments": {"type": "array"}, "warning_list": {"type": "array"}, "sources": {"type": "array"},
-        "todo_list": {"type": "array"}
+        "todo_list": {"type": "array"}, "dag": {"type": ["object", "null"]}
     },
 }
 
@@ -749,21 +752,21 @@ class LLMClient:
                 response_format={"type": "json_object"},
                 stream=True,
             )
-            
+
             raw_text = ""
             for chunk in response:
                 if chunk.choices and chunk.choices[0].delta and chunk.choices[0].delta.content:
                     raw_text += chunk.choices[0].delta.content
-            
+
             raw_text = raw_text.strip()
             if raw_text.startswith("```json"): raw_text = raw_text[7:]
             elif raw_text.startswith("```"): raw_text = raw_text[3:]
             if raw_text.endswith("```"): raw_text = raw_text[:-3]
             raw_text = raw_text.strip()
-            
+
             if not raw_text:
                 raise ValueError("大模型返回了空内容，可能是供应商接口超时或拒绝服务")
-                
+
             try:
                 raw = json.loads(raw_text)
             except json.JSONDecodeError as e:
@@ -807,7 +810,7 @@ class MatterExtractor:
 
     def process(self, source: str) -> Tuple[Optional[Matter], Optional[str]]:
         raw = self.llm.extract(source, self.system_prompt)
-        
+
         if isinstance(raw.get("deadline"), str):
             raw["deadline"] = {"scope": "overall", "label": "截止时间", "due_at": raw["deadline"]}
 
@@ -834,7 +837,7 @@ class MatterExtractor:
             raw["title"] = str(raw.get("title") or "未命名事项")
 
         features = _safe_list(raw.get("detected_features"))
-        
+
         # ====== 增添：强行兜底，防止大模型漏识别特征导致降级 ======
         if not features:
             if raw.get("deadline"): features.append("has_deadline")
@@ -852,7 +855,7 @@ class MatterExtractor:
 
         score = round(recompute_complexity(features), 3)
         raw["complexity_score"] = score
-        
+
         # ====== 结合大模型给的 mode 和公式算出的 mode，防止被降级 ======
         # 但如果模型给 complex，而原文里没有任何复杂特征/分数也不够，就不能盲信；
         # 否则“指导老师签字”这种普通通知会被升级成 complex，材料/步骤被错误保留。
@@ -876,7 +879,7 @@ class MatterExtractor:
         raw = normalize_step_orders(raw)
 
         ok, err = validate_matter(raw)
-        if not ok: 
+        if not ok:
             logger.error(f"校验失败原始数据: {json.dumps(raw, ensure_ascii=False)}")
             return None, f"Schema 校验失败：{err}"
 

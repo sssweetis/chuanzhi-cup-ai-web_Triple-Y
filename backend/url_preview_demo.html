@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Triple Y · 网页链接预览</title>
+  <style>
+    :root { color-scheme: light; --purple:#766cdf; --ink:#2f2b45; --muted:#73708a; --line:#e7e3f4; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:linear-gradient(135deg,#faf9ff,#f0ecff); color:var(--ink); font:15px/1.6 "Microsoft YaHei", system-ui, sans-serif; }
+    main { max-width: 980px; margin: 48px auto; padding: 0 20px; }
+    h1 { margin: 0 0 8px; font-size: 30px; }
+    .sub { color: var(--muted); margin-bottom: 28px; }
+    .card { background:#fff; border:1px solid var(--line); border-radius:20px; padding:24px; box-shadow:0 14px 40px rgba(68,55,150,.08); margin-bottom:18px; }
+    .row { display:flex; gap:12px; }
+    input { flex:1; min-width:0; border:1px solid #dcd7ef; border-radius:12px; padding:13px 15px; font-size:15px; outline:none; }
+    input:focus { border-color:var(--purple); box-shadow:0 0 0 3px rgba(118,108,223,.13); }
+    button { border:0; border-radius:12px; padding:13px 20px; background:var(--purple); color:#fff; font-size:15px; font-weight:700; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:wait; }
+    .hint { color:var(--muted); font-size:13px; margin-top:10px; }
+    .error { display:none; margin-top:18px; padding:14px 16px; border-radius:12px; background:#fff0f0; color:#a33333; border:1px solid #ffd3d3; }
+    .result { display:none; }
+    .meta { color:var(--muted); font-size:13px; word-break:break-all; }
+    .text { white-space:pre-wrap; background:#fbfaff; border:1px solid var(--line); border-radius:12px; padding:16px; max-height:360px; overflow:auto; }
+    .attachments { list-style:none; padding:0; margin:0; }
+    .attachments li { padding:12px 0; border-bottom:1px solid var(--line); }
+    .attachments li:last-child { border-bottom:0; }
+    .attachments a { color:#574bc4; word-break:break-all; }
+    .empty { color:var(--muted); }
+    .badge { display:inline-block; padding:3px 8px; border-radius:8px; background:#eeebff; color:#5f53c7; margin-right:8px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>网页链接预览</h1>
+  <div class="sub">输入公开网页 URL，预览正文与可发现的附件。仅用于联调；服务端已做 SSRF 与大小限制。</div>
+  <section class="card">
+    <div class="row">
+      <input id="url" type="url" placeholder="https://example.com/notice" autocomplete="url">
+      <button id="submit">获取预览</button>
+    </div>
+    <div class="hint">只支持 http/https 公开网页，默认最大 2 MB；内网、本机、metadata 地址会被拒绝。</div>
+    <div id="error" class="error" role="alert"></div>
+  </section>
+  <section id="result" class="card result">
+    <h2 id="title"></h2>
+    <div class="meta"><span class="badge">最终地址</span><a id="finalUrl" target="_blank" rel="noopener"></a></div>
+    <div class="meta" id="stats"></div>
+    <h3>正文</h3>
+    <div id="text" class="text"></div>
+    <h3>发现附件</h3>
+    <ul id="attachments" class="attachments"></ul>
+  </section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const submit = $('submit');
+const errorBox = $('error');
+const result = $('result');
+const attachments = $('attachments');
+
+function showError(message) {
+  errorBox.textContent = message;
+  errorBox.style.display = 'block';
+  result.style.display = 'none';
+}
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+async function preview() {
+  const url = $('url').value.trim();
+  if (!url) { showError('请先填写网页地址'); return; }
+  submit.disabled = true;
+  submit.textContent = '读取中…';
+  errorBox.style.display = 'none';
+  result.style.display = 'none';
+  try {
+    const response = await fetch('/api/url/preview', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({url})
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) {
+      const err = payload.error;
+      throw new Error(typeof err === 'string' ? err : (err && err.message) || '预览失败');
+    }
+    const data = payload.data;
+    $('title').textContent = data.title || '（网页无标题）';
+    $('finalUrl').textContent = data.final_url || data.url;
+    $('finalUrl').href = data.final_url || data.url;
+    $('stats').textContent = `读取 ${data.bytes_read || 0} bytes · ${data.attachments?.length || 0} 个附件`;
+    $('text').textContent = data.text || '';
+    attachments.innerHTML = '';
+    if (!data.attachments || !data.attachments.length) {
+      attachments.innerHTML = '<li class="empty">未发现常见附件链接</li>';
+    } else {
+      for (const item of data.attachments) {
+        const li = document.createElement('li');
+        li.innerHTML = `<a href="${escapeHtml(item.url)}" target="_blank" rel="noopener">${escapeHtml(item.filename)}</a>
+          <span class="meta">${escapeHtml(item.content_type || '')}</span>`;
+        attachments.appendChild(li);
+      }
+    }
+    result.style.display = 'block';
+  } catch (err) {
+    showError(err.message || '网页预览失败');
+  } finally {
+    submit.disabled = false;
+    submit.textContent = '获取预览';
+  }
+}
+$('submit').addEventListener('click', preview);
+$('url').addEventListener('keydown', (e) => { if (e.key === 'Enter') preview(); });
+</script>
+</body>
+</html>

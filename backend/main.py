@@ -20,6 +20,7 @@ C 的后端入口（FastAPI）—— 通知抽取服务
       前端 B 只需判断 body.success，不用再处理 422 的 detail 结构。
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -39,7 +40,7 @@ load_dotenv()
 from fastapi import FastAPI, File, Request, UploadFile  # noqa: E402
 from fastapi.exceptions import RequestValidationError  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse, Response  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from service import analyze_notification, ask_question  # noqa: E402
@@ -75,8 +76,32 @@ from rate_limit import limiter, is_rate_limit_enabled, limit_for_path  # noqa: E
 from error_contract import (new_request_id, set_request_id, reset_request_id,
                             current_request_id, error_object, infer_error_meta)  # noqa: E402
 from log_redaction import install as install_log_redaction  # noqa: E402
+from url_preview import URLPreviewError, preview_url  # noqa: E402
+from attachment_store import register as register_attachments, get as get_attachment, seed_demo  # noqa: E402
+from attachment_tools import AttachmentToolError, download_attachment, parse_attachment  # noqa: E402
+from attachment_mapping import map_attachments_to_materials  # noqa: E402
+from dag_checker import check_dag, attach_dag  # noqa: E402
+from asr import ASRError, MAX_AUDIO_BYTES, transcribe_audio  # noqa: E402
+from assistant import answer as assistant_answer  # noqa: E402
 
 install_log_redaction()
+
+# 国赛联调固定附件 ID：B 无需先解析网页即可测试元数据/下载/解析。
+_DEMO_DIR = Path(__file__).with_name("demo_notice")
+seed_demo([
+    {"attachment_id": "att_demo_kaoyan_point", "attachment_name": "报考点对照表.docx", "attachment_type": "template",
+     "attachment_url": "/demo/notice/attachments/报考点对照表.docx", "download_url": "/api/attachments/att_demo_kaoyan_point/download",
+     "source_page_url": "/demo/notice/考研报名", "anchor_text": "附件1：报考点对照表", "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+     "is_template": True, "local_path": str(_DEMO_DIR / "报考点对照表.docx")},
+    {"attachment_id": "att_demo_kaoyan_confirm", "attachment_name": "网上确认材料清单.pdf", "attachment_type": "reference",
+     "attachment_url": "/demo/notice/attachments/网上确认材料清单.pdf", "download_url": "/api/attachments/att_demo_kaoyan_confirm/download",
+     "source_page_url": "/demo/notice/考研报名", "anchor_text": "附件2：网上确认材料清单", "mime": "application/pdf",
+     "is_template": False, "local_path": str(_DEMO_DIR / "网上确认材料清单.pdf")},
+    {"attachment_id": "att_demo_kaoyan_politics", "attachment_name": "政审表模板.xlsx", "attachment_type": "template",
+     "attachment_url": "/demo/notice/attachments/政审表模板.xlsx", "download_url": "/api/attachments/att_demo_kaoyan_politics/download",
+     "source_page_url": "/demo/notice/考研报名", "anchor_text": "附件3：政审表模板", "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+     "is_template": True, "local_path": str(_DEMO_DIR / "政审表模板.xlsx")},
+])
 
 # ==================== 配置 ====================
 
@@ -209,6 +234,26 @@ class AnalyzeRequest(BaseModel):
     text: Optional[str] = None
 
 
+class UrlPreviewRequest(BaseModel):
+    url: str = ""
+
+
+class AnalyzeUrlRequest(BaseModel):
+    url: str = ""
+    parse_attachments: bool = True
+    max_attachments: int = 5
+
+
+class DagCheckRequest(BaseModel):
+    matter: Dict[str, Any] = {}
+    done_node_ids: Optional[List[str]] = None
+
+
+class AssistantRequest(BaseModel):
+    question: str = ""
+    context: Dict[str, Any] = {}
+
+
 class AnalyzeResponse(BaseModel):
     success: bool
     data: Optional[dict] = None
@@ -245,8 +290,6 @@ def _ensure_sources(data):
     """补齐 simple Matter 的聚合 sources；不改变 A 的 mode/material/step 字段。"""
     if not isinstance(data, dict):
         return data
-    if data.get("sources"):
-        return data
     quotes = []
     deadline = data.get("deadline") or {}
     if isinstance(deadline, dict):
@@ -260,7 +303,7 @@ def _ensure_sources(data):
                 quotes.append(quote)
     if quotes:
         data["sources"] = [{"quote": q, "page": None} for q in quotes]
-    return data
+    return attach_dag(data)
 
 
 def _analyze_with_fallback(text: str) -> dict:
@@ -296,7 +339,7 @@ def index():
     return {
         "service": "通知抽取服务",
         "mode": runtime_mode(),
-        "endpoints": ["GET /health", "POST /api/analyze", "GET /docs"],
+        "endpoints": ["GET /health", "POST /api/analyze", "POST /api/url/preview", "POST /api/analyze-url", "POST /api/dag/check", "POST /api/asr", "GET /demo/url-preview", "GET /docs"],
     }
 
 
@@ -305,6 +348,215 @@ def health():
     """服务自检：status 固定 ok，mode 表示当前走 mock 还是真实大模型。"""
     return {"status": "ok", "mode": runtime_mode(),
             "version": API_VERSION, "api_contract": API_CONTRACT_VERSION}
+
+
+def _public_url_error_code(code: str) -> str:
+    """把内部细分错误映射到国赛前端冻结的错误码。"""
+    if code in {"URL_BLOCKED", "URL_PRIVATE"}:
+        return "URL_BLOCKED"
+    if code == "URL_TIMEOUT":
+        return "FETCH_TIMEOUT"
+    if code in {"URL_HTTP_ERROR", "URL_REDIRECT_LIMIT"}:
+        return "FETCH_HTTP_ERROR"
+    if code == "URL_TOO_LARGE":
+        return "TOO_LARGE"
+    if code in {"URL_EMPTY_TEXT", "URL_UNSUPPORTED_CONTENT"}:
+        return "CONTENT_EMPTY"
+    return "URL_INVALID"
+
+
+def _preview_url_response(url: str, session_id: str = "default") -> dict:
+    try:
+        data = preview_url(url)
+        data["attachments"] = register_attachments(data.get("attachments") or [], session_id=session_id)
+        # B 的工作台使用 domain / attachment_count / updated_at；保留后端原字段。
+        from urllib.parse import urlparse
+        data.setdefault("domain", urlparse(data.get("final_url") or data.get("url") or "").netloc)
+        data.setdefault("updated_at", data.get("fetched_at"))
+        data.setdefault("attachment_count", len(data.get("attachments") or []))
+        data.setdefault("requires_login", False)
+        return {"success": True, "data": data, "error": None}
+    except URLPreviewError as exc:
+        return _fail(exc.message, code=_public_url_error_code(exc.code), stage="url", retryable=exc.retryable)
+    except Exception:
+        logger.exception("request_id=%s 网页预览异常", current_request_id())
+        return _fail("网页预览失败，请稍后重试", code="URL_PREVIEW_FAILED", stage="url", retryable=True)
+
+
+@app.post("/api/url/preview", response_model=AnalyzeResponse)
+def url_preview_post(req: UrlPreviewRequest, request: Request):
+    """公开网页 URL → 标题、正文、最终地址与可发现的附件。"""
+    return _preview_url_response(req.url, _session_id(request))
+
+
+@app.get("/api/url/preview", response_model=AnalyzeResponse)
+def url_preview_get(url: str = "", request: Request = None):
+    """GET 形式便于本地 curl 或第三方系统调试。"""
+    return _preview_url_response(url, _session_id(request) if request else "default")
+
+
+@app.get("/demo/url-preview", response_class=HTMLResponse)
+def url_preview_demo():
+    """不依赖前端构建的本地网页预览 demo。"""
+    demo = Path(__file__).with_name("url_preview_demo.html")
+    if not demo.exists():
+        return HTMLResponse("<h1>预览页面未找到</h1>", status_code=500)
+    return HTMLResponse(demo.read_text(encoding="utf-8"))
+
+
+@app.get("/demo/notice/奖学金申请", response_class=HTMLResponse)
+def notice_demo():
+    """国赛本地离线 demo：正文含条件材料，三个附件均为虚构文件。"""
+    demo = Path(__file__).with_name("demo_notice_scholarship.html")
+    if not demo.exists():
+        return HTMLResponse("<h1>本地演示页未找到</h1>", status_code=500)
+    return HTMLResponse(demo.read_text(encoding="utf-8"))
+
+
+@app.get("/demo/notice/考研报名", response_class=HTMLResponse)
+def kaoyan_demo():
+    """国赛本地离线 demo：考研报名依赖链与 3 个虚构附件。"""
+    demo = Path(__file__).with_name("demo_notice_kaoyan.html")
+    if not demo.exists():
+        return HTMLResponse("<h1>本地演示页未找到</h1>", status_code=500)
+    return HTMLResponse(demo.read_text(encoding="utf-8"))
+
+
+@app.get("/demo/notice/attachments/{filename}")
+def notice_demo_attachment(filename: str):
+    """只允许下载本地演示目录白名单中的附件，防止路径穿越。"""
+    allowed = {"报名表.docx", "承诺书.pdf", "汇总表.xlsx", "报考点对照表.docx", "网上确认材料清单.pdf", "政审表模板.xlsx"}
+    safe_name = Path(filename).name
+    if safe_name != filename or safe_name not in allowed:
+        return JSONResponse(status_code=404, content=_fail("附件不存在", code="ATTACHMENT_NOT_FOUND", stage="attachment"))
+    path = Path(__file__).with_name("demo_notice") / safe_name
+    if not path.is_file():
+        return JSONResponse(status_code=404, content=_fail("附件不存在", code="ATTACHMENT_NOT_FOUND", stage="attachment"))
+    return FileResponse(path, filename=safe_name)
+
+
+def _attachment_fail(exc: AttachmentToolError) -> dict:
+    return _fail(exc.message, code=exc.code, stage="attachment", retryable=exc.retryable)
+
+
+@app.post("/api/analyze-url", response_model=AnalyzeResponse)
+def analyze_url(req: AnalyzeUrlRequest, request: Request):
+    """网页正文 → Matter；可选择下载并解析前几个附件。"""
+    try:
+        data = preview_url(req.url)
+    except URLPreviewError as exc:
+        return _fail(exc.message, code=_public_url_error_code(exc.code), stage="url", retryable=exc.retryable)
+    except Exception:
+        logger.exception("request_id=%s 网页分析异常", current_request_id())
+        return _fail("网页分析失败，请稍后重试", code="URL_PREVIEW_FAILED", stage="url", retryable=True)
+
+    data["attachments"] = register_attachments(data.get("attachments") or [], session_id=_session_id(request))
+    combined = data.get("text") or ""
+    max_attachments = max(0, min(int(req.max_attachments or 0), 5))
+    if req.parse_attachments:
+        for item in data["attachments"][:max_attachments]:
+            try:
+                parsed = parse_attachment(item["attachment_id"], _session_id(request))
+                if parsed.get("text"):
+                    combined += "\n\n[附件：%s]\n%s" % (item.get("attachment_name"), parsed["text"])
+            except AttachmentToolError as exc:
+                item["parse_status"] = "failed"
+                item["error"] = exc.message
+    result = _analyze_with_fallback(combined)
+    if not result.get("success"):
+        return result
+    source_meta = {
+        "url": data.get("final_url") or data.get("url"),
+        "title": data.get("title") or data.get("site") or "",
+        "fetched_at": data.get("fetched_at"),
+        "content_hash": hashlib.sha256(combined.encode("utf-8")).hexdigest(),
+    }
+    matter = map_attachments_to_materials(result.get("data"), data["attachments"])
+    mapped_attachments = matter.get("attachments") if isinstance(matter, dict) else data["attachments"]
+    trace = (matter or {}).get("workflow_trace") or []
+    if not trace:
+        trace = [
+            {"step": 1, "name": "url_fetch", "status": "ok", "detail": "URL preview completed"},
+            {"step": 2, "name": "attachment_parse", "status": "ok",
+             "detail": "%d attachment(s) processed" % len(data.get("attachments") or [])},
+            {"step": 3, "name": "extract", "status": "ok"},
+            {"step": 4, "name": "schema_validate", "status": "ok"},
+            {"step": 5, "name": "dag_build", "status": "ok"},
+        ]
+        if isinstance(matter, dict):
+            matter["workflow_trace"] = trace
+    return {
+        "success": True,
+        "data": {"matter": matter, "source_meta": source_meta, "attachments": mapped_attachments, "trace": trace},
+        "error": None,
+    }
+
+
+@app.get("/api/attachments/{attachment_id}", response_model=AnalyzeResponse)
+def attachment_meta(attachment_id: str, request: Request):
+    item = get_attachment(attachment_id, _session_id(request))
+    if not item:
+        return _fail("附件不存在或已过期", code="ATTACHMENT_NOT_FOUND", stage="attachment")
+    return {"success": True, "data": item, "error": None}
+
+
+@app.get("/api/attachments/{attachment_id}/download")
+def attachment_download(attachment_id: str, request: Request):
+    try:
+        item, body = download_attachment(attachment_id, _session_id(request))
+    except AttachmentToolError as exc:
+        return _attachment_fail(exc)
+    from urllib.parse import quote
+    filename = quote(str(item.get("attachment_name") or "attachment"))
+    return Response(content=body, media_type=item.get("mime") or "application/octet-stream",
+                    headers={"Content-Disposition": "attachment; filename*=UTF-8''%s" % filename})
+
+
+@app.post("/api/attachments/{attachment_id}/parse", response_model=AnalyzeResponse)
+def attachment_parse(attachment_id: str, request: Request):
+    try:
+        parsed = parse_attachment(attachment_id, _session_id(request))
+    except AttachmentToolError as exc:
+        return _attachment_fail(exc)
+    return {"success": True, "data": parsed, "error": None}
+
+
+@app.post("/api/dag/check", response_model=AnalyzeResponse)
+def dag_check(req: DagCheckRequest):
+    if not isinstance(req.matter, dict) or not req.matter:
+        return _fail("请提供已解析的 Matter", code="DAG_MATTER_REQUIRED", stage="dag")
+    try:
+        return {"success": True, "data": check_dag(req.matter, req.done_node_ids or []), "error": None}
+    except Exception:
+        logger.exception("request_id=%s DAG 校验异常", current_request_id())
+        return _fail("DAG 校验失败，请稍后重试", code="DAG_CHECK_FAILED", stage="dag", retryable=True)
+
+
+@app.post("/api/assistant", response_model=AnalyzeResponse)
+def assistant(req: AssistantRequest):
+    """产品 Copilot：只读回答 + 页面跳转/高亮动作，不修改数据。"""
+    question = (req.question or "").strip()
+    if not question:
+        return _fail("问题不能为空", code="ASSISTANT_EMPTY", stage="assistant")
+    try:
+        return {"success": True, "data": assistant_answer(question, req.context or {}), "error": None}
+    except Exception:
+        logger.exception("request_id=%s Copilot 异常", current_request_id())
+        return _fail("助手暂时不可用，请改用页面入口", code="ASSISTANT_FAILED", stage="assistant", retryable=True)
+
+
+@app.post("/api/asr", response_model=AnalyzeResponse)
+async def asr(audio: UploadFile = File(...)):
+    ctype = (audio.content_type or "").lower().split(";")[0].strip()
+    try:
+        raw = await audio.read(MAX_AUDIO_BYTES + 1)
+        transcript = transcribe_audio(raw, audio.filename or "audio.webm", ctype)
+    except ASRError as exc:
+        return _fail(exc.message, code=exc.code, stage="asr", retryable=exc.retryable)
+    except Exception:
+        logger.exception("request_id=%s ASR 异常", current_request_id())
+        return _fail("语音识别失败，请改用文字输入", code="ASR_FAILED", stage="asr", retryable=True)
+    return {"success": True, "data": {"transcript": transcript, "language": "zh-CN", "status": "ok"}, "error": None}
 
 
 @app.post("/api/analyze", response_model=AnalyzeResponse)

@@ -1,0 +1,417 @@
+{
+  "schema_version": "1.0",
+  "id": "matter_kaoyan_mock",
+  "mode": "complex",
+  "mode_source": "auto",
+  "complexity_score": 0.9,
+  "title": "2027年硕士研究生招生考试报名资格与报考点材料核对",
+  "priority": "urgent",
+  "status": "not_started",
+  "status_source": "auto",
+  "timezone": "Asia/Shanghai",
+  "deadline": {
+    "scope": "overall",
+    "label": "网上确认截止",
+    "due_at": "2026-11-05T17:00:00+08:00",
+    "source_ref": {
+      "quote": "网上确认截止 2026年11月5日17:00。"
+    }
+  },
+  "materials": [
+    {
+      "material_id": "mat_registration",
+      "material_name": "考研报名表",
+      "material_type": "required",
+      "status": "pending",
+      "condition": null,
+      "template_attachment_id": "att_application",
+      "source_ref": {
+        "quote": "考生须在规定时间内登录研招网填写报名信息，并生成报名号。"
+      }
+    },
+    {
+      "material_id": "mat_student_report",
+      "material_name": "学籍在线验证报告",
+      "material_type": "required",
+      "status": "need_confirm",
+      "condition": "应届生 / 往届生可能不同",
+      "template_attachment_id": "att_student",
+      "source_ref": {
+        "quote": "网上确认时须提交身份证、学籍在线验证报告和近期免冠证件照。"
+      }
+    },
+    {
+      "material_id": "mat_id_card",
+      "material_name": "身份证正反面",
+      "material_type": "required",
+      "status": "prepared",
+      "condition": null,
+      "source_ref": {
+        "quote": "网上确认时须提交身份证。"
+      }
+    },
+    {
+      "material_id": "mat_photo",
+      "material_name": "近期证件照",
+      "material_type": "required",
+      "status": "pending",
+      "condition": "白底，480×640",
+      "source_ref": {
+        "quote": "近期免冠证件照。"
+      }
+    },
+    {
+      "material_id": "mat_confirm_code",
+      "material_name": "报考点确认码",
+      "material_type": "required",
+      "status": "blocked",
+      "condition": "报名后生成",
+      "source_ref": {
+        "quote": "生成报名号后进入网上确认。"
+      }
+    },
+    {
+      "material_id": "mat_integrity",
+      "material_name": "考生诚信承诺书",
+      "material_type": "required",
+      "status": "prepared",
+      "condition": null,
+      "source_ref": {
+        "quote": "签署考生诚信承诺书。"
+      }
+    }
+  ],
+  "attachments": [
+    {
+      "attachment_id": "att_application",
+      "attachment_name": "2027考研报名表模板.pdf",
+      "attachment_type": "template",
+      "attachment_url": "https://example.edu/files/application.pdf",
+      "download_url": "/api/attachments/att_application/download",
+      "source_page_url": "https://example.edu/notice/kaoyan",
+      "anchor_text": "附件1：报名表模板",
+      "mime": "application/pdf",
+      "size": 253952,
+      "fetch_status": "downloaded",
+      "parse_status": "parsed",
+      "is_template": true,
+      "material_id": "mat_registration",
+      "error": null
+    },
+    {
+      "attachment_id": "att_student",
+      "attachment_name": "学籍在线验证说明.pdf",
+      "attachment_type": "notice",
+      "attachment_url": "https://example.edu/files/student.pdf",
+      "download_url": "/api/attachments/att_student/download",
+      "source_page_url": "https://example.edu/notice/kaoyan",
+      "anchor_text": "附件2：学籍验证说明",
+      "mime": "application/pdf",
+      "size": 626688,
+      "fetch_status": "downloaded",
+      "parse_status": "parsed",
+      "is_template": false,
+      "material_id": "mat_student_report",
+      "error": null
+    },
+    {
+      "attachment_id": "att_notice",
+      "attachment_name": "报考点公告原文.html",
+      "attachment_type": "source",
+      "attachment_url": "https://example.edu/notice/kaoyan",
+      "download_url": "",
+      "source_page_url": "https://example.edu/notice/kaoyan",
+      "anchor_text": "原网页",
+      "mime": "text/html",
+      "size": 0,
+      "fetch_status": "only_link",
+      "parse_status": "not_started",
+      "is_template": false,
+      "material_id": null,
+      "error": "只保留原链接"
+    }
+  ],
+  "step_list": [
+    {
+      "step_id": "n1",
+      "order": 1,
+      "title": "确定报考点",
+      "status": "pending",
+      "dependencies": [],
+      "due_at": "2026-10-25T22:00:00+08:00",
+      "source_ref": {
+        "quote": "确定报考点：户籍地，或工作地。"
+      }
+    },
+    {
+      "step_id": "n2",
+      "order": 2,
+      "title": "网上报名",
+      "status": "pending",
+      "dependencies": [
+        "n1"
+      ],
+      "due_at": "2026-10-25T22:00:00+08:00",
+      "source_ref": {
+        "quote": "网上报名逾期不补。"
+      }
+    },
+    {
+      "step_id": "n3",
+      "order": 2,
+      "title": "学籍学历校验",
+      "status": "pending",
+      "dependencies": [],
+      "due_at": "2026-11-05T17:00:00+08:00",
+      "source_ref": {
+        "quote": "学籍学历校验：学信网账号可登录；应届生学生证注册章齐全。"
+      }
+    },
+    {
+      "step_id": "n4",
+      "order": 3,
+      "title": "网上确认",
+      "status": "pending",
+      "dependencies": [
+        "n2",
+        "n3"
+      ],
+      "due_at": "2026-11-05T17:00:00+08:00",
+      "source_ref": {
+        "quote": "网上确认未通过即报名无效。"
+      }
+    },
+    {
+      "step_id": "n5",
+      "order": 3,
+      "title": "居住证/工作证明/社保记录",
+      "status": "pending",
+      "dependencies": [],
+      "due_at": null,
+      "source_ref": {
+        "quote": "选工作地须有居住证/工作证明/连续社保记录。"
+      }
+    },
+    {
+      "step_id": "n6",
+      "order": 4,
+      "title": "下载准考证",
+      "status": "pending",
+      "dependencies": [
+        "n4"
+      ],
+      "due_at": "2026-12-15T23:59:00+08:00",
+      "source_ref": {
+        "quote": "准考证下载。"
+      }
+    },
+    {
+      "step_id": "n7",
+      "order": 5,
+      "title": "复试政审表盖章",
+      "status": "pending",
+      "dependencies": [
+        "n6"
+      ],
+      "due_at": null,
+      "source_ref": {
+        "quote": "复试政审表：提前盖章。"
+      }
+    },
+    {
+      "step_id": "n8",
+      "order": 6,
+      "title": "档案转递",
+      "status": "pending",
+      "dependencies": [
+        "n7"
+      ],
+      "due_at": null,
+      "source_ref": {
+        "quote": "档案转递：录取后按调档函。"
+      }
+    }
+  ],
+  "todo_list": [
+    {
+      "todo_id": "todo_1",
+      "action": "下载并填写考研报名表",
+      "material_id": "mat_registration",
+      "step_id": "n2",
+      "status": "pending",
+      "source_ref": {
+        "quote": "填写报名信息并生成报名号。"
+      }
+    },
+    {
+      "todo_id": "todo_2",
+      "action": "确认学籍验证报告版本",
+      "material_id": "mat_student_report",
+      "step_id": "n3",
+      "status": "need_confirm",
+      "source_ref": {
+        "quote": "学籍在线验证报告。"
+      }
+    }
+  ],
+  "sources": [
+    {
+      "quote": "网上报名逾期不补，网上确认未通过即报名无效。"
+    },
+    {
+      "quote": "选工作地须有居住证/工作证明/连续社保记录。"
+    },
+    {
+      "quote": "档案转递：录取后按调档函。"
+    }
+  ],
+  "dag": {
+    "required_node_ids": [
+      "n1",
+      "n2",
+      "n3",
+      "n4",
+      "n5",
+      "n6",
+      "n7",
+      "n8"
+    ],
+    "nodes": [
+      {
+        "node_id": "n1",
+        "title": "确定报考点",
+        "order": 1,
+        "required": true,
+        "dependencies": [],
+        "not_before": "2026-09-01T00:00:00+08:00",
+        "due_at": "2026-10-25T22:00:00+08:00",
+        "source_ref": {
+          "quote": "确定报考点：户籍地，或工作地。"
+        }
+      },
+      {
+        "node_id": "n2",
+        "title": "网上报名",
+        "order": 2,
+        "required": true,
+        "dependencies": [
+          "n1"
+        ],
+        "due_at": "2026-10-25T22:00:00+08:00",
+        "source_ref": {
+          "quote": "网上报名逾期不补。"
+        }
+      },
+      {
+        "node_id": "n3",
+        "title": "学籍学历校验",
+        "order": 2,
+        "required": true,
+        "dependencies": [],
+        "due_at": "2026-11-05T17:00:00+08:00",
+        "source_ref": {
+          "quote": "学籍学历校验：学信网账号可登录；应届生学生证注册章齐全。"
+        }
+      },
+      {
+        "node_id": "n4",
+        "title": "网上确认",
+        "order": 3,
+        "required": true,
+        "dependencies": [
+          "n2",
+          "n3"
+        ],
+        "due_at": "2026-11-05T17:00:00+08:00",
+        "source_ref": {
+          "quote": "网上确认未通过即报名无效。"
+        }
+      },
+      {
+        "node_id": "n5",
+        "title": "居住证/工作证明/社保记录",
+        "order": 3,
+        "required": true,
+        "dependencies": [],
+        "not_before": "2026-11-01T00:00:00+08:00",
+        "source_ref": {
+          "quote": "选工作地须有居住证/工作证明/连续社保记录。"
+        }
+      },
+      {
+        "node_id": "n6",
+        "title": "下载准考证",
+        "order": 4,
+        "required": true,
+        "dependencies": [
+          "n4"
+        ],
+        "due_at": "2026-12-15T23:59:00+08:00",
+        "source_ref": {
+          "quote": "准考证下载。"
+        }
+      },
+      {
+        "node_id": "n7",
+        "title": "复试政审表盖章",
+        "order": 5,
+        "required": true,
+        "dependencies": [
+          "n6"
+        ],
+        "source_ref": {
+          "quote": "复试政审表：提前盖章。"
+        }
+      },
+      {
+        "node_id": "n8",
+        "title": "档案转递",
+        "order": 6,
+        "required": true,
+        "dependencies": [
+          "n7"
+        ],
+        "source_ref": {
+          "quote": "档案转递：录取后按调档函。"
+        }
+      }
+    ]
+  },
+  "workflow_trace": [
+    {
+      "step": 1,
+      "name": "url_preview",
+      "status": "ok",
+      "detail": "读取网页正文与附件",
+      "elapsed_ms": 1200
+    },
+    {
+      "step": 2,
+      "name": "attachment_parse",
+      "status": "ok",
+      "detail": "解析报名表/学籍说明",
+      "elapsed_ms": 2100
+    },
+    {
+      "step": 3,
+      "name": "ai_extract",
+      "status": "ok",
+      "detail": "抽取必办节点和材料",
+      "elapsed_ms": 18300
+    },
+    {
+      "step": 4,
+      "name": "dag_check",
+      "status": "ok",
+      "detail": "节点覆盖/依赖闭包/时序检查",
+      "elapsed_ms": 12
+    },
+    {
+      "step": 5,
+      "name": "finalize",
+      "status": "ok",
+      "detail": "生成下一步和清单",
+      "elapsed_ms": 30
+    }
+  ]
+}

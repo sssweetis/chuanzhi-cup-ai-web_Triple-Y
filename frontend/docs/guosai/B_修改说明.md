@@ -72,5 +72,6 @@
 - `/api/url/preview` 已按 C 的最终契约固定为 POST，前端不再自动回退 GET。
 - A 已确认 `b8beef5` 只新增 smoke 脚本，`cc61072` 的考研 Matter fixture 就是最终字段版本。
 - 2026-12-02 远程不存在 `feat/national-integration`。当前 `origin/feat/national-ai` 为 `2ef92ed`，`origin/feat/national-url` 为 `8dcc5d0`，后者尚未包含前者的最新提交；需要 A/C 先完成集成分支后再做 B 的真实 E2E。
-- C 当前临时联调地址为 `10.182.145.251:8007`，备用 `26.91.154.199:8007`。2026-12-02 从 B 的工作机访问两处 `/health` 均超时，因此尚未完成真实 URL → Matter → DAG → 附件 → Copilot → ASR 的端到端联调。
+- C 当前 integration 临时联调地址为 `10.182.145.251:8008`，备用 `26.91.154.199:8008`。2026-12-02 从 B 的工作机访问两处 `/health` 均超时，因此尚未完成真实 URL → Matter → DAG → 附件 → Copilot → ASR 的端到端联调。
+- `health=real` 只代表主大模型配置为 real；当前 `/api/asr` 使用 `ASR_MOCK_TRANSCRIPT`，截图、报告和答辩中不得写成“真实语音识别”。
 - 热点或 Radmin 路由恢复、`/health` 返回 `status=ok` 后，再实际执行 `scripts/smoke_national_api.py`、前端工作台流程和真实联调截图。

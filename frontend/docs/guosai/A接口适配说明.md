@@ -29,12 +29,11 @@
 | `workflow_trace`                            | Agent 轨迹                            |
 | `todo_list[0]`                              | 首屏“下一步”                          |
 
-## URL 预览方法兼容
+## URL 预览方法
 
-- C 侧当前契约写的是 `POST /api/url/preview`。
-- A 侧分支当前实现写的是 `GET /api/url/preview?url=...`。
-- 前端先按 C 契约发 POST；如果返回 404 或 405，再自动回退 GET。
-- 建议 A/C 在 12 月 1 日前统一为一个方法，避免生产代理层出现差异。
+- 最终正式接口为 `POST /api/url/preview`。
+- 前端已移除 GET 自动回退，正式请求不再依赖 A 分支的旧 GET 实现。
+- GET 如仍保留，仅由后端用于调试兼容，不作为前端正式契约。
 
 ## 运行时行为
 

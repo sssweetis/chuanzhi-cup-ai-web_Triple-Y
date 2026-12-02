@@ -13,7 +13,7 @@ npm run dev
 开发时 `/api` 由 Vite 同源代理到本机后端，前端不读取 API 环境变量。
 
 - 前后端同机：Vite proxy target 为 `http://127.0.0.1:8000`
-- 前后端不在同机：Vite proxy target 改为 C 当次提供的局域网地址，例如 `http://10.138.68.69:8000`
+- 当前热点联调：Vite proxy target 使用 C 提供的 `http://10.182.145.251:8007`
 - 生产部署：`VITE_API_BASE_URL=/`，由 Nginx 将 `/api` 代理到 `backend:8000`
 
 ## 功能

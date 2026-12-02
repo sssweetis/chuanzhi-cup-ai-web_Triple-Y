@@ -127,29 +127,21 @@ describe('api cancellation and response mapping', () => {
     expect(init.headers['X-Session-Id']).toBe('test-session')
   })
 
-  it('falls back to the A-side GET URL preview when POST is unavailable', async () => {
+  it('does not fall back to GET when the formal POST URL preview is unavailable', async () => {
     const { previewUrl } = await loadApi()
-    globalThis.fetch = vi
-      .fn()
-      .mockResolvedValueOnce({
-        ok: false,
-        status: 405,
-        json: async () => ({
-          success: false,
-          error: { code: 'METHOD_NOT_ALLOWED', message: 'POST not allowed' },
-        }),
-      })
-      .mockResolvedValueOnce({
-        ok: true,
-        status: 200,
-        json: async () => ({
-          success: true,
-          data: { url: 'https://example.com', title: 'Example', attachments: [] },
-        }),
-      })
-    await previewUrl('https://example.com')
-    expect(globalThis.fetch.mock.calls[1][0]).toBe('/api/url/preview?url=https%3A%2F%2Fexample.com')
-    expect(globalThis.fetch.mock.calls[1][1].method).toBe('GET')
+    globalThis.fetch = vi.fn(async () => ({
+      ok: false,
+      status: 405,
+      json: async () => ({
+        success: false,
+        error: { code: 'METHOD_NOT_ALLOWED', message: 'POST not allowed' },
+      }),
+    }))
+
+    await expect(previewUrl('https://example.com')).rejects.toMatchObject({ status: 405 })
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/url/preview')
+    expect(globalThis.fetch.mock.calls[0][1].method).toBe('POST')
   })
 
   it('uses the C-side analyze URL contract', async () => {

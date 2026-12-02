@@ -1,6 +1,6 @@
 # B 修改说明
 
-> 当前状态（2026-12-01 复核）：UI 完成；URL、Matter、DAG、附件、Copilot 和 ASR 的请求与字段映射已在适配层按 C 侧契约接好，并带加载、错误与兜底；但尚未完成真实后端端到端联调，后端不可达时回退 demo mock。截图仍是当前 UI 验收截图，不等同于真实后端联调成功截图。
+> 当前状态（2026-12-02 复核）：UI 和前端接口适配完成；integration 基线为 `fadc180`，B 的 8008 联调配置为 `1c2654b`。尚未完成真实后端端到端联调；截图仍是 UI/mock 验收截图，不等同于真实联调成功截图。ASR 当前是 `ASR_MOCK_TRANSCRIPT`。
 
 ## 修改目标
 
@@ -70,8 +70,8 @@
 - 前端适配层已接入 `/api/url/preview`、`/api/analyze-url`、`/api/dag/check`、附件下载与解析、`/api/assistant` 和 `/api/asr`；自动化测试使用模拟网络响应，不等同于真实后端端到端通过。
 - 工作台解析请求等待期间只显示连续加载状态，不再用定时器伪造阶段完成；ASR、附件下载和 Copilot 均调用对应接口。
 - `/api/url/preview` 已按 C 的最终契约固定为 POST，前端不再自动回退 GET。
-- A 已确认 `b8beef5` 只新增 smoke 脚本，`cc61072` 的考研 Matter fixture 就是最终字段版本。
-- 2026-12-02 远程不存在 `feat/national-integration`。当前 `origin/feat/national-ai` 为 `2ef92ed`，`origin/feat/national-url` 为 `8dcc5d0`，后者尚未包含前者的最新提交；需要 A/C 先完成集成分支后再做 B 的真实 E2E。
+- A 的 `feat/national-ai` 当前为 `2ef92ed`；考研 Matter fixture 继续以 `cc61072` 的最终字段版本为准。
+- 2026-12-02 已切换到 `origin/feat/national-integration fadc180`，该基线包含前端 `main 39aef86`，且没有回退 B 的工作台；B 的 8008 proxy 配置已提交到集成分支。
 - C 当前 integration 临时联调地址为 `10.182.145.251:8008`，备用 `26.91.154.199:8008`。2026-12-02 从 B 的工作机访问两处 `/health` 均超时，因此尚未完成真实 URL → Matter → DAG → 附件 → Copilot → ASR 的端到端联调。
 - `health=real` 只代表主大模型配置为 real；当前 `/api/asr` 使用 `ASR_MOCK_TRANSCRIPT`，截图、报告和答辩中不得写成“真实语音识别”。
 - 热点或 Radmin 路由恢复、`/health` 返回 `status=ok` 后，再实际执行 `scripts/smoke_national_api.py`、前端工作台流程和真实联调截图。

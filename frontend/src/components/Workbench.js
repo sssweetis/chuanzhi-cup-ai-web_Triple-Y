@@ -211,14 +211,18 @@ function composer() {
   const urlValue = ui.input.trim()
   const detectedUrl = /^https?:\/\/\S+/i.test(urlValue)
   const previewInfo = ui.urlPreviewData || URL_PREVIEW
+  const previewUpdatedAt = previewInfo.fetched_at || previewInfo.updated_at || previewInfo.updatedAt
+  const previewAttachmentCount = Array.isArray(previewInfo.attachments)
+    ? previewInfo.attachments.length
+    : previewInfo.attachment_count || previewInfo.attachmentCount || 0
   const preview =
     detectedUrl && ui.linkPreview
       ? `<div class="wb-link-preview">
     <div class="wb-link-icon" aria-hidden="true">↗</div>
     <div class="wb-link-copy">
       <b>${escapeHtml(previewInfo.title)}</b>
-      <span>${escapeHtml(previewInfo.site || previewInfo.domain || '网页链接')} · ${previewInfo.fetched_at ? '读取于 ' + escapeHtml(String(previewInfo.fetched_at).replace('T', ' ').slice(0, 16)) : '更新于 ' + escapeHtml(previewInfo.updatedAt || '')}</span>
-      <small>发现 ${Array.isArray(previewInfo.attachments) ? previewInfo.attachments.length : previewInfo.attachmentCount || 0} 个附件，可提取正文后核对材料。</small>
+      <span>${escapeHtml(previewInfo.site || previewInfo.domain || '网页链接')} · ${previewUpdatedAt ? '读取于 ' + escapeHtml(String(previewUpdatedAt).replace('T', ' ').slice(0, 16)) : '等待读取'}</span>
+      <small>发现 ${previewAttachmentCount} 个附件，可提取正文后核对材料。</small>
     </div>
     <button class="wb-btn wb-btn-primary wb-btn-sm" type="button" data-read-url ${ui.apiLoading ? 'disabled' : ''}>${ui.apiLoading ? '读取中…' : '读取网页'}</button>
   </div>`
@@ -1557,7 +1561,7 @@ async function transcribeRecordedVoice() {
     ui.input = data.transcript
     ui.linkPreview = false
     ui.voiceState = 'success'
-    ui.voiceNote = `已识别 ${data.language || '中文语音'}。`
+    ui.voiceNote = `已插入转写文本（${data.language || '中文'}）。`
     ui.apiLive = true
     ui.copilotMessage = '语音已转成文字。你可以直接开始整理，或者继续修改。'
   } catch (error) {

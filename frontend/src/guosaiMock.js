@@ -244,10 +244,31 @@ export const KAOYAN_CASE = {
 }
 
 export const URL_PREVIEW = {
+  url: 'https://www.sneea.cn/ptgk/2027-kaoyan-notice.html',
   title: '2027 年全国硕士研究生招生考试报考点公告',
+  site: 'sneea.cn',
   domain: 'sneea.cn',
-  attachmentCount: 3,
-  updatedAt: '2026-11-28 18:40',
+  fetched_at: '2026-11-28T18:40:00+08:00',
+  updated_at: '2026-11-28T18:40:00+08:00',
+  attachment_count: 3,
+  requires_login: false,
+  attachments: [
+    {
+      attachment_id: 'att_demo_kaoyan_point',
+      attachment_name: '报考点对照表.docx',
+      attachment_type: 'DOCX',
+    },
+    {
+      attachment_id: 'att_demo_kaoyan_confirm',
+      attachment_name: '网上确认材料清单.pdf',
+      attachment_type: 'PDF',
+    },
+    {
+      attachment_id: 'att_demo_kaoyan_politics',
+      attachment_name: '政审表模板.xlsx',
+      attachment_type: 'XLSX',
+    },
+  ],
 }
 
 export const COPILOT_ACTIONS = {

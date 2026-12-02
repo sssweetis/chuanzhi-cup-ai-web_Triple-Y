@@ -48,6 +48,7 @@ export interface AnalysisResult {
     source_ref?: unknown
   }>
   step_list?: AnalysisResult['todo_list']
+  workflow_trace?: unknown[]
   [key: string]: unknown
 }
 
@@ -78,13 +79,19 @@ export interface UrlPreviewAttachment {
 }
 
 export interface UrlPreviewData {
-  url: string
-  final_url: string
+  url?: string
+  final_url?: string
   title: string
-  site: string
-  excerpt: string
-  text: string
-  fetched_at: string
+  site?: string
+  domain?: string
+  excerpt?: string
+  text?: string
+  fetched_at?: string
+  updated_at?: string
+  updatedAt?: string
+  attachment_count?: number
+  attachmentCount?: number
+  requires_login?: boolean
   attachments: UrlPreviewAttachment[]
 }
 
@@ -97,6 +104,7 @@ export interface AnalyzeUrlData {
     content_hash: string
   }
   attachments: UrlPreviewAttachment[]
+  trace?: unknown[]
 }
 
 export type AttachmentMeta = UrlPreviewAttachment & {
@@ -111,7 +119,7 @@ export interface DagNodeWire {
   id?: string
   node_id?: string
   title: string
-  status: 'done' | 'ready' | 'blocked'
+  status: 'done' | 'ready' | 'active' | 'blocked' | 'missing' | 'pending' | 'not_started'
   blocked_reason?: string
   blockedReason?: string
   detail?: string

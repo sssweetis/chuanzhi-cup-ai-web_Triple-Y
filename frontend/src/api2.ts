@@ -145,7 +145,7 @@ async function requestForm<T>(path: string, field: string, file: File, options: 
   return readEnvelope<T>(response, path)
 }
 
-export async function health(): Promise<{ status: string }> {
+export async function health(): Promise<{ status: string; mode?: 'mock' | 'real' }> {
   try {
     const response = await fetch(`${BASE_URL}/health`)
     return await response.json()

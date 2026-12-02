@@ -24,9 +24,9 @@ async function mountWorkbench() {
   api.loadUrlPreview.mockResolvedValue({
     url: 'https://example.com',
     title: '真实网页预览',
-    site: 'example.com',
-    fetched_at: '2026-11-30T10:00:00+08:00',
-    attachments: [],
+    domain: 'example.com',
+    updated_at: '2026-11-30T10:00:00+08:00',
+    attachment_count: 3,
   })
   api.loadUrlMatter.mockResolvedValue({
     matter: kaoyanMatterMock,
@@ -71,6 +71,7 @@ describe('national workbench', () => {
 
     expect(api.loadUrlPreview).toHaveBeenCalledWith('https://example.com')
     expect(host.querySelector('.wb-link-copy b')?.textContent).toBe('真实网页预览')
+    expect(host.querySelector('.wb-link-copy small')?.textContent).toContain('3 个附件')
 
     host.querySelector('[data-read-url]')?.click()
     await tick(30)

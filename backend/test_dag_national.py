@@ -140,6 +140,20 @@ class DagRuleTests(unittest.TestCase):
         self.assertIn("dag", matter.to_dict())
         self.assertEqual(matter.to_dict()["dag"]["nodes"][0]["node_id"], "n1")
 
+    def test_attach_dag_exposes_ui_aliases(self):
+        from dag_checker import attach_dag
+        matter = {
+            "step_list": [
+                {"step_id": "s1", "title": "甲", "order": 1},
+                {"step_id": "s2", "title": "乙", "order": 2, "dependencies": ["s1"]},
+            ]
+        }
+        dag = attach_dag(matter)["dag"]
+        self.assertEqual(dag["nodes"][0]["id"], "s1")
+        self.assertEqual(dag["nodes"][0]["blockedReason"], "")
+        self.assertEqual(dag["edges"][0]["source"], "s1")
+        self.assertEqual(dag["edges"][0]["target"], "s2")
+
     def test_missing_injection_demo(self):
         m = load_matter()
         # 注入漏项：删掉“网上确认”，模拟模型漏抽

@@ -4,6 +4,7 @@
 用法：
     python scripts/smoke_national_api.py
     python scripts/smoke_national_api.py --base http://127.0.0.1:8000 --skip-asr
+    python scripts/smoke_national_api.py --session web-smoke  # 测附件会话隔离
 
 前置：
     cd backend
@@ -22,10 +23,13 @@ import urllib.request
 import uuid
 
 
+SESSION_ID = "default"
+
+
 def call(method: str, base: str, path: str, body=None, headers=None, raw=False):
     url = base.rstrip("/") + path
     data = None
-    hdrs = {"Accept": "application/json"}
+    hdrs = {"Accept": "application/json", "X-Session-Id": SESSION_ID}
     if body is not None:
         if isinstance(body, (dict, list)):
             data = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -72,7 +76,10 @@ def main():
     parser.add_argument("--base", default="http://127.0.0.1:8000")
     parser.add_argument("--demo-url", default=None, help="默认使用本地 /demo/notice/考研报名")
     parser.add_argument("--skip-asr", action="store_true")
+    parser.add_argument("--session", default="default", help="X-Session-Id；测试附件会话隔离时可用 web-smoke")
     args = parser.parse_args()
+    global SESSION_ID
+    SESSION_ID = args.session
     base = args.base.rstrip("/")
     demo_url = args.demo_url or (base + "/demo/notice/" + urllib.parse.quote("考研报名"))
     results = []

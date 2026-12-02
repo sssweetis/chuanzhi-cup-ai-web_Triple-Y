@@ -87,8 +87,8 @@ def main():
     status, health, _ = call("GET", base, "/health")
     results.append(check("health", status == 200 and health.get("status") == "ok", health))
 
-    q = urllib.parse.quote(demo_url, safe="")
-    status, preview, _ = call("GET", base, "/api/url/preview?url=" + q)
+    # C 最终契约：POST /api/url/preview；GET 只作调试兼容
+    status, preview, _ = call("POST", base, "/api/url/preview", {"url": demo_url})
     preview_data = (preview or {}).get("data") or {}
     results.append(check("url preview", status == 200 and preview.get("success") is True, preview_data.get("title")))
     results.append(check("url preview attachments", int(preview_data.get("attachment_count") or len(preview_data.get("attachments") or [])) >= 1,

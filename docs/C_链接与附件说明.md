@@ -155,6 +155,7 @@ field: audio
 ## 3. 安全限制
 
 - 只允许 `http/https`；拒绝 `file://`、`javascript:`。
+- 仅当 `DEMO_ALLOW_LOCAL=1` 时，额外放行本机 `/demo/notice/*` 页面；生产环境必须为 `0`。
 - DNS 解析后拒绝回环、私网、链路本地、保留地址和云 metadata；重定向逐跳校验。
 - 正文最大 2MB；单附件最大 10MB；单页最多 5 个附件；超时默认 10 秒、重定向最多 3 次。
 - 下载接口强制 `Content-Disposition: attachment`，不内联渲染外部 HTML。
@@ -188,6 +189,13 @@ field: audio
 
 ## 5. 本地 demo
 
+本地 demo 需要在后端进程中设置：
+
+```powershell
+$env:DEMO_ALLOW_LOCAL = "1"
+$env:ASR_MOCK_TRANSCRIPT = "请帮我看看这个考研报名通知"
+```
+
 启动后端后访问：
 
 ```text
@@ -205,13 +213,14 @@ http://127.0.0.1:8000/demo/notice/考研报名
 ## 6. 测试结果
 
 ```text
-smoke_test_url_preview.py: 10/10
-smoke_test_attachments.py: 4/4
+smoke_test_url_preview.py: 13/13
+smoke_test_attachments.py: 6/6
 smoke_test_dag.py: 5/5
 test_dag_national.py: 12/12
 smoke_test_attachment_mapping.py: 2/2
 smoke_test_assistant.py: 6/6
 smoke_test_asr.py: 4/4
+scripts/smoke_national_api.py: 12/12
 ```
 
 已覆盖：URL 协议/私网/metadata 拒绝、正文与附件发现、DOCX/XLSX/PDF 本地解析、DAG 12 类正式规则、附件↔材料映射、Copilot 只读回答、ASR mock/格式/空音频/大小限制。
@@ -233,7 +242,7 @@ smoke_test_asr.py: 4/4
 
 ### 附件会话隔离
 
-附件记录按 `session_id + attachment_id` 存储；元数据、下载、解析都按请求头 `X-Session-Id` 过滤。跨会话查询返回 `ATTACHMENT_NOT_FOUND`。固定 demo ID 属于 `X-Session-Id: default`：
+附件记录按 `session_id + attachment_id` 存储；元数据、下载、解析都按请求头 `X-Session-Id` 过滤，普通附件跨会话返回 `ATTACHMENT_NOT_FOUND`。固定 demo 附件在访问时会只复制到当前会话：
 
 ```text
 att_demo_kaoyan_point      报考点对照表.docx
@@ -253,5 +262,5 @@ att_demo_kaoyan_politics   政审表模板.xlsx
 
 - `requires_login` 目前默认 `false`，还没有真正登录页检测。
 - 独立 `/api/attachments/preview` 未提供；预览阶段先使用 `/api/url/preview` 返回的 `download_url`。
-- 10 条 URL 测试以离线单元测试为主，真实公开站点 404/重定向/防盗链仍需补测。
+- 13 条 URL 单元测试已通过；真实公开站点 404/重定向/防盗链仍需补测。
 - DOCX 复杂表格、合并单元格解析有限，不能宣称所有 Word 文件都能解析。

@@ -96,8 +96,7 @@ def fetch_attachment(attachment_id: str, session_id: str = "default"):
     try:
         body, remote_mime, final_url = fetch_public_bytes(record["attachment_url"], ATTACHMENT_MAX_BYTES)
     except URLPreviewError as exc:
-        status = "blocked" if exc.code in {"URL_PRIVATE", "URL_BLOCKED", "URL_SCHEME", "URL_PORT"} else (
-            "too_large" if "TOO_LARGE" in exc.code else "failed")
+        status = "too_large" if "TOO_LARGE" in exc.code else "failed"
         attachment_store.update(attachment_id, session_id=session_id, fetch_status=status, download_url="", error=exc.message)
         raise AttachmentToolError(exc.code, exc.message, retryable=exc.retryable) from exc
     if len(body) > ATTACHMENT_MAX_BYTES:
@@ -140,15 +139,15 @@ def parse_attachment(attachment_id: str, session_id: str = "default"):
             if err:
                 raise AttachmentToolError("ATTACHMENT_PARSE_FAILED", err)
             attachment_store.update(attachment_id, session_id=session_id, parse_status="parsed", error=None, parsed_text="")
-            return {"attachment": _public(attachment_store.get_record(attachment_id) or record), "text": "", "matter": matter}
+            return {"attachment": _public(attachment_store.get_record(attachment_id, session_id) or record), "text": "", "matter": matter}
         else:
-            attachment_store.update(attachment_id, parse_status="unsupported", error="暂不支持解析该附件类型")
+            attachment_store.update(attachment_id, session_id=session_id, parse_status="unsupported", error="暂不支持解析该附件类型")
             raise AttachmentToolError("ATTACHMENT_UNSUPPORTED", "暂不支持解析该附件类型")
         text = (text or "").strip()
         if not text:
             raise AttachmentToolError("ATTACHMENT_EMPTY", "附件没有可提取的文字")
         attachment_store.update(attachment_id, session_id=session_id, parse_status="parsed", error=None, parsed_text=text)
-        return {"attachment": _public(attachment_store.get_record(attachment_id) or record), "text": text, "matter": None}
+        return {"attachment": _public(attachment_store.get_record(attachment_id, session_id) or record), "text": text, "matter": None}
     except AttachmentToolError as exc:
         attachment_store.update(attachment_id, session_id=session_id, parse_status="failed", error=exc.message)
         raise

@@ -145,6 +145,26 @@ def _ssl_context():
         return ssl.create_default_context()
 
 
+def _demo_local_allowed(parsed: urllib.parse.SplitResult) -> bool:
+    """Allow loopback only for explicit local demo pages."""
+    if (os.getenv("DEMO_ALLOW_LOCAL") or "0").strip() != "1":
+        return False
+    if parsed.username or parsed.password:
+        return False
+    host = (parsed.hostname or "").strip().lower().rstrip(".")
+    try:
+        port = parsed.port or 80
+        expected_port = int((os.getenv("PORT") or "8000").strip())
+    except ValueError:
+        return False
+    return (
+        parsed.scheme.lower() == "http"
+        and host in {"127.0.0.1", "localhost", "::1"}
+        and port == expected_port
+        and (parsed.path or "").startswith("/demo/notice/")
+    )
+
+
 def validate_public_url(url: str) -> urllib.parse.SplitResult:
     value = (url or "").strip()
     if not value:
@@ -165,6 +185,9 @@ def validate_public_url(url: str) -> urllib.parse.SplitResult:
         port = parsed.port
     except ValueError as exc:
         raise URLPreviewError("URL_INVALID", "网页端口无效") from exc
+    # Demo-only exception; production SSRF checks remain enabled.
+    if _demo_local_allowed(parsed):
+        return parsed
     if port not in (None, 80, 443):
         raise URLPreviewError("URL_PORT", "只支持公开网页的 80 或 443 端口")
     try:
@@ -260,6 +283,14 @@ def extract_page(html_text: str, base_url: str) -> dict:
     return {"title": title, "text": text, "attachments": attachments}
 
 
+def _request_url(url: str) -> str:
+    """Percent-encode non-ASCII path/query before urllib builds the request."""
+    parsed = urllib.parse.urlsplit(url)
+    path = urllib.parse.quote(parsed.path, safe="/%:@!$&'()*+,;=-._~")
+    query = urllib.parse.quote(parsed.query, safe="=&%:@!$'()*+,;/?-._~")
+    return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, path, query, parsed.fragment))
+
+
 def fetch_public_bytes(url: str, max_bytes: int = 10 * 1024 * 1024):
     """受控下载公开链接字节流，返回 (body, content_type, final_url)。"""
     validate_public_url(url)
@@ -267,7 +298,7 @@ def fetch_public_bytes(url: str, max_bytes: int = 10 * 1024 * 1024):
     opener = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=_ssl_context()))
     for redirect_count in range(_max_redirects() + 1):
         validate_public_url(current)
-        request = urllib.request.Request(current, headers={
+        request = urllib.request.Request(_request_url(current), headers={
             "User-Agent": "TripleY-URL-Preview/1.0 (+public-preview)",
             "Accept": "*/*",
         })
@@ -301,7 +332,7 @@ def preview_url(url: str) -> dict:
     final_url = current
     for redirect_count in range(_max_redirects() + 1):
         validate_public_url(current)
-        request = urllib.request.Request(current, headers={
+        request = urllib.request.Request(_request_url(current), headers={
             "User-Agent": "TripleY-URL-Preview/1.0 (+public-preview)",
             "Accept": "text/html, text/plain, application/xhtml+xml;q=0.9, */*;q=0.1",
         })

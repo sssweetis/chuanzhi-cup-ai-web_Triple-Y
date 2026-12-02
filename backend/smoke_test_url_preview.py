@@ -1,8 +1,10 @@
 # -*- coding: utf-8 -*-
 """URL 预览安全与正文抽取回归（无需外网）。"""
+import os
 import unittest
+from unittest.mock import patch
 
-from url_preview import URLPreviewError, extract_page, validate_public_url
+from url_preview import URLPreviewError, _request_url, extract_page, validate_public_url
 
 
 class UrlPreviewTests(unittest.TestCase):
@@ -34,6 +36,24 @@ class UrlPreviewTests(unittest.TestCase):
 
     def test_unusual_port(self):
         self.assert_blocked("https://example.com:8080/notice", "URL_PORT")
+
+    def test_demo_local_url_requires_flag(self):
+        url = "http://127.0.0.1:8000/demo/notice/test"
+        with patch.dict(os.environ, {"DEMO_ALLOW_LOCAL": "0", "PORT": "8000"}, clear=False):
+            self.assert_blocked(url, "URL_PORT")
+        with patch.dict(os.environ, {"DEMO_ALLOW_LOCAL": "1", "PORT": "8000"}, clear=False):
+            parsed = validate_public_url(url)
+            self.assertEqual(parsed.path, "/demo/notice/test")
+
+    def test_demo_local_flag_does_not_open_other_paths_or_ports(self):
+        with patch.dict(os.environ, {"DEMO_ALLOW_LOCAL": "1", "PORT": "8000"}, clear=False):
+            self.assert_blocked("http://127.0.0.1:8000/private", "URL_PORT")
+            self.assert_blocked("http://127.0.0.1:8001/demo/notice/test", "URL_PORT")
+
+    def test_request_url_percent_encodes_unicode(self):
+        request_url = _request_url("http://127.0.0.1:8000/demo/notice/\u8003\u7814\u62a5\u540d?q=\u901a\u77e5")
+        self.assertTrue(request_url.isascii())
+        self.assertIn("%E8%80%83", request_url)
 
     def test_extracts_text_title_and_attachments(self):
         html = '''

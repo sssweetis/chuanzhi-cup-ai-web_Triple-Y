@@ -22,10 +22,13 @@ import urllib.request
 import uuid
 
 
+_SESSION_HEADERS = {}
+
+
 def call(method: str, base: str, path: str, body=None, headers=None, raw=False):
     url = base.rstrip("/") + path
     data = None
-    hdrs = {"Accept": "application/json"}
+    hdrs = {"Accept": "application/json", **_SESSION_HEADERS}
     if body is not None:
         if isinstance(body, (dict, list)):
             data = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -72,7 +75,9 @@ def main():
     parser.add_argument("--base", default="http://127.0.0.1:8000")
     parser.add_argument("--demo-url", default=None, help="默认使用本地 /demo/notice/考研报名")
     parser.add_argument("--skip-asr", action="store_true")
+    parser.add_argument("--session", default="web-smoke", help="X-Session-Id used by all requests")
     args = parser.parse_args()
+    _SESSION_HEADERS["X-Session-Id"] = args.session
     base = args.base.rstrip("/")
     demo_url = args.demo_url or (base + "/demo/notice/" + urllib.parse.quote("考研报名"))
     results = []

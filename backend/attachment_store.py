@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 from threading import RLock
 from typing import Dict, List
@@ -74,14 +75,45 @@ def register(items: List[dict], session_id: str = "default") -> List[dict]:
         return result
 
 
+def _ensure_demo_session_locked(session_id: str) -> None:
+    """Copy only fixed demo attachments into the caller session."""
+    session_id = session_id or "default"
+    if session_id == "default":
+        return
+    changed = False
+    for key, source in list(_RECORDS.items()):
+        if not key.startswith("default:att_demo_kaoyan_"):
+            continue
+        attachment_id = str(source.get("attachment_id") or key.split(":", 1)[1])
+        target_key = _key(session_id, attachment_id)
+        if target_key not in _RECORDS:
+            cloned = dict(source)
+            cloned["session_id"] = session_id
+            _RECORDS[target_key] = cloned
+            changed = True
+        source_path = _content_path("default", attachment_id)
+        target_path = _content_path(session_id, attachment_id)
+        if source_path.is_file() and not target_path.is_file():
+            shutil.copyfile(source_path, target_path)
+    if changed:
+        _persist()
+
+
+def ensure_demo_session(session_id: str = "default") -> None:
+    with _LOCK:
+        _ensure_demo_session_locked(session_id)
+
+
 def get(attachment_id: str, session_id: str = "default"):
     with _LOCK:
+        _ensure_demo_session_locked(session_id)
         record = _RECORDS.get(_key(session_id, attachment_id))
         return _public(record) if record else None
 
 
 def get_record(attachment_id: str, session_id: str = "default"):
     with _LOCK:
+        _ensure_demo_session_locked(session_id)
         record = _RECORDS.get(_key(session_id, attachment_id))
         return dict(record) if record else None
 
@@ -120,12 +152,13 @@ def set_content(attachment_id: str, content: bytes, mime: str, sha256: str, fina
 
 def get_content(attachment_id: str, session_id: str = "default"):
     with _LOCK:
+        _ensure_demo_session_locked(session_id)
         path = _content_path(session_id, attachment_id)
         return path.read_bytes() if path.is_file() else None
 
 
 def seed_demo(items):
-    """启动时注册仅属于 default 会话的固定 demo 附件。"""
+    """Register fixed demo attachments and copy them per session on access."""
     for item in items or []:
         attachment_id = str(item.get("attachment_id") or "")
         path = Path(item.get("local_path") or "")

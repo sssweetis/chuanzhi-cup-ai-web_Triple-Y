@@ -53,6 +53,39 @@ class AttachmentTests(unittest.TestCase):
         result = parse_attachment(attachment_id)
         self.assertIn("parse_status", result["attachment"])
 
+    def test_demo_attachment_is_available_to_any_session(self):
+        attachment_id = "att_demo_kaoyan_unit_test"
+        attachment_store.register([{
+            "attachment_id": attachment_id,
+            "attachment_name": "demo.txt",
+            "attachment_url": "/demo/notice/attachments/demo.txt",
+            "mime": "text/plain",
+            "fetch_status": "downloaded",
+            "parse_status": "not_started",
+            "download_url": "/api/attachments/%s/download" % attachment_id,
+        }], "default")
+        body = b"demo"
+        attachment_store.set_content(attachment_id, body, "text/plain", hashlib.sha256(body).hexdigest(), session_id="default")
+        record = attachment_store.get(attachment_id, "web-demo-test")
+        self.assertIsNotNone(record)
+        self.assertEqual(record["session_id"], "web-demo-test")
+        self.assertEqual(attachment_store.get_content(attachment_id, "web-demo-test"), body)
+        parsed = parse_attachment(attachment_id, "web-demo-test")
+        self.assertEqual(parsed["attachment"]["session_id"], "web-demo-test")
+        self.assertEqual(parsed["attachment"]["parse_status"], "parsed")
+
+    def test_regular_attachment_stays_session_isolated(self):
+        attachment_id = "att_regular_unit_test"
+        attachment_store.register([{
+            "attachment_id": attachment_id,
+            "attachment_name": "private.txt",
+            "attachment_url": "https://example.edu/private.txt",
+            "mime": "text/plain",
+            "fetch_status": "pending",
+            "parse_status": "not_started",
+        }], "default")
+        self.assertIsNone(attachment_store.get(attachment_id, "web-other-test"))
+
     def test_missing_attachment_is_not_found(self):
         from attachment_tools import AttachmentToolError
         with self.assertRaises(AttachmentToolError) as ctx:

@@ -103,4 +103,24 @@ describe('national API adapter', () => {
       },
     })
   })
+
+  it('handles an analyze-url response that is already a flat Matter', async () => {
+    api2.analyzeUrl.mockResolvedValue({
+      id: 'flat-matter',
+      title: '扁平网页通知',
+      materials: [],
+      attachments: [],
+      step_list: [],
+      dag: { nodes: [], edges: [] },
+      todo_list: [],
+      sources: [],
+    })
+
+    const result = await loadUrlMatter('https://example.com', { title: '兜底标题' })
+
+    expect(result).toMatchObject({
+      matter: { title: '扁平网页通知' },
+      caseData: { title: '扁平网页通知' },
+    })
+  })
 })

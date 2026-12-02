@@ -27,7 +27,7 @@ export function loadUrlPreview(url, options) {
 
 export async function loadUrlMatter(url, fallbackCase, options) {
   const data = await analyzeUrl(url, { parseAttachments: true, maxAttachments: 5 }, options)
-  const nestedTrace = data.matter.workflow_trace
+  const nestedTrace = data.matter?.workflow_trace
   const outerTrace = 'trace' in data ? data.trace : undefined
   const matter = data.matter
     ? {

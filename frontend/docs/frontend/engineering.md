@@ -67,7 +67,7 @@ preparing
 - `npm run format:check`：Prettier
 - `npm run capture:workbench`：用本机无头浏览器重新生成国赛工作台截图
 
-当前 58 个 Vitest 用例覆盖：
+当前 59 个 Vitest 用例覆盖：
 
 - 12 个用户错误场景
 - 结构化错误 message 与敏感技术信息过滤

@@ -51,7 +51,7 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：58/58 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
+- `npm run test`：59/59 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
 - `npm run test:layout`：1920/1440/1024/390 四档均无横向滚动，首屏下一步可见，390px Agent 入口可见。
 - `npm run build`：通过。
 - `npm run capture:workbench`：19 张截图重新生成，尺寸与文件名已核对。

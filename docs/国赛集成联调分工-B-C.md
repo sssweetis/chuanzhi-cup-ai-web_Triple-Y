@@ -2,10 +2,11 @@
 
 > 目标：把 B 的 `main` 前端和 C 的 `feat/national-url` 后端收口到一条可联调、可验收的 integration 分支。  
 > 当前基线：
-> - B：`origin/main` `abd926a`（已包含 nested/flat URL Matter 修复）
+> - B：`origin/main` `39aef86`（含 nested/flat URL Matter 修复）
 > - C：`origin/feat/national-url` `8dcc5d0`
+> - 集成分支：`origin/feat/national-integration` `fadc180`
 > - A：`origin/feat/national-ai` `5408e1a`
-> - 测试环境：C 临时内网 mock，非公网、非真实模型/REAL ASR
+> - 测试环境：C 临时内网服务；主模型 `mode=real`，但 **ASR 仍是 ASR_MOCK_TRANSCRIPT**，不是真实语音识别；未做真实页面 E2E 前不得写“真实联调成功”
 
 ---
 
@@ -74,18 +75,18 @@ C 使用自己的临时环境：
 
 ```powershell
 $env:DEMO_ALLOW_LOCAL="1"
-$env:PORT="8007"
+$env:PORT="8008"
 $env:LLM_ENABLE_MOCK="1"
 $env:ASR_MOCK_TRANSCRIPT="请帮我看看这个考研报名通知"
 cd backend
-python -m uvicorn main:app --host 0.0.0.0 --port 8007
+python -m uvicorn main:app --host 0.0.0.0 --port 8008
 ```
 
 **必须确认：**
 
 ```text
-http://10.182.145.251:8007/health
-http://26.91.154.199:8007/health
+http://10.182.145.251:8008/health
+http://26.91.154.199:8008/health
 ```
 
 返回：
@@ -99,7 +100,7 @@ http://26.91.154.199:8007/health
 在仓库根目录：
 
 ```bash
-python scripts/smoke_national_api.py --base http://127.0.0.1:8007 --session web-smoke
+python scripts/smoke_national_api.py --base http://127.0.0.1:8008 --session web-smoke
 ```
 
 目标：
@@ -145,13 +146,13 @@ git log -1 --oneline
 先打开：
 
 ```text
-http://10.182.145.251:8007/health
+http://10.182.145.251:8008/health
 ```
 
 备用：
 
 ```text
-http://26.91.154.199:8007
+http://26.91.154.199:8008
 ```
 
 确认：
@@ -166,13 +167,13 @@ http://26.91.154.199:8007
 如果 C 的后端在另一台机器，把 `frontend/vite.config.js` 的 proxy target 改成：
 
 ```text
-http://10.182.145.251:8007
+http://10.182.145.251:8008
 ```
 
 如果同机：
 
 ```text
-http://127.0.0.1:8007
+http://127.0.0.1:8008
 ```
 
 然后：
@@ -236,7 +237,7 @@ npm run dev
 - [ ] `origin/main..HEAD -- frontend` 为空；
 - [ ] C 的 `/health` B 能打开，`mode=mock`；
 - [ ] `scripts/smoke_national_api.py` 12/12；
-- [ ] B 的 URL → Matter → DAG → 附件 → Copilot → ASR 全链路无 fallback；
+- [ ] B 的 URL → Matter → DAG → 附件 → Copilot → ASR 全链路无 fallback；ASR 明确标为 mock；
 - [ ] 失败 URL 有可读错误；
 - [ ] `npm run test` 和 `npm run build` 通过；
 - [ ] 真实联调截图 1920×1080；
@@ -249,7 +250,7 @@ npm run dev
 
 | 时间 | 事项 | 负责人 |
 |---|---|---|
-| 今天 | 建 integration 分支、合后端、起 8007 | C |
+| 今天 | 建 integration 分支、合后端、起 8008 | C |
 | 建好后 30 分钟内 | 确认 `/health`、拉分支、启动前端 | B |
 | 之后 1–2 小时 | 跑 6 条 E2E、失败路径、截图 | B |
 | 出问题 | B 给 request_id/响应；C 只修后端 | B/C |
@@ -260,4 +261,4 @@ npm run dev
 
 ## 七、一句话
 
-**C 把后端合进 `feat/national-integration` 并起 8007；B 先打开 `/health`，再用真实接口走完 6 条链路；A 验收后合 main。**
+**C 把后端合进 `feat/national-integration` 并起 8008；B 先打开 `/health`，再用真实接口走完 6 条链路；A 验收后合 main。**

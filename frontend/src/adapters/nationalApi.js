@@ -27,11 +27,24 @@ export function loadUrlPreview(url, options) {
 
 export async function loadUrlMatter(url, fallbackCase, options) {
   const data = await analyzeUrl(url, { parseAttachments: true, maxAttachments: 5 }, options)
-  const matter = data.matter || data
+  const nestedTrace = data.matter.workflow_trace
+  const outerTrace = 'trace' in data ? data.trace : undefined
+  const matter = data.matter
+    ? {
+        ...data.matter,
+        attachments: data.attachments?.length ? data.attachments : data.matter.attachments || [],
+        workflow_trace:
+          Array.isArray(nestedTrace) && nestedTrace.length
+            ? nestedTrace
+            : Array.isArray(outerTrace)
+              ? outerTrace
+              : [],
+      }
+    : data
   return {
     raw: data,
     matter,
-    caseData: adaptNationalMatter(data, fallbackCase),
+    caseData: adaptNationalMatter(matter, fallbackCase),
   }
 }
 

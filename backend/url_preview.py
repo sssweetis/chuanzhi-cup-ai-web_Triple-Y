@@ -171,6 +171,14 @@ def _demo_local_allowed(parsed: urllib.parse.SplitResult) -> bool:
     )
 
 
+def is_allowed_demo_url(url: str) -> bool:
+    try:
+        parsed = urllib.parse.urlsplit((url or "").strip())
+    except ValueError:
+        return False
+    return _demo_local_allowed(parsed)
+
+
 def validate_public_url(url: str) -> urllib.parse.SplitResult:
     value = (url or "").strip()
     if not value:

@@ -20,6 +20,7 @@ C 的后端入口（FastAPI）—— 通知抽取服务
       前端 B 只需判断 body.success，不用再处理 422 的 detail 结构。
 """
 
+import copy
 import hashlib
 import json
 import logging
@@ -76,8 +77,10 @@ from rate_limit import limiter, is_rate_limit_enabled, limit_for_path  # noqa: E
 from error_contract import (new_request_id, set_request_id, reset_request_id,
                             current_request_id, error_object, infer_error_meta)  # noqa: E402
 from log_redaction import install as install_log_redaction  # noqa: E402
-from url_preview import URLPreviewError, preview_url  # noqa: E402
+from url_preview import URLPreviewError, is_allowed_demo_url, preview_url  # noqa: E402
 from attachment_store import register as register_attachments, get as get_attachment, seed_demo  # noqa: E402
+from demo_matter_cache import (demo_analyze_attempts, demo_cache_key, load_cached_matter,
+                             save_cached_matter, validate_demo_matter)  # noqa: E402
 from attachment_tools import AttachmentToolError, download_attachment, parse_attachment  # noqa: E402
 from attachment_mapping import map_attachments_to_materials  # noqa: E402
 from dag_checker import check_dag, attach_dag  # noqa: E402
@@ -462,7 +465,78 @@ def analyze_url(req: AnalyzeUrlRequest, request: Request):
             except AttachmentToolError as exc:
                 item["parse_status"] = "failed"
                 item["error"] = exc.message
-    result = _analyze_with_fallback(combined)
+
+    demo_url = data.get("final_url") or req.url
+    is_demo = is_allowed_demo_url(req.url)
+    cache_key = demo_cache_key(demo_url, combined) if is_demo else ""
+    cache_state = "not_applicable"
+    attempts_used = 0
+    attempts_allowed = demo_analyze_attempts() if is_demo else 1
+    result = None
+    matter = None
+    mapped_attachments = data["attachments"]
+    validation_issues = []
+
+    if is_demo:
+        cached = load_cached_matter(cache_key)
+        if cached:
+            mapped = map_attachments_to_materials(copy.deepcopy(cached), data["attachments"])
+            ok, issues = validate_demo_matter(mapped)
+            if ok:
+                matter = mapped
+                mapped_attachments = matter.get("attachments") or data["attachments"]
+                result = {"success": True, "data": copy.deepcopy(cached), "error": None}
+                cache_state = "hit"
+            else:
+                logger.warning("demo matter cache rejected: %s", "; ".join(issues))
+
+    if result is None:
+        last_result = None
+        for attempt in range(1, attempts_allowed + 1):
+            attempts_used = attempt
+            candidate_result = _analyze_with_fallback(combined)
+            last_result = candidate_result
+            if not candidate_result.get("success"):
+                if is_demo and attempt < attempts_allowed:
+                    logger.warning("demo analyze attempt %d/%d failed: %s", attempt, attempts_allowed,
+                                   (candidate_result.get("error") or {}).get("code"))
+                    continue
+                result = candidate_result
+                break
+
+            candidate = candidate_result.get("data")
+            if not isinstance(candidate, dict):
+                validation_issues = ["matter is not an object"]
+                if is_demo and attempt < attempts_allowed:
+                    continue
+                break
+            cache_payload = copy.deepcopy(candidate)
+            mapped = map_attachments_to_materials(candidate, data["attachments"])
+            if is_demo:
+                ok, issues = validate_demo_matter(mapped)
+                if not ok:
+                    validation_issues = issues
+                    logger.warning("demo analyze attempt %d/%d incomplete: %s", attempt, attempts_allowed,
+                                   "; ".join(issues))
+                    if attempt < attempts_allowed:
+                        continue
+                    break
+                saved = save_cached_matter(cache_key, cache_payload, demo_url)
+                cache_state = "miss_saved" if saved else "miss_not_saved"
+            matter = mapped
+            mapped_attachments = matter.get("attachments") or data["attachments"]
+            result = candidate_result
+            break
+
+        if result is None:
+            if validation_issues:
+                return _fail("演示 Matter 内容不完整，已拦截薄结果，请稍后重试",
+                             code="DEMO_MATTER_INCOMPLETE", stage="ai_validate", retryable=True)
+            if last_result and not last_result.get("success"):
+                return last_result
+            return _fail("演示 Matter 生成失败，请稍后重试",
+                         code="DEMO_MATTER_FAILED", stage="ai_validate", retryable=True)
+
     if not result.get("success"):
         return result
     source_meta = {
@@ -471,8 +545,9 @@ def analyze_url(req: AnalyzeUrlRequest, request: Request):
         "fetched_at": data.get("fetched_at"),
         "content_hash": hashlib.sha256(combined.encode("utf-8")).hexdigest(),
     }
-    matter = map_attachments_to_materials(result.get("data"), data["attachments"])
-    mapped_attachments = matter.get("attachments") if isinstance(matter, dict) else data["attachments"]
+    if is_demo:
+        source_meta["demo_cache"] = cache_state
+        source_meta["demo_attempts"] = attempts_used
     trace = (matter or {}).get("workflow_trace") or []
     if not trace:
         trace = [

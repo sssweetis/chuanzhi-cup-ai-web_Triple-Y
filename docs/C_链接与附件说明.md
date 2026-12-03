@@ -1,4 +1,4 @@
-# C 侧：链接、附件、DAG 与 ASR 说明（国赛版）
+﻿# C 侧：链接、附件、DAG 与 ASR 说明（国赛版）
 
 > 更新时间：2026-11-28
 > 分支：`feat/national-url`
@@ -47,7 +47,7 @@
 }
 ```
 
-返回 `matter / source_meta / attachments`。`source_meta` 包含 `url / title / fetched_at / content_hash`。
+返回 `matter / source_meta / attachments / trace`。`source_meta` 包含 `url / title / fetched_at / content_hash`；本地 demo 还会返回 `demo_cache` 和 `demo_attempts`。
 
 ### 1.3 附件
 
@@ -155,7 +155,7 @@ field: audio
 ## 3. 安全限制
 
 - 只允许 `http/https`；拒绝 `file://`、`javascript:`。
-- 仅当 `DEMO_ALLOW_LOCAL=1` 时，额外放行本机 `/demo/notice/*` 页面；生产环境必须为 `0`。
+- 仅当 `DEMO_ALLOW_LOCAL=1` 时，额外放行 `DEMO_ALLOWED_HOSTS` 中的精确 host 和 `/demo/notice/*` 页面；生产环境必须为 `0`。
 - DNS 解析后拒绝回环、私网、链路本地、保留地址和云 metadata；重定向逐跳校验。
 - 正文最大 2MB；单附件最大 10MB；单页最多 5 个附件；超时默认 10 秒、重定向最多 3 次。
 - 下载接口强制 `Content-Disposition: attachment`，不内联渲染外部 HTML。
@@ -178,6 +178,8 @@ field: audio
 | `ATTACHMENT_INVALID_CONTENT` | 下载结果是网页而不是附件 |
 | `ATTACHMENT_UNSUPPORTED` | 暂不支持解析该附件类型 |
 | `ATTACHMENT_PARSE_FAILED` | PDF/DOCX/XLSX 等解析失败 |
+| `DEMO_MATTER_INCOMPLETE` | demo Matter 未达到最小材料、DAG 或步骤数量，已拦截薄结果 |
+| `DEMO_MATTER_FAILED` | demo Matter 重试后仍未生成 |
 | `DAG_MATTER_REQUIRED` | 未提供 Matter |
 | `DAG_CHECK_FAILED` | DAG 校验异常 |
 | `ASR_NOT_CONFIGURED` | 未配置语音识别服务 |
@@ -210,10 +212,23 @@ http://127.0.0.1:8000/demo/notice/考研报名
 
 断网也可访问。附件链接全部是本地受控路径。
 
+### Demo Matter 稳定性
+
+`/api/analyze-url` 对 `DEMO_ALLOWED_HOSTS` 中的 `/demo/notice/*` 启用额外稳定性策略：
+
+- 默认最多尝试 3 次，使用 `DEMO_ANALYZE_MAX_ATTEMPTS` 配置；
+- 最小完整性要求：材料不少于 6、DAG 节点不少于 8、步骤不少于 5；
+- 只有通过完整性校验的 Matter 才写入 `backend/data/demo_matter_cache.json`；
+- 缓存键由 demo 路径和正文内容哈希组成，host 或临时 IP 改变不会让页面内容失效；
+- 后续请求命中缓存时返回 `source_meta.demo_cache=hit`，避免同一 demo 在答辩时出现材料数量漂移；
+- 重试后仍为薄 Matter 时返回 `DEMO_MATTER_INCOMPLETE`，不会把 3 材料/5 节点的不完整结果交给前端；
+- 缓存仅用于本地 demo，不改变普通 URL 的 AI 调用和 SSRF 规则。
+
 ## 6. 测试结果
 
 ```text
 smoke_test_url_preview.py: 13/13
+Demo Matter / analyze-url 稳定性测试: 25/25
 smoke_test_attachments.py: 6/6
 smoke_test_dag.py: 5/5
 test_dag_national.py: 12/12
@@ -264,3 +279,5 @@ att_demo_kaoyan_politics   政审表模板.xlsx
 - 独立 `/api/attachments/preview` 未提供；预览阶段先使用 `/api/url/preview` 返回的 `download_url`。
 - 13 条 URL 单元测试已通过；真实公开站点 404/重定向/防盗链仍需补测。
 - DOCX 复杂表格、合并单元格解析有限，不能宣称所有 Word 文件都能解析。
+
+

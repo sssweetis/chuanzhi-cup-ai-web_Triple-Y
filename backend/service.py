@@ -66,12 +66,27 @@ def _apply_mode_guards(data: dict) -> dict:
     return data
 
 
+TRACE_LABELS = {
+    "validate_input": "校验输入",
+    "ai_extract": "抽取材料与步骤",
+    "schema_validate": "结构校验",
+    "normalize": "整理清单",
+    "url_preview": "读取网页",
+    "attachment_parse": "解析附件",
+    "dag_check": "DAG 校验",
+    "finalize": "生成下一步",
+    "image_input": "读取截图",
+    "vision_extract": "识别截图",
+}
+
+
 def _workflow_step(trace: List[Dict[str, Any]], name: str, status: str = "ok",
                    detail: str = "", started: Optional[float] = None) -> None:
     """记录一个可展示、可断言的工作流阶段，不包含 Key/原文。"""
     item: Dict[str, Any] = {
         "step": len(trace) + 1,
         "name": name,
+        "label": TRACE_LABELS.get(name, name),
         "status": status,
     }
     if detail:
@@ -351,6 +366,7 @@ def analyze_notification(notification_text: str) -> Dict[str, Any]:
         data["workflow_trace"] = trace + [{
             "step": len(trace) + 1,
             "name": "finalize",
+            "label": TRACE_LABELS["finalize"],
             "status": "ok",
             "detail": "输出 Matter，mode=%s" % data.get("mode", "simple"),
             "elapsed_ms": round((time.perf_counter() - t0) * 1000),
@@ -426,6 +442,7 @@ def analyze_notification_from_image(image_data_uri: str) -> Dict[str, Any]:
         data["workflow_trace"] = trace + [{
             "step": len(trace) + 1,
             "name": "finalize",
+            "label": TRACE_LABELS["finalize"],
             "status": "ok",
             "detail": "输出 Matter，mode=%s" % data.get("mode", "simple"),
         }]

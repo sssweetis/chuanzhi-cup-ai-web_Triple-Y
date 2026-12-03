@@ -12,9 +12,9 @@
   "deadline": {
     "scope": "overall",
     "label": "网上确认截止",
-    "due_at": "2026-11-05T17:00:00+08:00",
+    "due_at": "2026-12-08T17:00:00+08:00",
     "source_ref": {
-      "quote": "网上确认截止 2026年11月5日17:00。"
+      "quote": "网上确认截止 2026年12月8日17:00。"
     }
   },
   "materials": [
@@ -383,35 +383,40 @@
       "name": "url_preview",
       "status": "ok",
       "detail": "读取网页正文与附件",
-      "elapsed_ms": 1200
+      "elapsed_ms": 1200,
+      "label": "读取网页"
     },
     {
       "step": 2,
       "name": "attachment_parse",
       "status": "ok",
       "detail": "解析报名表/学籍说明",
-      "elapsed_ms": 2100
+      "elapsed_ms": 2100,
+      "label": "解析附件"
     },
     {
       "step": 3,
       "name": "ai_extract",
       "status": "ok",
       "detail": "抽取必办节点和材料",
-      "elapsed_ms": 18300
+      "elapsed_ms": 18300,
+      "label": "抽取材料与步骤"
     },
     {
       "step": 4,
       "name": "dag_check",
       "status": "ok",
       "detail": "节点覆盖/依赖闭包/时序检查",
-      "elapsed_ms": 12
+      "elapsed_ms": 12,
+      "label": "DAG 校验"
     },
     {
       "step": 5,
       "name": "finalize",
       "status": "ok",
       "detail": "生成下一步和清单",
-      "elapsed_ms": 30
+      "elapsed_ms": 30,
+      "label": "生成下一步"
     }
   ]
 }

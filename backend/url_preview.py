@@ -146,12 +146,18 @@ def _ssl_context():
 
 
 def _demo_local_allowed(parsed: urllib.parse.SplitResult) -> bool:
-    """Allow loopback only for explicit local demo pages."""
+    """Allow only explicitly configured demo hosts and local demo paths."""
     if (os.getenv("DEMO_ALLOW_LOCAL") or "0").strip() != "1":
         return False
     if parsed.username or parsed.password:
         return False
     host = (parsed.hostname or "").strip().lower().rstrip(".")
+    configured_hosts = {
+        item.strip().lower().rstrip(".")
+        for item in (os.getenv("DEMO_ALLOWED_HOSTS") or "").split(",")
+        if item.strip()
+    }
+    allowed_hosts = {"127.0.0.1", "localhost", "::1"} | configured_hosts
     try:
         port = parsed.port or 80
         expected_port = int((os.getenv("PORT") or "8000").strip())
@@ -159,7 +165,7 @@ def _demo_local_allowed(parsed: urllib.parse.SplitResult) -> bool:
         return False
     return (
         parsed.scheme.lower() == "http"
-        and host in {"127.0.0.1", "localhost", "::1"}
+        and host in allowed_hosts
         and port == expected_port
         and (parsed.path or "").startswith("/demo/notice/")
     )

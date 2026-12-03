@@ -45,6 +45,22 @@ class UrlPreviewTests(unittest.TestCase):
             parsed = validate_public_url(url)
             self.assertEqual(parsed.path, "/demo/notice/test")
 
+    def test_demo_allowed_hosts_is_exact_and_demo_only(self):
+        url = "http://10.182.145.251:8000/demo/notice/test"
+        with patch.dict(os.environ, {
+            "DEMO_ALLOW_LOCAL": "1",
+            "DEMO_ALLOWED_HOSTS": "10.182.145.251",
+            "PORT": "8000",
+        }, clear=False):
+            parsed = validate_public_url(url)
+            self.assertEqual(parsed.hostname, "10.182.145.251")
+        with patch.dict(os.environ, {
+            "DEMO_ALLOW_LOCAL": "1",
+            "DEMO_ALLOWED_HOSTS": "10.0.0.99",
+            "PORT": "8000",
+        }, clear=False):
+            self.assert_blocked(url, "URL_PORT")
+
     def test_demo_local_flag_does_not_open_other_paths_or_ports(self):
         with patch.dict(os.environ, {"DEMO_ALLOW_LOCAL": "1", "PORT": "8000"}, clear=False):
             self.assert_blocked("http://127.0.0.1:8000/private", "URL_PORT")

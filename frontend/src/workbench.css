@@ -398,6 +398,11 @@ body {
   box-shadow: 0 0 0 3px rgba(33, 132, 95, 0.12);
 }
 
+.wb-demo-label.is-empty i {
+  background: #8f8c98;
+  box-shadow: 0 0 0 3px rgba(143, 140, 152, 0.12);
+}
+
 .wb-live-pill {
   color: var(--wb-green);
 }
@@ -1084,7 +1089,7 @@ body {
   background: #f7f5ff;
   color: var(--wb-ink);
   text-align: left;
-  cursor: pointer;
+  cursor: default;
 }
 
 .wb-next-card::after {
@@ -1103,6 +1108,17 @@ body {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
+}
+
+.wb-next-main {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .wb-next-card strong {
@@ -1136,6 +1152,23 @@ body {
 .wb-next-go i {
   margin-left: 3px;
   font-style: normal;
+}
+
+.wb-next-complete,
+.wb-next-empty-action {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  min-height: 30px;
+  margin-top: 11px;
+  padding: 0 10px;
+  border: 1px solid #d7d2f3;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--wb-purple);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .wb-case-header {
@@ -1345,6 +1378,18 @@ body {
 .wb-risk-strip p {
   font-size: 9.5px;
   line-height: 1.5;
+}
+
+.wb-empty-result .wb-empty-state {
+  min-height: 240px;
+}
+
+.wb-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 7px;
+  margin-top: 14px;
 }
 
 .wb-panel-title {
@@ -1815,6 +1860,16 @@ body {
   gap: 10px;
 }
 
+.wb-dag-explainer {
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: #f6f4ff;
+  color: var(--wb-ink-soft);
+  font-size: 9.5px;
+  line-height: 1.6;
+}
+
 .wb-dag-rules {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1909,6 +1964,14 @@ body {
 .wb-rule-copy small {
   color: var(--wb-muted);
   font-size: 9.5px;
+}
+
+.wb-rule-copy em {
+  display: block;
+  margin-top: 2px;
+  color: #9a4f33;
+  font-size: 8.5px;
+  font-style: normal;
 }
 
 .wb-empty-inline {
@@ -2045,6 +2108,19 @@ body {
   color: var(--wb-ink-soft);
   font-size: 8.5px;
   line-height: 1.55;
+}
+
+.wb-node-done-action {
+  width: 100%;
+  min-height: 32px;
+  margin-top: 9px;
+  border: 1px solid #d8d2f3;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--wb-purple);
+  font-size: 9.5px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .wb-right-rail {
@@ -2449,6 +2525,27 @@ body {
 .wb-chat-message.is-fallback {
   border: 1px solid #efdcae;
   background: #fffaf0;
+}
+
+.wb-copilot-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.wb-copilot-citations b {
+  color: var(--wb-muted);
+  font-size: 8px;
+}
+
+.wb-copilot-citations span {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #ece9fb;
+  color: var(--wb-purple);
+  font-size: 8px;
 }
 
 .wb-copilot-loading {

@@ -25,6 +25,10 @@ export default defineConfig({
         target: 'http://10.182.145.251:8008',
         changeOrigin: true,
       },
+      '/demo': {
+        target: 'http://10.182.145.251:8008',
+        changeOrigin: true,
+      },
     },
   },
   build: {

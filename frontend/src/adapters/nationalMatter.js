@@ -17,9 +17,12 @@ const MATERIAL_TYPE_LABELS = {
 }
 
 const TRACE_LABELS = {
+  validate_input: '校验输入',
   url_preview: '读取网页',
   attachment_parse: '解析附件',
   ai_extract: '抽取材料与步骤',
+  schema_validate: '结构校验',
+  normalize: '整理清单',
   dag_check: 'DAG 校验',
   finalize: '生成清单',
   check_date: '日期核对',
@@ -37,14 +40,20 @@ const DAG_STATUS = {
 }
 
 const formatSize = (bytes) => {
-  if (!Number.isFinite(bytes) || bytes <= 0) return '仅原链接'
+  if (!Number.isFinite(bytes) || bytes <= 0) return '大小未知'
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
 const traceLabel = (item, index) =>
-  TRACE_LABELS[item?.name] || item?.title || item?.step_name || item?.tool || item?.stage || `处理步骤 ${index + 1}`
+  item?.label ||
+  TRACE_LABELS[item?.name] ||
+  item?.title ||
+  item?.step_name ||
+  item?.tool ||
+  item?.stage ||
+  `处理步骤 ${index + 1}`
 
 const traceDetail = (item) => {
   if (typeof item?.detail === 'string') return item.detail
@@ -189,15 +198,49 @@ export function adaptNationalMatter(input, fallback = {}) {
   }))
 
   const stepList = matter.step_list || []
-  const dagNodeMap = new Map((matter.dag?.nodes || []).map((node) => [node.node_id || node.id, node]))
+  const rawDagNodes = matter.dag?.nodes || []
   const requiredSet = new Set(matter.dag?.required_node_ids || [])
   const violationMap = new Map(
     (matter.dag?.violations || []).map((violation) => [violation.node_id || violation.id, violation]),
   )
-  const dagNodes = stepList.map((step, index) => {
-    const node = dagNodeMap.get(step.step_id) || {}
-    const violation = violationMap.get(step.step_id)
-    const dependencies = step.dependencies || []
+  const hasRequiredMetadata =
+    requiredSet.size > 0 || rawDagNodes.some((node) => typeof node.required === 'boolean')
+  const stepById = new Map(stepList.map((step) => [step.step_id, step]))
+  const baseNodes = rawDagNodes.length
+    ? rawDagNodes
+    : stepList.map((step, index) => ({
+        node_id: step.step_id || `step_${index + 1}`,
+        ...step,
+      }))
+
+  const nodeIdAliases = new Map()
+  baseNodes.forEach((node, index) => {
+    const nodeId = node.node_id || node.id || stepList[index]?.step_id
+    const stepId = node.step_id || stepList[index]?.step_id
+    if (nodeId) nodeIdAliases.set(nodeId, nodeId)
+    if (node.node_id) nodeIdAliases.set(node.node_id, nodeId)
+    if (node.id) nodeIdAliases.set(node.id, nodeId)
+    if (stepId) nodeIdAliases.set(stepId, nodeId)
+  })
+
+  const normalizeDependencies = (dependencies = []) =>
+    dependencies
+      .map((dependency) => {
+        const id =
+          typeof dependency === 'string'
+            ? dependency
+            : dependency?.step_id || dependency?.node_id || dependency?.from || dependency?.source
+        return nodeIdAliases.get(id) || id
+      })
+      .filter(Boolean)
+      .filter((id, index, list) => list.indexOf(id) === index)
+
+  const dagNodes = baseNodes.map((node, index) => {
+    const rawId = node.node_id || node.id
+    const id = rawId || stepList[index]?.step_id
+    const step = stepById.get(id) || stepById.get(rawId) || stepList[index] || {}
+    const violation = violationMap.get(id) || violationMap.get(rawId)
+    const dependencies = normalizeDependencies(node.dependencies || step.dependencies || [])
     const rawStatus =
       node.status ||
       (!['pending', 'not_started', undefined].includes(step.status)
@@ -206,14 +249,24 @@ export function adaptNationalMatter(input, fallback = {}) {
           ? 'missing'
           : 'ready')
     return {
-      id: step.step_id || node.node_id || node.id,
+      id,
+      stepId: step.step_id || '',
       title: node.title || step.title || `步骤 ${index + 1}`,
       status: DAG_STATUS[rawStatus] || 'missing',
       rawStatus,
-      required: node.required ?? requiredSet.has(step.step_id || node.node_id || node.id),
-      dependencies: node.dependencies || step.dependencies || [],
-      notBefore: node.not_before || '',
-      dueAt: node.due_at || step.due_at || '',
+      required:
+        node.required === true ||
+        requiredSet.has(id) ||
+        requiredSet.has(rawId) ||
+        violationMap.has(id) ||
+        !hasRequiredMetadata,
+      dependencies,
+      materialIds:
+        node.material_ids ||
+        step.material_ids ||
+        (node.material_id ? [node.material_id] : step.material_id ? [step.material_id] : []),
+      notBefore: node.not_before || node.notBefore || step.not_before || '',
+      dueAt: node.due_at || node.dueAt || step.due_at || '',
       order: node.order || step.order || index + 1,
       blockedReason: node.blocked_reason || node.blockedReason || violation?.message || step.blocked_reason || '',
       source: node.source_ref?.quote || step.source_ref?.quote || '原文未标注',
@@ -227,24 +280,25 @@ export function adaptNationalMatter(input, fallback = {}) {
         '等待更多上下文',
     }
   })
-  for (const node of matter.dag?.nodes || []) {
-    const id = node.node_id || node.id
-    if (dagNodes.some((item) => item.id === id)) continue
-    const violation = violationMap.get(id)
+
+  for (let index = baseNodes.length; index < stepList.length; index += 1) {
+    const step = stepList[index]
     dagNodes.push({
-      id,
-      title: node.title || id,
-      status: DAG_STATUS[node.status] || 'missing',
-      rawStatus: node.status,
-      required: node.required ?? requiredSet.has(id),
-      dependencies: node.dependencies || [],
-      notBefore: node.not_before || '',
-      dueAt: node.due_at || '',
-      order: node.order || dagNodes.length + 1,
-      blockedReason: node.blocked_reason || node.blockedReason || violation?.message || '',
-      source: node.source_ref?.quote || '原文未标注',
-      source_ref: node.source_ref || null,
-      detail: node.detail || node.blocked_reason || node.blockedReason || violation?.message || '等待更多上下文',
+      id: step.step_id || `step_${index + 1}`,
+      stepId: step.step_id || '',
+      title: step.title || `步骤 ${index + 1}`,
+      status: DAG_STATUS[step.status] || 'missing',
+      rawStatus: step.status || 'not_started',
+      required: !hasRequiredMetadata || requiredSet.has(step.step_id),
+      dependencies: normalizeDependencies(step.dependencies || []),
+      materialIds: step.material_ids || (step.material_id ? [step.material_id] : []),
+      notBefore: step.not_before || '',
+      dueAt: step.due_at || '',
+      order: step.order || index + 1,
+      blockedReason: step.blocked_reason || '',
+      source: step.source_ref?.quote || '原文未标注',
+      source_ref: step.source_ref || null,
+      detail: step.detail || step.source_ref?.quote || '等待更多上下文',
     })
   }
 
@@ -255,10 +309,13 @@ export function adaptNationalMatter(input, fallback = {}) {
     if (from && to) dagEdges.push([from, to])
   }
   stepList.forEach((step) => {
+    const toNode = dagNodes.find((node) => node.stepId === step.step_id || node.id === step.step_id)
     for (const dependency of step.dependencies || []) {
-      const from = typeof dependency === 'string' ? dependency : dependency.step_id || dependency.from
-      if (from && step.step_id && !dagEdges.some(([a, b]) => a === from && b === step.step_id)) {
-        dagEdges.push([from, step.step_id])
+      const rawFrom = typeof dependency === 'string' ? dependency : dependency.step_id || dependency.from
+      const from = nodeIdAliases.get(rawFrom) || rawFrom
+      const to = toNode?.id
+      if (from && to && !dagEdges.some(([a, b]) => a === from && b === to)) {
+        dagEdges.push([from, to])
       }
     }
   })
@@ -269,6 +326,7 @@ export function adaptNationalMatter(input, fallback = {}) {
     .slice(0, 3)
     .map((item) => item.action)
     .filter(Boolean)
+  const hasContent = materials.length > 0 || dagNodes.length > 0 || summaryItems.length > 0
 
   const pending = materials
     .filter((material) => material.status === 'need_confirm')
@@ -283,19 +341,21 @@ export function adaptNationalMatter(input, fallback = {}) {
     ...fallback,
     id: matter.id || fallback.id,
     title: matter.title || fallback.title,
-    source: fallback.source || '全国硕士研究生招生考试公告',
-    deadline: matter.deadline?.due_at || fallback.deadline,
-    priority: matter.priority || fallback.priority || 'medium',
+    source: matter.source || (hasContent ? fallback.source : '') || '',
+    deadline: matter.deadline?.due_at || (hasContent ? fallback.deadline : '') || '',
+    priority: matter.priority || (hasContent ? fallback.priority : '') || 'medium',
     status: matter.status || fallback.status || 'not_started',
     schedule: buildSchedule(matter),
     summary:
       summaryItems.length > 0
-        ? `当前待办包括：${summaryItems.join('、')}。${fallback.summary || ''}`.trim()
-        : fallback.summary || '',
+        ? `当前待办包括：${summaryItems.join('、')}。${hasContent ? fallback.summary || '' : ''}`.trim()
+        : hasContent
+          ? fallback.summary || ''
+          : '',
     materials,
     attachments,
     dag: { nodes: dagNodes, edges: dagEdges },
-    trace: (matter.workflow_trace || fallback.trace || []).map((item, index) => ({
+    trace: (matter.workflow_trace?.length ? matter.workflow_trace : hasContent ? fallback.trace || [] : []).map((item, index) => ({
       title: traceLabel(item, index),
       status: traceStatus(item),
       duration: traceDuration(item),
@@ -307,15 +367,17 @@ export function adaptNationalMatter(input, fallback = {}) {
       title: source.title || `原文依据 ${index + 1}`,
       quote: source.quote || source.text || '',
     })),
-    nextAction: {
-      nodeId: todo?.step_id || dagNodes.find((node) => node.status === 'ready')?.id || dagNodes[0]?.id,
-      materialId: todo?.material_id || primaryMaterial?.id || materials[0]?.id,
-      title: todo?.action || `先处理${primaryMaterial?.name || fallback.nextAction?.title || '当前事项'}`,
-      reason:
-        todo?.source_ref?.quote ||
-        primaryMaterial?.source ||
-        fallback.nextAction?.reason ||
-        '这是当前依赖链中最早可以推进的事项。',
-    },
+    nextAction: hasContent
+      ? {
+          nodeId: todo?.step_id || dagNodes.find((node) => node.status === 'ready')?.id || dagNodes[0]?.id,
+          materialId: todo?.material_id || primaryMaterial?.id || materials[0]?.id,
+          title: todo?.action || `先处理${primaryMaterial?.name || fallback.nextAction?.title || '当前事项'}`,
+          reason:
+            todo?.source_ref?.quote ||
+            primaryMaterial?.source ||
+            fallback.nextAction?.reason ||
+            '这是当前依赖链中最早可以推进的事项。',
+        }
+      : { nodeId: '', materialId: '', title: '', reason: '' },
   }
 }

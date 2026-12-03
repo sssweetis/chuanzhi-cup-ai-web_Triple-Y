@@ -1,12 +1,12 @@
 # A 侧接口适配说明
 
-> 当前状态（2026-12-02 复核）：字段适配与请求函数已按契约完成；integration 验收基线为 `fadc180`，B 的前端联调配置提交为 `1c2654b`。自动化测试使用模拟网络响应，B 尚未连真实后端做端到端验证。
+> 当前状态（2026-12-04 复核）：字段适配与请求函数已按契约完成；integration 验收基线为 `da72792`。自动化测试使用模拟网络响应，B 尚未连真实后端做端到端验证。
 
 ## 来源
 
 - 后端 AI 分支：`feat/national-ai`，当前远程为 `2ef92ed`
 - 后端 URL 分支：`feat/national-url`，当前远程为 `8dcc5d0`
-- 最终集成基线：`feat/national-integration`，当前为 `fadc180`，包含前端 `main 39aef86`
+- 最终集成基线：`feat/national-integration`，当前为 `da72792`，包含前端 `main 39aef86`
 - 考研 Matter mock：`frontend/src/fixtures/kaoyanMatterMock.json`
 - 映射实现：`frontend/src/adapters/nationalMatter.js`
 

@@ -120,6 +120,17 @@ export interface DagNodeWire {
   node_id?: string
   title: string
   status: 'done' | 'ready' | 'active' | 'blocked' | 'missing' | 'pending' | 'not_started'
+  required?: boolean
+  dependencies?: Array<string | { step_id?: string; node_id?: string; from?: string; source?: string }>
+  depends_on?: Array<string | { step_id?: string; node_id?: string; from?: string; source?: string }>
+  material_ids?: string[]
+  materialIds?: string[]
+  material_id?: string
+  due_at?: string
+  dueAt?: string
+  not_before?: string
+  notBefore?: string
+  order?: number
   blocked_reason?: string
   blockedReason?: string
   detail?: string

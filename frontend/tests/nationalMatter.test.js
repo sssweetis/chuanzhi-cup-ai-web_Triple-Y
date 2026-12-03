@@ -13,7 +13,7 @@ describe('national matter adapter', () => {
       name: '考研报名表',
       type: '必填',
       status: 'pending',
-      template: '2027考研报名表模板.pdf',
+      template: '报考点对照表.docx',
     })
     expect(adapted.materials[1].status).toBe('need_confirm')
     expect(adapted.materials[2].status).toBe('prepared')
@@ -22,17 +22,18 @@ describe('national matter adapter', () => {
   it('maps attachments and preserves contract fields', () => {
     expect(adapted.attachments).toHaveLength(3)
     expect(adapted.attachments[0]).toMatchObject({
-      id: 'att_application',
-      name: '2027考研报名表模板.pdf',
-      download_url: '',
-      fetch_status: 'only_link',
+      id: 'att_demo_kaoyan_point',
+      name: '报考点对照表.docx',
+      download_url: '/api/attachments/att_demo_kaoyan_point/download',
+      fetch_status: 'downloaded',
       parse_status: 'not_started',
       is_template: true,
       isDemo: true,
-      status: '示例附件',
+      status: '可下载',
     })
-    expect(adapted.attachments[2].status).toBe('仅原链接')
-    expect(adapted.attachments[2].download_url).toBe('')
+    expect(adapted.attachments[2].id).toBe('att_demo_kaoyan_politics')
+    expect(adapted.attachments[2].status).toBe('可下载')
+    expect(adapted.attachments[2].download_url).toBe('/api/attachments/att_demo_kaoyan_politics/download')
   })
 
   it('builds DAG nodes and dependency edges from the backend mock', () => {
@@ -42,7 +43,9 @@ describe('national matter adapter', () => {
       id: 'n1',
       title: '确定报考点',
       status: 'ready',
+      required: true,
     })
+    expect(adapted.dag.nodes.filter((node) => node.required)).toHaveLength(8)
     expect(adapted.dag.edges).toContainEqual(['n2', 'n4'])
   })
 
@@ -74,6 +77,83 @@ describe('national matter adapter', () => {
       }),
     )
     expect(adapted.trace.every((step) => !/^[a-z_]+$/.test(step.title))).toBe(true)
+  })
+
+  it('maps real trace names to readable Chinese labels', () => {
+    const result = adaptNationalMatter({
+      workflow_trace: [
+        { name: 'validate_input', status: 'ok' },
+        { name: 'ai_extract', status: 'ok' },
+        { name: 'schema_validate', status: 'ok' },
+        { name: 'normalize', status: 'ok' },
+        { name: 'finalize', status: 'ok' },
+      ],
+      materials: [],
+      step_list: [],
+      dag: { nodes: [], edges: [] },
+    })
+    expect(result.trace.map((item) => item.title)).toEqual([
+      '校验输入',
+      '抽取材料与步骤',
+      '结构校验',
+      '整理清单',
+      '生成清单',
+    ])
+  })
+
+  it('uses dag.nodes as the primary source without duplicating step_list nodes', () => {
+    const stepList = Array.from({ length: 5 }, (_, index) => ({
+      step_id: `step_${index + 1}`,
+      title: `步骤 ${index + 1}`,
+      status: 'pending',
+      dependencies: index ? [`step_${index}`] : [],
+    }))
+    const dagNodes = Array.from({ length: 5 }, (_, index) => ({
+      node_id: `node_${index + 1}`,
+      title: `节点 ${index + 1}`,
+      required: true,
+      dependencies: index ? [`node_${index}`] : [],
+    }))
+    const result = adaptNationalMatter({
+      step_list: stepList,
+      dag: {
+        nodes: dagNodes,
+        edges: [],
+        required_node_ids: dagNodes.map((node) => node.node_id),
+      },
+    })
+    expect(result.dag.nodes).toHaveLength(5)
+    expect(result.dag.nodes.map((node) => node.id)).toEqual([
+      'node_1',
+      'node_2',
+      'node_3',
+      'node_4',
+      'node_5',
+    ])
+    expect(result.dag.nodes.every((node) => node.required)).toBe(true)
+    expect(result.dag.nodes[1].dependencies).toEqual(['node_1'])
+  })
+
+  it('does not fill an empty real Matter with fallback summary or next action', () => {
+    const result = adaptNationalMatter(
+      {
+        title: '空结果通知',
+        materials: [],
+        step_list: [],
+        dag: { nodes: [], edges: [] },
+        todo_list: [],
+        sources: [],
+      },
+      {
+        title: '旧 mock',
+        summary: '旧 mock 摘要',
+        nextAction: { title: '旧 mock 下一步', reason: '旧 mock 原因' },
+      },
+    )
+    expect(result.summary).toBe('')
+    expect(result.nextAction.title).toBe('')
+    expect(result.nextAction.reason).toBe('')
+    expect(result.materials).toHaveLength(0)
   })
 
   it('merges top-level attachment metadata into a nested analyze-url payload', () => {

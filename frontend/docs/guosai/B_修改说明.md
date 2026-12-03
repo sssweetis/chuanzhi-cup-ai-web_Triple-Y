@@ -1,6 +1,6 @@
 # B 修改说明
 
-> 当前状态（2026-12-02 复核）：UI 和前端接口适配完成；integration 基线为 `fadc180`，B 的 8008 联调配置为 `1c2654b`。尚未完成真实后端端到端联调；截图仍是 UI/mock 验收截图，不等同于真实联调成功截图。ASR 当前是 `ASR_MOCK_TRANSCRIPT`。
+> 当前状态（2026-12-04 返工）：已基于 `origin/feat/national-integration da72792` 完成 7 个 P0、2 个 P1 的前端离线返工。尚未完成真实后端端到端联调；截图仍是 UI/mock 验收截图，不等同于真实联调成功截图。ASR 当前是 `ASR_MOCK_TRANSCRIPT`。
 
 ## 修改目标
 
@@ -43,6 +43,15 @@
 - 工作台摘要、材料数量、流程数量、截止时间和日历改为跟随当前 Matter，不再使用写死日期。
 - DAG 空图、校验失败、附件空表和 Copilot 空结果均有独立状态；DAG 节点详情补充前置与后续步骤。
 - 逾期状态统一使用灰色，不继续显示为红色紧急事项。
+- Copilot 自由输入原样发送给 `/api/assistant`，未返回 `open_panel` 时不会自动切到材料 Tab。
+- DAG 节点支持“标记该步骤完成 / 撤销完成”，完成状态、依赖节点、下一步和规则卡同步更新，并持久化到本地。
+- 真实 DAG 以 `dag.nodes` 为主数据源，避免 `step_list` 与 `dag.nodes` 重复；节点覆盖不再出现 `0/0`。
+- Agent 轨迹补齐 `validate_input / schema_validate / normalize` 中文名称。
+- `/demo` 已加入 Vite 与 Nginx 代理，初始 mock 改为固定 demo 附件真实文件名和下载地址。
+- 开始整理时同步判断 URL，不依赖 320ms 预览防抖。
+- 空 Matter 显示独立空态，不再回填旧 mock 的摘要和下一步。
+- 材料标记已准备后会重算下一步；可映射到 DAG 时同步节点状态。
+- 初始 mock 的 10-25 历史节点置为已完成，避免默认出现“时序约束 2 个”。
 - 工作台默认案例已切换为 A 提供的 `kaoyanMatterMock`，保留原手写 mock 作为兜底。
 - URL 预览兼容 C 契约的 POST 和 A 分支当前的 GET 两种方法。
 - 384px 单列布局和三档桌面布局。
@@ -51,8 +60,8 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：59/59 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
-- `npm run test:layout`：1920/1440/1024/390 四档均无横向滚动，首屏下一步可见，390px Agent 入口可见。
+- `npm run test`：67/67 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
+- `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动，首屏下一步可见，移动端 Agent 入口可见。
 - `npm run build`：通过。
 - `npm run capture:workbench`：19 张截图重新生成，尺寸与文件名已核对。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。

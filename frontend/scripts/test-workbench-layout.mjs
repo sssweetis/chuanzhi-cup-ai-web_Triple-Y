@@ -141,7 +141,10 @@ await Promise.all([send('Page.enable'), send('Runtime.enable')])
 const viewports = [
   [1920, 1080],
   [1440, 900],
+  [1083, 829],
+  [1000, 829],
   [1024, 768],
+  [760, 900],
   [390, 844],
 ]
 const results = []
@@ -161,12 +164,18 @@ for (const [width, height] of viewports) {
   const metrics = await evaluate(`(() => {
     const next = document.querySelector('.wb-next-card')?.getBoundingClientRect()
     const agentButton = document.querySelector('[data-agent-jump]')
+    const main = document.querySelector('.wb-main')?.getBoundingClientRect()
+    const leftRail = document.querySelector('.wb-left-rail')
+    const primary = document.querySelector('.wb-composer-tools .wb-btn-primary')
     return {
       width: innerWidth,
       height: innerHeight,
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       nextVisible: Boolean(next && next.width > 0 && next.height > 0),
       agentEntryVisible: agentButton ? getComputedStyle(agentButton).display !== 'none' : false,
+      mainWidth: main ? Math.round(main.width) : 0,
+      leftRailHidden: leftRail ? getComputedStyle(leftRail).display === 'none' : true,
+      primaryWrapped: primary ? primary.scrollWidth > primary.clientWidth + 1 : false,
       textLength: document.body.innerText.length
     }
   })()`)
@@ -178,7 +187,9 @@ const failed = results.some(
     item.overflowX !== 0 ||
     !item.nextVisible ||
     item.textLength < 300 ||
-    (item.width <= 820 && !item.agentEntryVisible),
+    item.primaryWrapped ||
+    (item.width <= 980 && !item.agentEntryVisible) ||
+    (item.width >= 1083 && item.width <= 1180 && (!item.leftRailHidden || item.mainWidth < 700)),
 )
 
 console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))

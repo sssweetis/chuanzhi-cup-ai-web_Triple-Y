@@ -10,6 +10,22 @@ const MATERIAL_STATUS = {
   not_started: 'pending',
 }
 
+const MATERIAL_TYPE_LABELS = {
+  required: '必填',
+  optional: '选填',
+  conditional: '条件必填',
+}
+
+const TRACE_LABELS = {
+  url_preview: '读取网页',
+  attachment_parse: '解析附件',
+  ai_extract: '抽取材料与步骤',
+  dag_check: 'DAG 校验',
+  finalize: '生成清单',
+  check_date: '日期核对',
+  asr: '语音转写',
+}
+
 const DAG_STATUS = {
   done: 'done',
   ready: 'ready',
@@ -28,7 +44,7 @@ const formatSize = (bytes) => {
 }
 
 const traceLabel = (item, index) =>
-  item?.name || item?.title || item?.step_name || item?.tool || item?.stage || `处理步骤 ${index + 1}`
+  TRACE_LABELS[item?.name] || item?.title || item?.step_name || item?.tool || item?.stage || `处理步骤 ${index + 1}`
 
 const traceDetail = (item) => {
   if (typeof item?.detail === 'string') return item.detail
@@ -126,28 +142,33 @@ export function adaptNationalMatter(input, fallback = {}) {
       !attachment.download_url ||
       UNAVAILABLE_FETCH_STATUS.includes(attachment.fetch_status) ||
       Boolean(attachment.error)
+    const isDemo = Boolean(attachment.demo)
     return {
-      id: attachment.attachment_id,
-      attachment_id: attachment.attachment_id,
+      id: attachment.attachment_id || attachment.id,
+      attachment_id: attachment.attachment_id || attachment.id,
       name: attachment.attachment_name,
       attachment_name: attachment.attachment_name,
       type: attachment.mime?.includes('pdf') ? 'PDF' : attachment.attachment_type || '文件',
       size: formatSize(attachment.size),
       size_bytes: attachment.size,
       status: unavailable
-        ? '仅原链接'
+        ? isDemo
+          ? '示例附件'
+          : '仅原链接'
         : attachment.fetch_status === 'downloaded'
           ? attachment.parse_status === 'parsed'
             ? '已解析'
             : '可下载'
           : '待处理',
-      source: attachment.source_page_url || attachment.anchor_text || fallback.source || '',
+      source: attachment.anchor_text || attachment.source_page_url || fallback.source || '',
+      source_page_url: attachment.source_page_url || '',
       attachment_url: attachment.attachment_url || '',
       download_url: attachment.download_url || '',
       mime: attachment.mime || '',
       fetch_status: attachment.fetch_status || '',
       parse_status: attachment.parse_status || '',
       is_template: Boolean(attachment.is_template),
+      isDemo,
       material_id: attachment.material_id || '',
       error: attachment.error || null,
     }
@@ -157,10 +178,8 @@ export function adaptNationalMatter(input, fallback = {}) {
   const materials = (matter.materials || []).map((material) => ({
     id: material.material_id,
     name: material.material_name,
-    type: material.material_type || 'required',
-    condition:
-      material.condition ||
-      (material.material_type === 'required' ? '必填' : material.material_type === 'optional' ? '可选' : '条件待确认'),
+    type: MATERIAL_TYPE_LABELS[material.material_type] || MATERIAL_TYPE_LABELS.required,
+    condition: material.condition || '',
     status: MATERIAL_STATUS[material.status] || 'pending',
     template: attachmentMap[material.template_attachment_id]?.attachment_name || '',
     template_attachment_id: material.template_attachment_id || '',
@@ -171,6 +190,7 @@ export function adaptNationalMatter(input, fallback = {}) {
 
   const stepList = matter.step_list || []
   const dagNodeMap = new Map((matter.dag?.nodes || []).map((node) => [node.node_id || node.id, node]))
+  const requiredSet = new Set(matter.dag?.required_node_ids || [])
   const violationMap = new Map(
     (matter.dag?.violations || []).map((violation) => [violation.node_id || violation.id, violation]),
   )
@@ -190,6 +210,11 @@ export function adaptNationalMatter(input, fallback = {}) {
       title: node.title || step.title || `步骤 ${index + 1}`,
       status: DAG_STATUS[rawStatus] || 'missing',
       rawStatus,
+      required: node.required ?? requiredSet.has(step.step_id || node.node_id || node.id),
+      dependencies: node.dependencies || step.dependencies || [],
+      notBefore: node.not_before || '',
+      dueAt: node.due_at || step.due_at || '',
+      order: node.order || step.order || index + 1,
       blockedReason: node.blocked_reason || node.blockedReason || violation?.message || step.blocked_reason || '',
       source: node.source_ref?.quote || step.source_ref?.quote || '原文未标注',
       source_ref: node.source_ref || step.source_ref || null,
@@ -211,6 +236,11 @@ export function adaptNationalMatter(input, fallback = {}) {
       title: node.title || id,
       status: DAG_STATUS[node.status] || 'missing',
       rawStatus: node.status,
+      required: node.required ?? requiredSet.has(id),
+      dependencies: node.dependencies || [],
+      notBefore: node.not_before || '',
+      dueAt: node.due_at || '',
+      order: node.order || dagNodes.length + 1,
       blockedReason: node.blocked_reason || node.blockedReason || violation?.message || '',
       source: node.source_ref?.quote || '原文未标注',
       source_ref: node.source_ref || null,

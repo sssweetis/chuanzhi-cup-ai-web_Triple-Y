@@ -99,6 +99,8 @@ const ui = {
   voiceNote: '',
   copilotMessage: '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。',
   pending: new Set(BASE_CASE.pending.map((item) => item.id)),
+  simulateGap: false,
+  gapSnapshot: {},
 }
 
 let rootRef = null
@@ -138,6 +140,34 @@ const dagCounts = () => {
     blocked: nodes.filter((node) => normalizeDagStatus(node.status) === 'blocked').length,
     missing: nodes.filter((node) => normalizeDagStatus(node.status) === 'missing').length,
     done: nodes.filter((node) => normalizeDagStatus(node.status) === 'done').length,
+  }
+}
+
+const dagRules = () => {
+  const nodes = ui.currentCase.dag?.nodes || []
+  const edges = ui.currentCase.dag?.edges || []
+  const nodeById = Object.fromEntries(nodes.map((node) => [node.id, node]))
+  const required = nodes.filter((node) => node.required)
+  const done = (node) => normalizeDagStatus(node.status) === 'done'
+  const uncovered = required.filter((node) => !done(node))
+  const closure = nodes.filter((node) => {
+    const deps = node.dependencies || edges.filter(([, to]) => to === node.id).map(([from]) => from)
+    return deps.some((depId) => nodeById[depId] && !done(nodeById[depId]))
+  })
+  const temporal = nodes.filter((node) => {
+    if (done(node)) return false
+    const due = node.dueAt ? new Date(node.dueAt) : null
+    const overdue = due && !Number.isNaN(due.getTime()) && due.getTime() < Date.now()
+    const notBefore = node.notBefore ? new Date(node.notBefore) : null
+    const tooEarly = notBefore && !Number.isNaN(notBefore.getTime()) && notBefore.getTime() > Date.now()
+    return overdue || tooEarly
+  })
+  return {
+    requiredTotal: required.length,
+    covered: required.length - uncovered.length,
+    uncovered,
+    closure,
+    temporal,
   }
 }
 
@@ -210,13 +240,13 @@ function nextActionCard() {
 function composer() {
   const urlValue = ui.input.trim()
   const detectedUrl = /^https?:\/\/\S+/i.test(urlValue)
-  const previewInfo = ui.urlPreviewData || URL_PREVIEW
-  const previewUpdatedAt = previewInfo.fetched_at || previewInfo.updated_at || previewInfo.updatedAt
-  const previewAttachmentCount = Array.isArray(previewInfo.attachments)
+  const previewInfo = ui.urlPreviewData
+  const previewUpdatedAt = previewInfo?.fetched_at || previewInfo?.updated_at || previewInfo?.updatedAt
+  const previewAttachmentCount = Array.isArray(previewInfo?.attachments)
     ? previewInfo.attachments.length
-    : previewInfo.attachment_count || previewInfo.attachmentCount || 0
+    : previewInfo?.attachment_count || previewInfo?.attachmentCount || 0
   const preview =
-    detectedUrl && ui.linkPreview
+    detectedUrl && ui.linkPreview && previewInfo && !ui.apiError
       ? `<div class="wb-link-preview">
     <div class="wb-link-icon" aria-hidden="true">↗</div>
     <div class="wb-link-copy">
@@ -451,7 +481,7 @@ function materialsPanel() {
           <td><span class="wb-status ${materialStatusClass(item.status)}">${MATERIAL_LABELS[item.status] || MATERIAL_LABELS[normalizeMaterialStatus(item.status)]}</span></td>
           <td>${item.template ? `<button class="wb-inline-link" type="button" data-download="${item.id}">${escapeHtml(item.template)}</button>` : '<span class="wb-muted">未提供</span>'}</td>
           <td><button class="wb-inline-link" type="button" data-source="${item.source}">${escapeHtml(item.source)}</button></td>
-          <td><button class="wb-row-action" type="button" data-material-action="${item.id}">${escapeHtml(item.action)}</button></td>
+          <td>${materialActionButton(item)}</td>
         </tr>`,
           )
           .join('')}</tbody>
@@ -474,7 +504,7 @@ function dagSvg() {
     </section>`
   }
   const nodeById = Object.fromEntries(nodes.map((node) => [node.id, node]))
-  const layout = layoutDagNodes(nodes)
+  const layout = layoutDagNodes(nodes, ui.currentCase.dag?.edges || [])
   const positions = layout.positions
   const edgeLines = (ui.currentCase.dag?.edges || [])
     .map(([from, to]) => {
@@ -501,14 +531,37 @@ function dagSvg() {
     </g>`
     })
     .join('')
+  const rules = dagRules()
+  const ruleItems = [
+    ...rules.uncovered.map((node) => ({ kind: 'node_coverage', kindLabel: '节点覆盖', node, reason: '必办节点尚未完成，覆盖不完整' })),
+    ...rules.closure.map((node) => ({ kind: 'dependency_closure', kindLabel: '依赖闭包', node, reason: '前置步骤未完成，当前节点被依赖阻塞' })),
+    ...rules.temporal.map((node) => {
+      const due = node.dueAt ? new Date(node.dueAt) : null
+      const overdue = due && !Number.isNaN(due.getTime()) && due.getTime() < Date.now()
+      const reason = overdue ? '已超过截止时间仍未完成' : '尚未到最早可办时间，等待期未满'
+      return { kind: 'temporal_constraint', kindLabel: '时序约束', node, reason }
+    }),
+  ]
+  const gapNode = nodes.find((node) => node.id === 'n4') || nodes[3]
   return `<section class="wb-dag-panel">
-    <div class="wb-panel-title"><div><span>依赖图</span><small>点击节点查看卡点和原文依据</small></div><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div>
+    <div class="wb-panel-title"><div><span>依赖与校验工作台</span><small>节点覆盖 · 依赖闭包 · 时序约束，点击节点查看卡点和原文</small></div><div class="wb-panel-actions"><button class="wb-btn wb-btn-ghost wb-btn-sm" type="button" data-simulate-gap>${ui.simulateGap ? '还原流程' : '模拟漏掉“网上确认”'}</button><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div></div>
+    <div class="wb-dag-rules">
+      <div class="wb-rule-card ${rules.uncovered.length ? 'is-warn' : 'is-ok'}"><span>节点覆盖</span><b>${rules.covered} / ${rules.requiredTotal}</b><small>${rules.uncovered.length ? '缺少必办节点' : '必办节点齐全'}</small></div>
+      <div class="wb-rule-card ${rules.closure.length ? 'is-warn' : 'is-ok'}"><span>依赖闭包</span><b>${rules.closure.length} 个</b><small>${rules.closure.length ? '前置待完成' : '闭包满足'}</small></div>
+      <div class="wb-rule-card ${rules.temporal.length ? 'is-warn' : 'is-ok'}"><span>时序约束</span><b>${rules.temporal.length} 个</b><small>${rules.temporal.length ? '存在逾期' : '时序满足'}</small></div>
+    </div>
     ${ui.dagNotice ? `<div class="wb-inline-notice" role="status">${escapeHtml(ui.dagNotice)}</div>` : ''}
     <div class="wb-dag-scroll">
       <svg class="wb-dag" viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="考研报名依赖图">
         <defs><marker id="wbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"></path></marker></defs>
         ${edgeLines}${nodeEls}
       </svg>
+    </div>
+    <div class="wb-rule-list">
+      ${ruleItems.length ? ruleItems.map((item) => `<button class="wb-rule-item" type="button" data-node="${item.node.id}">
+        <span class="wb-rule-tag ${item.kind}">${item.kindLabel}</span>
+        <span class="wb-rule-copy"><b>${escapeHtml(item.node.title)}</b><small>${escapeHtml(item.reason)}</small></span>
+      </button>`).join('') : '<div class="wb-empty-inline">三类规则均已满足，没有待处理违规。</div>'}
     </div>
     ${dagDetail()}
   </section>`
@@ -529,10 +582,25 @@ function dagDetail() {
     .filter(([from]) => from === node.id)
     .map(([, to]) => nodes.find((item) => item.id === to)?.title)
     .filter(Boolean)
+  const rules = dagRules()
+  const temporalNode = rules.temporal.find((item) => item.id === node.id)
+  const temporalLabel = temporalNode
+    ? (() => {
+        const due = node.dueAt ? new Date(node.dueAt) : null
+        const overdue = due && !Number.isNaN(due.getTime()) && due.getTime() < Date.now()
+        return overdue ? '时序约束：已超过截止时间' : '时序约束：等待期未满'
+      })()
+    : ''
+  const hitKinds = [
+    rules.uncovered.some((item) => item.id === node.id) ? '节点覆盖：必办节点尚未完成' : '',
+    rules.closure.some((item) => item.id === node.id) ? '依赖闭包：前置步骤未完成' : '',
+    temporalLabel,
+  ].filter(Boolean)
   return `<aside class="wb-node-detail">
     <div class="wb-node-detail-head"><span class="wb-node-icon">${normalizeDagStatus(node.status) === 'active' ? '→' : normalizeDagStatus(node.status) === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${normalizeDagStatus(node.status) === 'active' ? '当前推荐' : normalizeDagStatus(node.status) === 'blocked' ? '需要先解除前置' : normalizeDagStatus(node.status) === 'done' ? '已完成' : '尚未开始'}</b></div></div>
     <p>${escapeHtml(node.detail)}</p>
     ${node.blockedReason ? `<div class="wb-blocked-reason"><b>卡点</b><span>${escapeHtml(node.blockedReason)}</span></div>` : ''}
+    ${hitKinds.length ? `<div class="wb-rule-hits"><b>命中规则</b><span>${hitKinds.map((kind) => `<i>${escapeHtml(kind)}</i>`).join('')}</span></div>` : ''}
     <div class="wb-node-links">
       <div><b>前置</b><span>${escapeHtml(prerequisites.join('、') || '无前置步骤')}</span></div>
       <div><b>完成后解锁</b><span>${escapeHtml(following.join('、') || '当前流程末端')}</span></div>
@@ -560,10 +628,12 @@ function attachmentsPanel() {
           <td><span class="wb-status ${attachmentStatusClass(item.status)}">${escapeHtml(item.status)}</span></td>
           <td>${escapeHtml(item.source)}</td>
           <td><div class="wb-row-actions">
-            <button type="button" data-attachment-action="download" data-attachment="${item.id}">下载</button>
+            ${attachmentUnavailable(item)
+              ? `<button type="button" data-attachment-action="source" data-attachment="${item.id}">查看原文</button>`
+              : `<button type="button" data-attachment-action="download" data-attachment="${item.id}">下载</button>
             <button type="button" data-attachment-action="preview" data-attachment="${item.id}">预览</button>
             <button type="button" data-attachment-action="library" data-attachment="${item.id}">加入材料库</button>
-            <button type="button" data-attachment-action="parse" data-attachment="${item.id}" ${attachmentUnavailable(item) ? 'disabled title="当前仅可打开原链接"' : ''}>解析</button>
+            <button type="button" data-attachment-action="parse" data-attachment="${item.id}">解析</button>`}
           </div></td>
         </tr>`,
           )
@@ -1034,6 +1104,12 @@ function bind() {
   rootRef.querySelectorAll('[data-material-action]').forEach((button) => {
     button.onclick = () => handleMaterialAction(button.dataset.materialAction)
   })
+  rootRef.querySelectorAll('[data-toggle-prepared]').forEach((button) => {
+    button.onclick = () => togglePrepared(button.dataset.togglePrepared)
+  })
+  rootRef.querySelectorAll('[data-simulate-gap]').forEach((button) => {
+    button.onclick = () => toggleSimulateGap()
+  })
   rootRef.querySelectorAll('[data-download]').forEach((button) => {
     button.onclick = () => downloadTemplate(button.dataset.download)
   })
@@ -1100,7 +1176,7 @@ function bind() {
   })
   rootRef.querySelectorAll('[data-demo-url]').forEach((button) => {
     button.onclick = () => {
-      ui.input = 'https://www.sneea.cn/ptgk/2027-kaoyan-notice.html'
+      ui.input = '/demo/notice/考研报名'
       ui.linkPreview = true
       ui.urlPreviewData = URL_PREVIEW
       render()
@@ -1259,10 +1335,8 @@ async function refreshUrlPreview(url) {
   try {
     const data = await loadUrlPreview(url)
     ui.urlPreviewData = data
-    ui.apiLive = true
   } catch (error) {
-    ui.urlPreviewData = URL_PREVIEW
-    ui.apiLive = false
+    ui.urlPreviewData = null
     ui.apiError = userErrorMessage(error, '网页预览失败，请改用截图或 PDF。')
   } finally {
     ui.apiLoading = false
@@ -1295,7 +1369,6 @@ async function runCopilot(key) {
     })
     if (!data?.answer?.trim()) throw new Error('empty assistant answer')
     ui.copilotMessage = data.answer
-    ui.apiLive = true
     ui.copilotMode = 'ready'
     applyAssistantActions(data.actions || [])
   } catch {
@@ -1308,7 +1381,6 @@ async function runCopilot(key) {
       },
     ])
     ui.copilotMessage = `真实 Copilot 暂不可用，已切换为本地导航。${fallback.response}`
-    ui.apiLive = false
     ui.copilotMode = 'fallback'
   }
   ui.copilotLoading = false
@@ -1389,7 +1461,6 @@ async function runAnalysis(source) {
   try {
     const result = source === 'url' ? await loadUrlMatter(text, BASE_CASE) : await loadTextMatter(text, BASE_CASE)
     await applyMatterResult(result)
-    ui.apiLive = true
     ui.apiError = ''
     ui.copilotMessage = '真实接口已返回 Matter。下一步、材料、DAG 和 Agent 轨迹均已更新。'
     showToast('真实接口解析完成', 'success')
@@ -1420,7 +1491,6 @@ async function runFileAnalysis(file) {
   try {
     const result = await loadLocalMatter(file, BASE_CASE)
     await applyMatterResult(result)
-    ui.apiLive = true
     ui.copilotMessage = '文件解析完成，已切换为真实 Matter。'
     showToast('文件解析完成', 'success')
   } catch (error) {
@@ -1440,10 +1510,14 @@ async function runFileAnalysis(file) {
 async function applyMatterResult(result) {
   ui.currentMatter = result.matter
   ui.currentCase = result.caseData
+  ui.apiLive = true
+  ui.apiError = ''
   ui.calendarMonth = ''
   ui.dagLoading = true
   ui.dagNotice = ''
   ui.pending = new Set(result.caseData.pending.map((item) => item.id))
+  ui.simulateGap = false
+  ui.gapSnapshot = {}
   ui.selectedNode = result.caseData.nextAction.nodeId || result.caseData.dag.nodes[0]?.id || ''
   render()
   const doneNodeIds = result.caseData.dag.nodes.filter((node) => node.status === 'done').map((node) => node.id)
@@ -1562,18 +1636,64 @@ async function transcribeRecordedVoice() {
     ui.linkPreview = false
     ui.voiceState = 'success'
     ui.voiceNote = `已插入转写文本（${data.language || '中文'}）。`
-    ui.apiLive = true
     ui.copilotMessage = '语音已转成文字。你可以直接开始整理，或者继续修改。'
   } catch (error) {
     ui.voiceState = 'error'
     ui.voiceNote = error?.backendMessage || error?.message || '语音转写失败。'
-    ui.apiLive = false
   } finally {
     voiceRecorder = null
     voiceStream = null
     voiceChunks = []
     render()
   }
+}
+
+function toggleSimulateGap() {
+  const nodes = ui.currentCase.dag?.nodes || []
+  const target = nodes.find((node) => node.id === 'n4') || nodes[3]
+  if (!target) return
+  if (!ui.simulateGap) {
+    ui.gapSnapshot = { [target.id]: target.status }
+    target.status = 'missing'
+    ui.simulateGap = true
+    ui.selectedNode = target.id
+    showToast('已模拟漏掉“网上确认”，系统标出缺失的必办节点', 'success')
+  } else {
+    target.status = ui.gapSnapshot[target.id] || 'missing'
+    ui.simulateGap = false
+    ui.gapSnapshot = {}
+    showToast('已还原流程状态')
+  }
+  render()
+}
+
+function materialActionButton(item) {
+  const status = normalizeMaterialStatus(item.status)
+  if (status === 'blocked') {
+    return `<button class="wb-row-action" type="button" disabled title="前置材料尚未完成">前置未完成</button>`
+  }
+  if (status === 'ready') {
+    return `<button class="wb-row-action" type="button" data-toggle-prepared="${item.id}">撤销准备</button>`
+  }
+  return `<button class="wb-row-action" type="button" data-toggle-prepared="${item.id}">标记已准备</button>`
+}
+
+function togglePrepared(id) {
+  const material = ui.currentCase.materials.find((item) => item.id === id)
+  if (!material) return
+  const status = normalizeMaterialStatus(material.status)
+  if (status === 'blocked') {
+    showToast('前置材料尚未完成，暂不能标记', 'error')
+    return
+  }
+  if (status === 'ready') {
+    material.status = 'pending'
+    showToast(`已撤销「${material.name}」的准备状态`)
+  } else {
+    material.status = 'prepared'
+    showToast(`已标记「${material.name}」为已准备`, 'success')
+  }
+  render()
 }
 
 function handleMaterialAction(id) {
@@ -1654,6 +1774,10 @@ function handleAttachmentAction(action, id) {
     showToast('已加入材料库', 'success')
     return
   }
+  if (action === 'source') {
+    openOriginalAttachment(attachment)
+    return
+  }
   const attachmentId = attachment.attachment_id || attachment.id
   ui.copilotMessage = `正在解析 ${attachment.name}。解析完成后会更新材料状态。`
   render()
@@ -1670,13 +1794,11 @@ function handleAttachmentAction(action, id) {
           : item,
       )
       ui.currentCase = { ...ui.currentCase, attachments }
-      ui.apiLive = true
       ui.apiError = ''
       showToast('附件解析完成', 'success')
       render()
     })
     .catch((error) => {
-      ui.apiLive = false
       ui.apiError = userErrorMessage(error, '附件解析失败，请稍后重试。')
       showToast(ui.apiError, 'error')
       render()
@@ -1717,10 +1839,8 @@ async function downloadAttachmentToDisk(attachment) {
   try {
     const blob = await loadAttachmentBlob(attachment.attachment_id || attachment.id)
     triggerBlobDownload(blob, attachment.name)
-    ui.apiLive = true
     showToast('附件已下载', 'success')
   } catch (error) {
-    ui.apiLive = false
     const message = userErrorMessage(error, '附件下载失败，请改用原链接。')
     showToast(message, 'error')
     openOriginalAttachment(attachment)
@@ -1741,9 +1861,7 @@ async function previewAttachment(attachment) {
     const url = URL.createObjectURL(blob)
     window.open(url, '_blank', 'noopener')
     window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    ui.apiLive = true
   } catch (error) {
-    ui.apiLive = false
     showToast(userErrorMessage(error, '附件预览失败，请改用原链接。'), 'error')
     openOriginalAttachment(attachment)
   }

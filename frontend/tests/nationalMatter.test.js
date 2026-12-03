@@ -11,6 +11,7 @@ describe('national matter adapter', () => {
     expect(adapted.materials[0]).toMatchObject({
       id: 'mat_registration',
       name: '考研报名表',
+      type: '必填',
       status: 'pending',
       template: '2027考研报名表模板.pdf',
     })
@@ -23,10 +24,12 @@ describe('national matter adapter', () => {
     expect(adapted.attachments[0]).toMatchObject({
       id: 'att_application',
       name: '2027考研报名表模板.pdf',
-      download_url: '/api/attachments/att_application/download',
-      fetch_status: 'downloaded',
-      parse_status: 'parsed',
+      download_url: '',
+      fetch_status: 'only_link',
+      parse_status: 'not_started',
       is_template: true,
+      isDemo: true,
+      status: '示例附件',
     })
     expect(adapted.attachments[2].status).toBe('仅原链接')
     expect(adapted.attachments[2].download_url).toBe('')
@@ -65,11 +68,12 @@ describe('national matter adapter', () => {
     expect(adapted.trace).toHaveLength(5)
     expect(adapted.trace[0]).toEqual(
       expect.objectContaining({
-        title: expect.any(String),
+        title: '读取网页',
         status: expect.stringMatching(/done|pending|failed/),
         detail: expect.any(String),
       }),
     )
+    expect(adapted.trace.every((step) => !/^[a-z_]+$/.test(step.title))).toBe(true)
   })
 
   it('merges top-level attachment metadata into a nested analyze-url payload', () => {

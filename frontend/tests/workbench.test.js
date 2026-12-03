@@ -213,23 +213,56 @@ describe('national workbench', () => {
     expect(host.querySelector('.wb-node-detail')?.textContent).toContain('网上确认')
   })
 
-  it('downloads the real attachment through the API adapter', async () => {
+  it('simulates a missing required node and restores it', async () => {
+    const { host } = await mountWorkbench()
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-dag-rules')).toBeTruthy()
+
+    host.querySelector('[data-simulate-gap]')?.click()
+    await tick()
+    expect(host.querySelector('[data-simulate-gap]')?.textContent.trim()).toBe('还原流程')
+    expect(host.querySelector('.wb-rule-list')?.textContent).toContain('网上确认')
+
+    host.querySelector('[data-simulate-gap]')?.click()
+    await tick()
+    expect(host.querySelector('[data-simulate-gap]')?.textContent.trim()).toContain('模拟漏掉')
+  })
+
+  it('keeps demo attachments link-only and does not call the download API', async () => {
     const { host, api } = await mountWorkbench()
-    api.loadAttachmentBlob.mockResolvedValue(new Blob(['docx'], { type: 'application/octet-stream' }))
-    const createObjectURL = vi.fn(() => 'blob:test')
-    const revokeObjectURL = vi.fn()
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const open = vi.fn()
+    vi.stubGlobal('open', open)
 
     host.querySelector('[data-center-tab="materials"]')?.click()
     await tick()
     host.querySelector('[data-download]')?.click()
     await tick(20)
-    expect(api.loadAttachmentBlob).toHaveBeenCalledWith('att_application')
-    expect(createObjectURL).toHaveBeenCalled()
-    expect(click).toHaveBeenCalled()
-    click.mockRestore()
+    expect(api.loadAttachmentBlob).not.toHaveBeenCalled()
+    expect(open).toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+
+  it('marks a pending material prepared and updates the completion count', async () => {
+    const { host } = await mountWorkbench()
+    const summaryReady = () => Number(host.querySelector('.wb-summary-metrics b')?.textContent.split('/')[0].trim())
+    const initialReady = summaryReady()
+
+    host.querySelector('[data-center-tab="materials"]')?.click()
+    await tick()
+    const row = host.querySelector('#mat-mat_registration')
+    const toggle = row?.querySelector('[data-toggle-prepared]')
+    expect(toggle?.textContent.trim()).toBe('标记已准备')
+
+    toggle?.click()
+    await tick()
+    const updatedRow = host.querySelector('#mat-mat_registration')
+    expect(updatedRow.querySelector('.wb-status')?.textContent.trim()).toBe('已准备')
+    expect(updatedRow.querySelector('[data-toggle-prepared]')?.textContent.trim()).toBe('撤销准备')
+
+    host.querySelector('[data-center-tab="overview"]')?.click()
+    await tick()
+    expect(summaryReady()).toBe(initialReady + 1)
   })
 
   it('applies Copilot actions to the correct panel and field', async () => {

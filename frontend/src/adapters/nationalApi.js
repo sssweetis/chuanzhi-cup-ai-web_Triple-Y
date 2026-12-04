@@ -95,6 +95,15 @@ export async function loadDag(matter, doneNodeIds = [], options) {
         id,
         title: node.title || id,
         status: normalizeNodeStatus(node.status),
+        required: Boolean(node.required),
+        dependencies: node.dependencies || node.depends_on || [],
+        materialIds:
+          node.material_ids ||
+          node.materialIds ||
+          (node.material_id ? [node.material_id] : []),
+        dueAt: node.due_at || node.dueAt || '',
+        notBefore: node.not_before || node.notBefore || '',
+        order: node.order || 0,
         blockedReason: node.blocked_reason || node.blockedReason || violation?.message || '',
         source: node.source_ref?.quote || '原文未标注',
         source_ref: node.source_ref || null,

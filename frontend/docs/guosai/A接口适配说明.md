@@ -1,11 +1,12 @@
 # A 侧接口适配说明
 
-> 当前状态（2026-12-01 复核）：字段适配与请求函数已按契约完成；自动化测试使用模拟网络响应，尚未连接真实后端做端到端验证。后端不可达时回退本地考研 mock，相关截图为 UI 验收截图。
+> 当前状态（2026-12-04 复核）：字段适配与请求函数已按契约完成；integration 验收基线为 `da72792`。自动化测试使用模拟网络响应，B 尚未连真实后端做端到端验证。
 
 ## 来源
 
-- 后端 AI 分支：`feat/national-ai`，当前远程最新为 `b8beef5`；该提交只新增 smoke 脚本，fixture 仍以 `cc61072` 为最终版
-- 后端 URL 分支：`feat/national-url`，当前远程最新为 `af6bf25`；正式联调前仍需新建 `feat/national-integration` 并显式合并 A 分支
+- 后端 AI 分支：`feat/national-ai`，当前远程为 `2ef92ed`
+- 后端 URL 分支：`feat/national-url`，当前远程为 `8dcc5d0`
+- 最终集成基线：`feat/national-integration`，当前为 `da72792`，包含前端 `main 39aef86`
 - 考研 Matter mock：`frontend/src/fixtures/kaoyanMatterMock.json`
 - 映射实现：`frontend/src/adapters/nationalMatter.js`
 
@@ -47,10 +48,9 @@
 - 附件解析调用 `/api/attachments/{id}/parse`，失败时保留当前材料状态。
 - ASR 函数已按 `audio` 字段实现，真实 provider 未配置时继续显示“改用文字”兜底。
 
-## 仍需 A/C 提供
+## 联调前确认
 
-- 一个可访问的后端测试地址。
-- URL 预览 GET/POST 的最终统一结论。
-- 真实附件 ID、下载链接和解析结果。
-- 可用的 ASR provider 或确认 `ASR_MOCK_TRANSCRIPT`。
-- 真实 DAG 校验结果与 Copilot actions 的端到端响应。
+- 正式 URL 预览方法已确定为 `POST /api/url/preview`，GET 仅保留后端调试兼容。
+- ASR 当前使用 `ASR_MOCK_TRANSCRIPT`，不是真实语音识别；`health=real` 只代表主大模型配置。
+- integration 临时后端端口为 `8008`；B 的工作机当前访问 `10.182.145.251:8008` 和 `26.91.154.199:8008` 仍超时。
+- 只有在 B 实际跑完 URL → Matter → DAG → 附件 → Copilot → ASR mock 后，才能标记真实 E2E 通过。

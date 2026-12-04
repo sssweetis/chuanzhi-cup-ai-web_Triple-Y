@@ -24,9 +24,9 @@ async function mountWorkbench() {
   api.loadUrlPreview.mockResolvedValue({
     url: 'https://example.com',
     title: '真实网页预览',
-    site: 'example.com',
-    fetched_at: '2026-11-30T10:00:00+08:00',
-    attachments: [],
+    domain: 'example.com',
+    updated_at: '2026-11-30T10:00:00+08:00',
+    attachment_count: 3,
   })
   api.loadUrlMatter.mockResolvedValue({
     matter: kaoyanMatterMock,
@@ -71,6 +71,7 @@ describe('national workbench', () => {
 
     expect(api.loadUrlPreview).toHaveBeenCalledWith('https://example.com')
     expect(host.querySelector('.wb-link-copy b')?.textContent).toBe('真实网页预览')
+    expect(host.querySelector('.wb-link-copy small')?.textContent).toContain('3 个附件')
 
     host.querySelector('[data-read-url]')?.click()
     await tick(30)
@@ -139,6 +140,9 @@ describe('national workbench', () => {
     await tick(30)
 
     expect(host.querySelector('.wb-case-title')?.textContent).toContain('未识别到截止时间')
+    expect(host.querySelector('.wb-empty-result')?.textContent).toContain('没有从网页里解析出材料或步骤')
+    expect(host.querySelector('.wb-demo-label')?.textContent).toContain('未解析出清单')
+    expect(host.querySelector('.wb-next-card')?.textContent).toContain('暂无可执行事项')
 
     host.querySelector('[data-center-tab="dag"]')?.click()
     await tick()
@@ -178,6 +182,31 @@ describe('national workbench', () => {
     expect(host.querySelector('[data-copilot="missing"]')?.disabled).toBe(false)
   })
 
+  it('sends the exact Copilot free-form question and does not open materials without an action', async () => {
+    const { host, api } = await mountWorkbench()
+    api.loadAssistant.mockResolvedValue({
+      answer: 'DAG 用来检查节点覆盖、依赖闭包和时序约束。',
+      actions: [],
+      citations: [{ title: 'DAG 规则' }],
+      found: true,
+      suggested_questions: [],
+    })
+    const form = host.querySelector('#wbChatForm')
+    const input = host.querySelector('#wbChatInput')
+    input.value = '这个 DAG 到底有什么用？'
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await tick(20)
+
+    expect(api.loadAssistant).toHaveBeenCalledWith(
+      '这个 DAG 到底有什么用？',
+      expect.objectContaining({ selected_material_id: '' }),
+    )
+    expect(host.querySelector('#wbChatInput')?.value).toBe('')
+    expect(host.querySelector('.wb-chat-message')?.textContent).toContain('节点覆盖')
+    expect(host.querySelector('.wb-center-tabs [data-center-tab="overview"]')?.getAttribute('aria-selected')).toBe('true')
+    expect(host.querySelector('.is-highlighted')).toBeNull()
+  })
+
   it('builds the calendar from backend due dates and supports month navigation', async () => {
     const { host } = await mountWorkbench()
     host.querySelector('[data-right-tab="calendar"]')?.click()
@@ -212,23 +241,92 @@ describe('national workbench', () => {
     expect(host.querySelector('.wb-node-detail')?.textContent).toContain('网上确认')
   })
 
-  it('downloads the real attachment through the API adapter', async () => {
+  it('marks a DAG node done, updates dependents and persists the state', async () => {
     const { host, api } = await mountWorkbench()
-    api.loadAttachmentBlob.mockResolvedValue(new Blob(['docx'], { type: 'application/octet-stream' }))
-    const createObjectURL = vi.fn(() => 'blob:test')
-    const revokeObjectURL = vi.fn()
-    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
-    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+    host.querySelector('[data-node="n3"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await tick()
+
+    api.loadDag.mockRejectedValueOnce(new Error('offline'))
+    host.querySelector('[data-toggle-node-done="n3"]')?.click()
+    await tick(20)
+
+    expect(host.querySelector('[data-node="n3"]')?.classList.contains('wb-status-done')).toBe(true)
+    expect(host.querySelector('.wb-node-detail')?.textContent).toContain('撤销完成')
+    expect(localStorage.getItem('triple-y-workbench-done-v1')).toContain('n3')
+  })
+
+  it('simulates a missing required node and restores it', async () => {
+    const { host } = await mountWorkbench()
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-dag-rules')).toBeTruthy()
+    const coverageBefore = host.querySelector('.wb-rule-card b')?.textContent
+    expect(coverageBefore?.replace(/\s+/g, '')).toBe('3/8')
+    expect(host.querySelectorAll('.wb-rule-card b')[2]?.textContent.trim()).toBe('0 个')
+
+    host.querySelector('[data-simulate-gap]')?.click()
+    await tick()
+    expect(host.querySelector('[data-simulate-gap]')?.textContent.trim()).toBe('还原流程')
+    expect(host.querySelector('.wb-rule-list')?.textContent).toContain('网上确认')
+    expect(host.querySelector('.wb-rule-card b')?.textContent).not.toBe(coverageBefore)
+
+    host.querySelector('[data-simulate-gap]')?.click()
+    await tick()
+    expect(host.querySelector('[data-simulate-gap]')?.textContent.trim()).toContain('模拟漏掉')
+  })
+
+  it('downloads fixed demo attachments through the real attachment API', async () => {
+    const { host, api } = await mountWorkbench()
+    api.loadAttachmentBlob.mockResolvedValue(new Blob(['demo'], { type: 'application/octet-stream' }))
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:demo') })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
 
     host.querySelector('[data-center-tab="materials"]')?.click()
     await tick()
     host.querySelector('[data-download]')?.click()
     await tick(20)
-    expect(api.loadAttachmentBlob).toHaveBeenCalledWith('att_application')
-    expect(createObjectURL).toHaveBeenCalled()
+    expect(api.loadAttachmentBlob).toHaveBeenCalledWith('att_demo_kaoyan_point')
     expect(click).toHaveBeenCalled()
     click.mockRestore()
+  })
+
+  it('marks a pending material prepared and updates the completion count', async () => {
+    const { host } = await mountWorkbench()
+    const summaryReady = () => Number(host.querySelector('.wb-summary-metrics b')?.textContent.split('/')[0].trim())
+    const initialReady = summaryReady()
+    const initialNextAction = host.querySelector('.wb-next-card strong')?.textContent
+
+    host.querySelector('[data-center-tab="materials"]')?.click()
+    await tick()
+    const row = host.querySelector('#mat-mat_registration')
+    const toggle = row?.querySelector('[data-toggle-prepared]')
+    expect(toggle?.textContent.trim()).toBe('标记已准备')
+
+    toggle?.click()
+    await tick()
+    const updatedRow = host.querySelector('#mat-mat_registration')
+    expect(updatedRow.querySelector('.wb-status')?.textContent.trim()).toBe('已准备')
+    expect(updatedRow.querySelector('[data-toggle-prepared]')?.textContent.trim()).toBe('撤销准备')
+
+    host.querySelector('[data-center-tab="overview"]')?.click()
+    await tick()
+    expect(summaryReady()).toBe(initialReady + 1)
+    expect(host.querySelector('.wb-next-card strong')?.textContent).not.toBe(initialNextAction)
+  })
+
+  it('detects an immediately submitted URL without waiting for preview debounce', async () => {
+    const { host, api } = await mountWorkbench()
+    const input = host.querySelector('#wbInput')
+    input.value = 'https://example.com/notice'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    host.querySelector('[data-analyze]')?.click()
+    await tick(30)
+
+    expect(api.loadUrlMatter).toHaveBeenCalledWith('https://example.com/notice', expect.any(Object))
+    expect(api.loadTextMatter).not.toHaveBeenCalled()
   })
 
   it('applies Copilot actions to the correct panel and field', async () => {
@@ -237,7 +335,7 @@ describe('national workbench', () => {
       answer: '报名表在附件中。',
       actions: [
         { type: 'open_panel', panel: 'attachments' },
-        { type: 'open_attachment', panel: 'attachments', id: 'att_application' },
+        { type: 'open_attachment', panel: 'attachments', id: 'att_demo_kaoyan_point' },
       ],
       citations: [],
       found: true,
@@ -247,7 +345,7 @@ describe('national workbench', () => {
     await tick(20)
     expect(api.loadAssistant).toHaveBeenCalledWith('报名表怎么下载？', expect.objectContaining({ page: 'matter' }))
     expect(host.querySelector('[data-center-tab="attachments"]')?.classList.contains('is-active')).toBe(true)
-    expect(host.querySelector('#att-att_application')?.classList.contains('is-highlighted')).toBe(true)
+    expect(host.querySelector('#att-att_demo_kaoyan_point')?.classList.contains('is-highlighted')).toBe(true)
   })
 
   it('shows voice failure and returns focus to the text editor', async () => {

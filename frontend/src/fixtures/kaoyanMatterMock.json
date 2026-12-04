@@ -12,9 +12,9 @@
   "deadline": {
     "scope": "overall",
     "label": "网上确认截止",
-    "due_at": "2026-11-05T17:00:00+08:00",
+    "due_at": "2026-12-08T17:00:00+08:00",
     "source_ref": {
-      "quote": "网上确认截止 2026年11月5日17:00。"
+      "quote": "网上确认截止 2026年12月8日17:00。"
     }
   },
   "materials": [
@@ -24,7 +24,7 @@
       "material_type": "required",
       "status": "pending",
       "condition": null,
-      "template_attachment_id": "att_application",
+      "template_attachment_id": "att_demo_kaoyan_point",
       "source_ref": {
         "quote": "考生须在规定时间内登录研招网填写报名信息，并生成报名号。"
       }
@@ -35,7 +35,7 @@
       "material_type": "required",
       "status": "need_confirm",
       "condition": "应届生 / 往届生可能不同",
-      "template_attachment_id": "att_student",
+      "template_attachment_id": "att_demo_kaoyan_confirm",
       "source_ref": {
         "quote": "网上确认时须提交身份证、学籍在线验证报告和近期免冠证件照。"
       }
@@ -83,52 +83,54 @@
   ],
   "attachments": [
     {
-      "attachment_id": "att_application",
-      "attachment_name": "2027考研报名表模板.pdf",
+      "attachment_id": "att_demo_kaoyan_point",
+      "attachment_name": "报考点对照表.docx",
       "attachment_type": "template",
-      "attachment_url": "https://example.edu/files/application.pdf",
-      "download_url": "/api/attachments/att_application/download",
-      "source_page_url": "https://example.edu/notice/kaoyan",
-      "anchor_text": "附件1：报名表模板",
-      "mime": "application/pdf",
-      "size": 253952,
+      "attachment_url": "/demo/notice/%E8%80%83%E7%A0%94%E6%8A%A5%E5%90%8D",
+      "download_url": "/api/attachments/att_demo_kaoyan_point/download",
+      "source_page_url": "/demo/notice/%E8%80%83%E7%A0%94%E6%8A%A5%E5%90%8D",
+      "anchor_text": "报考点对照表",
+      "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "size": 0,
       "fetch_status": "downloaded",
-      "parse_status": "parsed",
+      "parse_status": "not_started",
       "is_template": true,
+      "demo": true,
       "material_id": "mat_registration",
       "error": null
     },
     {
-      "attachment_id": "att_student",
-      "attachment_name": "学籍在线验证说明.pdf",
+      "attachment_id": "att_demo_kaoyan_confirm",
+      "attachment_name": "网上确认材料清单.pdf",
       "attachment_type": "notice",
-      "attachment_url": "https://example.edu/files/student.pdf",
-      "download_url": "/api/attachments/att_student/download",
-      "source_page_url": "https://example.edu/notice/kaoyan",
-      "anchor_text": "附件2：学籍验证说明",
+      "attachment_url": "/demo/notice/%E8%80%83%E7%A0%94%E6%8A%A5%E5%90%8D",
+      "download_url": "/api/attachments/att_demo_kaoyan_confirm/download",
+      "source_page_url": "/demo/notice/%E8%80%83%E7%A0%94%E6%8A%A5%E5%90%8D",
+      "anchor_text": "网上确认材料清单",
       "mime": "application/pdf",
-      "size": 626688,
+      "size": 0,
       "fetch_status": "downloaded",
       "parse_status": "parsed",
       "is_template": false,
+      "demo": true,
       "material_id": "mat_student_report",
       "error": null
     },
     {
-      "attachment_id": "att_notice",
-      "attachment_name": "报考点公告原文.html",
-      "attachment_type": "source",
-      "attachment_url": "https://example.edu/notice/kaoyan",
-      "download_url": "",
-      "source_page_url": "https://example.edu/notice/kaoyan",
-      "anchor_text": "原网页",
-      "mime": "text/html",
+      "attachment_id": "att_demo_kaoyan_politics",
+      "attachment_name": "政审表模板.xlsx",
+      "attachment_type": "template",
+      "attachment_url": "/demo/notice/%E8%80%83%E7%A0%94%E6%8A%A5%E5%90%8D",
+      "download_url": "/api/attachments/att_demo_kaoyan_politics/download",
+      "source_page_url": "/demo/notice/%E8%80%83%E7%A0%94%E6%8A%A5%E5%90%8D",
+      "anchor_text": "政审表模板",
+      "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       "size": 0,
-      "fetch_status": "only_link",
+      "fetch_status": "downloaded",
       "parse_status": "not_started",
-      "is_template": false,
+      "is_template": true,
       "material_id": null,
-      "error": "只保留原链接"
+      "error": null
     }
   ],
   "step_list": [
@@ -162,7 +164,7 @@
       "title": "学籍学历校验",
       "status": "pending",
       "dependencies": [],
-      "due_at": "2026-11-05T17:00:00+08:00",
+      "due_at": "2026-12-08T17:00:00+08:00",
       "source_ref": {
         "quote": "学籍学历校验：学信网账号可登录；应届生学生证注册章齐全。"
       }
@@ -176,7 +178,7 @@
         "n2",
         "n3"
       ],
-      "due_at": "2026-11-05T17:00:00+08:00",
+      "due_at": "2026-12-08T17:00:00+08:00",
       "source_ref": {
         "quote": "网上确认未通过即报名无效。"
       }
@@ -308,7 +310,7 @@
         "order": 2,
         "required": true,
         "dependencies": [],
-        "due_at": "2026-11-05T17:00:00+08:00",
+        "due_at": "2026-12-08T17:00:00+08:00",
         "source_ref": {
           "quote": "学籍学历校验：学信网账号可登录；应届生学生证注册章齐全。"
         }
@@ -322,7 +324,7 @@
           "n2",
           "n3"
         ],
-        "due_at": "2026-11-05T17:00:00+08:00",
+        "due_at": "2026-12-08T17:00:00+08:00",
         "source_ref": {
           "quote": "网上确认未通过即报名无效。"
         }

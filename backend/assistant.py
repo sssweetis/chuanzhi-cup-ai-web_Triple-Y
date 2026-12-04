@@ -24,6 +24,34 @@ MAX_QUESTION = 500
 
 _DOC_CACHE: Optional[List[dict]] = None
 
+# 只让 Copilot 检索面向用户的产品文档，避免把工程/测试/验收类文档
+# （例如“测试用例”“验收记录”“接口适配说明”）直接返回给用户。
+_USER_DOC_HINTS = ("readme", "使用说明", "部署", "作品介绍", "功能", "faq", "产品", "用户", "指南")
+
+
+def _is_user_doc(path: Path) -> bool:
+    if path.name.lower() == "readme.md":
+        return True
+    if path.parent != DOC_DIR:
+        return False
+    low = path.name.lower()
+    return any(hint in low for hint in _USER_DOC_HINTS)
+
+
+def _clean_snippet(text: str, limit: int = 180) -> str:
+    """去掉 Markdown 表格、代码围栏等不适合直接展示给用户的片段。"""
+    kept: List[str] = []
+    for line in str(text or "").splitlines():
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("|") or stripped.count("|") >= 4:
+            continue
+        if stripped.startswith("```"):
+            continue
+        kept.append(stripped)
+    return re.sub(r"\s+", " ", " ".join(kept)).strip()[:limit]
+
 
 def _norm(text: str) -> str:
     text = str(text or "").lower()
@@ -52,8 +80,8 @@ def _load_docs() -> List[dict]:
         return _DOC_CACHE
     files: List[Path] = []
     if DOC_DIR.exists():
-        files.extend(sorted(DOC_DIR.glob("*.md")))
-    if README.exists():
+        files.extend(sorted(path for path in DOC_DIR.glob("*.md") if _is_user_doc(path)))
+    if README.exists() and README not in files:
         files.append(README)
     chunks: List[dict] = []
     for path in files:
@@ -157,11 +185,24 @@ def _polish_with_llm(question: str, base_answer: str, citations: list) -> str:
     except Exception:
         return base_answer
 
+_CAPABILITY_FALLBACK = (
+    "我可以帮你：查材料在哪里、为什么缺材料、下一步先做什么、附件怎么下载，"
+    "解释流程/DAG 的三条检查规则，或者总结当前这条通知。"
+    "你也可以直接打开“材料 / 流程 / 附件”Tab 查看。"
+)
+
+
 def _doc_answer(question: str) -> dict:
     hits = search_docs(question, 3)
-    if not hits:
+    cleaned = []
+    for hit in hits:
+        snippet = _clean_snippet(hit.get("text") or "")
+        if len(snippet) < 20:
+            continue
+        cleaned.append({"hit": hit, "snippet": snippet})
+    if not cleaned:
         return {
-            "answer": "我在当前产品文档里暂时没有找到这条说明。你可以问我“材料在哪”“为什么缺材料”“下一步做什么”，或者直接打开材料/附件 Tab 查看。",
+            "answer": _CAPABILITY_FALLBACK,
             "citations": [],
             "actions": [],
             "found": False,
@@ -169,10 +210,10 @@ def _doc_answer(question: str) -> dict:
         }
     lines = ["我找到了这些相关说明："]
     citations = []
-    for i, hit in enumerate(hits, 1):
-        snippet = re.sub(r"\s+", " ", hit["text"]).strip()
-        lines.append(f"{i}. {snippet[:220]}")
-        citations.append({"path": hit["path"], "title": hit.get("title") or "", "snippet": snippet[:300]})
+    for i, item in enumerate(cleaned, 1):
+        hit, snippet = item["hit"], item["snippet"]
+        lines.append(f"{i}. {snippet}")
+        citations.append({"path": hit["path"], "title": hit.get("title") or "", "snippet": snippet})
     base_answer = "\n".join(lines)
     return {
         "answer": _polish_with_llm(question, base_answer, citations),
@@ -221,6 +262,106 @@ def _next_action_answer(matter: dict, context: dict) -> dict:
     }
 
 
+def _summarize_matter_answer(matter: dict, context: dict) -> dict:
+    if not matter:
+        return {
+            "answer": "请先解析一条通知或打开一个事项，我才能总结它的截止时间、材料和下一步。",
+            "citations": [],
+            "actions": [_action("input", "open_panel", label="去输入")],
+            "found": True,
+            "suggested_questions": ["怎么导入网页链接？"],
+        }
+    title = str(matter.get("title") or "当前事项")
+    deadline = (matter.get("deadline") or {}).get("due_at") or "未注明截止时间"
+    materials = _materials(matter)
+    pending = [
+        m for m in materials
+        if str(m.get("status") or "") in {"pending", "missing", "need_confirm"}
+    ]
+    ready_count = max(len(materials) - len(pending), 0)
+    parts = [f"「{title}」", f"截止 {deadline}。", f"材料 {ready_count}/{len(materials)} 项已准备。"]
+    result = check_dag(matter, context.get("done_node_ids") or [])
+    next_action = result.get("next_action")
+    if next_action:
+        parts.append(f"下一步：{next_action.get('title')}（{next_action.get('reason') or '当前可推进'}）。")
+    if pending:
+        names = "、".join(str(m.get("material_name") or "") for m in pending[:3])
+        parts.append(f"还缺/待确认：{names}。")
+    violations = result.get("violations") or []
+    if violations:
+        parts.append("流程检查：" + "；".join(str(v.get("message") or "") for v in violations[:2]) + "。")
+    actions = [_action("dag", "open_panel")]
+    if next_action:
+        actions.append(_action("dag", "highlight_field", str(next_action.get("node_id") or ""), str(next_action.get("title") or "")))
+    return {
+        "answer": "".join(parts),
+        "citations": [],
+        "actions": actions,
+        "found": True,
+        "suggested_questions": ["下一步先做什么？", "这个通知还缺什么？"],
+    }
+
+
+def _dag_explain_answer(matter: dict, context: dict) -> dict:
+    base = (
+        "这张流程/DAG 图的用处是检查三件事："
+        "1）必办节点是否都完成；2）有没有跳过前置依赖；3）有没有错过最短等待期或截止时间。"
+    )
+    if not matter:
+        return {
+            "answer": base + " 解析一条通知后，我会把具体节点和违规项列出来。",
+            "citations": [],
+            "actions": [_action("dag", "open_panel")],
+            "found": True,
+            "suggested_questions": ["怎么导入网页链接？", "下一步先做什么？"],
+        }
+    result = check_dag(matter, context.get("done_node_ids") or [])
+    next_action = result.get("next_action")
+    violations = result.get("violations") or []
+    parts = [base]
+    if next_action:
+        parts.append(f"当前推荐先做：{next_action.get('title')}。")
+    if violations:
+        messages = "；".join(str(v.get("message") or "") for v in violations[:3])
+        parts.append(f"现在有 {len(violations)} 条检查未通过：{messages}。")
+    else:
+        parts.append("目前没有发现依赖或时序违规。")
+    parts.append("点开任意节点，可以看到它依赖谁、完成后会解锁谁。")
+    actions = [_action("dag", "open_panel")]
+    if next_action:
+        actions.append(_action("dag", "highlight_field", str(next_action.get("node_id") or ""), str(next_action.get("title") or "")))
+    return {
+        "answer": "".join(parts),
+        "citations": [],
+        "actions": actions,
+        "found": True,
+        "suggested_questions": ["下一步先做什么？", "哪里被阻塞了？"],
+    }
+
+
+def _mark_done_answer(question: str) -> dict:
+    if "材料" in _norm(question):
+        panel = "materials"
+        answer = (
+            "材料完成：在“材料”Tab 每一行点“标记已准备”，已准备的可以点“撤销准备”。"
+            "标记后顶部的材料进度和下一步会自动更新。"
+        )
+    else:
+        panel = "dag"
+        answer = (
+            "任务步骤完成：在“流程 / DAG”里点一个节点，或在“下一步”卡片上点“标记该步骤完成”；"
+            "已完成的可以点“撤销完成”。标记后系统会重新检查依赖，自动解锁下一步，并更新节点覆盖。"
+            "材料则是在“材料”Tab 点“标记已准备”。"
+        )
+    return {
+        "answer": answer,
+        "citations": [],
+        "actions": [_action(panel, "open_panel")],
+        "found": True,
+        "suggested_questions": ["下一步先做什么？", "这个 DAG 有什么用？"],
+    }
+
+
 def answer(question: str, context: Optional[dict] = None) -> dict:
     """确定性 Copilot 回答；不修改任何数据。"""
     question = (question or "").strip()[:MAX_QUESTION]
@@ -237,13 +378,35 @@ def answer(question: str, context: Optional[dict] = None) -> dict:
 
     q = _norm(question)
 
+    # 0. 总结当前通知
+    if any(k in q for k in ("总结", "概括", "摘要", "讲什么", "说什么", "通知内容", "这个通知是")):
+        return _summarize_matter_answer(matter, context)
+
+    # 0. 解释 DAG / 流程图的作用
+    if (
+        any(k in q for k in ("dag", "流程", "依赖", "流程图"))
+        and any(k in q for k in ("用", "作用", "干什么", "为什么", "看不懂", "有用", "价值", "意义"))
+    ):
+        return _dag_explain_answer(matter, context)
+
+    # 0. 怎么标记完成 / 已准备
+    if (
+        any(k in q for k in ("标记", "勾选", "打勾"))
+        or ("怎么" in q and "完成" in q)
+        or ("如何" in q and "完成" in q)
+    ):
+        return _mark_done_answer(question)
+
     # 1. 找入口 / 找材料 / 找附件
     if any(k in q for k in ("材料表", "材料在哪", "哪里看材料", "材料页", "材料清单")):
+        selected = str(context.get("selected_material_id") or "").strip()
+        actions = [_action("materials", "open_panel")]
+        if selected:
+            actions.append(_action("materials", "highlight_field", selected))
         return {
-            "answer": "材料在事项详情的“材料”Tab。我帮你打开，并高亮当前材料。",
+            "answer": "材料在事项详情的“材料”Tab。我帮你打开。" + ("已定位到当前材料。" if selected else ""),
             "citations": [],
-            "actions": [_action("materials", "open_panel"),
-                        _action("materials", "highlight_field", context.get("selected_material_id", ""))],
+            "actions": actions,
             "found": True,
             "suggested_questions": ["为什么缺材料？", "下一步先做什么？"],
         }

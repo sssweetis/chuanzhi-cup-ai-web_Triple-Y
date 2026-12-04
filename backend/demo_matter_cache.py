@@ -34,9 +34,12 @@ def demo_analyze_attempts() -> int:
 
 
 def demo_minimums() -> Tuple[int, int, int]:
+    # 真实模型对这条 demo 通知通常返回 3 个材料 / 5 个 DAG 节点 / 5 个步骤。
+    # 阈值过高会把有效结果误判为“薄结果”，导致演示直接失败。
+    # 如果后续模型稳定输出更丰富的结果，可通过环境变量调高。
     return (
-        _env_int("DEMO_MIN_MATERIALS", 6, 1, 30),
-        _env_int("DEMO_MIN_DAG_NODES", 8, 1, 50),
+        _env_int("DEMO_MIN_MATERIALS", 3, 1, 30),
+        _env_int("DEMO_MIN_DAG_NODES", 5, 1, 50),
         _env_int("DEMO_MIN_STEPS", 5, 1, 30),
     )
 

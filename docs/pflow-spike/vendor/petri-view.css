@@ -1,0 +1,5126 @@
+/* ============================================================
+   Design tokens
+   Light is the default; dark values apply under the OS setting
+   (prefers-color-scheme) or an explicit data-theme="dark" on <html>.
+   The diagram canvas is deliberately pinned to the light "paper"
+   palette in both modes (see .pv-canvas-container below) so the
+   canvas-drawn arcs and node colors stay readable.
+   --pv-viz-* tokens are consumed by the SVG charts petri-solver.js
+   emits; values mirror its built-in light fallbacks.
+   ============================================================ */
+:root {
+    /* The app typeface. A token rather than a literal because the dialogs are
+       appended to <body>, NOT inside .pv-root — so they never inherited the
+       family set there and every one of them rendered in the browser's default
+       serif. See the overlay rules below. */
+    --pv-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+    /* Theme-invariant: the diagram's paper, light in both themes by design. */
+    --pv-paper: #fafafa;
+
+    /* Brand palette for the marketing shell (index.html's --pf-* aliases).
+       Deliberately dark in BOTH themes today - the dark ground with the yellow
+       accent is the brand, not a dark-mode artifact. Named and centralised here
+       so giving the landing page a light variant later is a values-only change
+       (add a light override block) rather than an edit to its markup.
+       Theme-invariant by design, so exempt from the dark-parity check. */
+    --pv-brand-bg: #1C1C1D;
+    --pv-brand-bg-alt: #1E1E1D;
+    --pv-brand-bg-card: #2a2a2b;
+    --pv-brand-ink: #ffffff;
+    --pv-brand-ink-muted: #999999;
+    --pv-brand-accent: #EBFF00;
+    --pv-brand-accent-hover: #d4e600;
+    --pv-brand-border: #333333;
+    --pv-brand-scrim: rgba(0, 0, 0, 0.6);
+
+    --pv-surface: #ffffff;
+    --pv-surface-2: #f6f6f4;
+    --pv-surface-3: #ecece9;
+    --pv-ink: #24292e;
+    --pv-ink-secondary: #586069;
+    --pv-ink-muted: #898781;
+    --pv-border: #e1e4e8;
+    --pv-accent: #2a6fb8;
+    --pv-accent-strong: #235d9c;
+    --pv-accent-ink: #ffffff;
+    --pv-danger: #d73a49;
+    --pv-success: #0ca30c;
+    --pv-viz-surface: #fcfcfb;
+    --pv-viz-ink: #0b0b0b;
+    --pv-viz-muted: #898781;
+    --pv-viz-grid: #e1e0d9;
+    --pv-viz-axis: #c3c2b7;
+    --pv-viz-series-1: #2a78d6;
+    --pv-viz-series-2: #eb6834;
+    --pv-viz-series-3: #1baf7a;
+    --pv-viz-series-4: #eda100;
+    --pv-viz-series-5: #e87ba4;
+    --pv-viz-series-6: #008300;
+    --pv-viz-series-7: #4a3aa7;
+    --pv-viz-series-8: #e34948;
+
+    --pv-success: #0ca30c;
+    --pv-success-strong: #218838;
+    --pv-danger-strong: #c82333;
+    --pv-warning: #d98300;
+
+    /* Chrome surfaces: floating panels, menus, meters, dialogs. Distinct from
+       --pv-surface because they sit ON the canvas and need their own contrast. */
+    --pv-panel: #ffffff;
+    --pv-panel-soft: rgba(255, 255, 255, 0.92);
+    --pv-panel-2: rgba(250, 250, 250, 0.98);
+    --pv-hover: #d0d0d0;
+    --pv-active: #c0c0c0;
+    --pv-grip: rgba(0, 0, 0, 0.15);
+    --pv-scrim: rgba(0, 0, 0, 0.5);
+    --pv-shadow-sm: rgba(0, 0, 0, 0.08);
+    --pv-shadow: rgba(0, 0, 0, 0.15);
+    --pv-shadow-md: rgba(0, 0, 0, 0.2);
+    --pv-shadow-lg: rgba(0, 0, 0, 0.3);
+    --pv-focus-ring: rgba(42, 111, 184, 0.5);
+    --pv-warning-glow: rgba(255, 165, 0, 0.5);
+    --pv-danger-surface: #f8d7da;
+    --pv-danger-surface-hover: #f1b0b7;
+    --pv-danger-surface-ink: #721c24;
+    --pv-danger-surface-border: #f5c6cb;
+    --pv-info-surface: #e7f3ff;
+    --pv-info-surface-hover: #cce5ff;
+    --pv-info-ink: #0066cc;
+    --pv-info-border: #b3d7ff;
+
+    --pv-neutral: #6c757d;
+    --pv-neutral-strong: #5a6268;
+    --pv-success-muted: #94d3a2;
+    --pv-accent-alt: #6f42c1;
+    --pv-scrim-soft: rgba(0, 0, 0, 0.3);
+    --pv-hover-soft: rgba(0, 0, 0, 0.06);
+    --pv-active-soft: rgba(0, 0, 0, 0.1);
+    --pv-danger-glow: rgba(220, 53, 69, 0.5);
+
+    /* Dark palette. Single source of truth for BOTH dark paths below
+       (prefers-color-scheme and data-theme="dark"); those blocks only remap
+       semantic tokens onto these, so the two can never disagree on a value. */
+    --pv-d-surface: #1e1e1d;
+    --pv-d-surface-2: #171716;
+    --pv-d-surface-3: #2a2a28;
+    --pv-d-ink: #e8e6df;
+    --pv-d-ink-secondary: #a6a49b;
+    --pv-d-ink-muted: #898781;
+    --pv-d-border: #3a3a38;
+    --pv-d-accent: #4d8fd6;
+    --pv-d-accent-strong: #6ba3e0;
+    --pv-d-accent-ink: #ffffff;
+    --pv-d-danger: #e5534b;
+    --pv-d-danger-strong: #f85149;
+    --pv-d-success: #3fb950;
+    --pv-d-success-strong: #2ea043;
+    --pv-d-warning: #d29922;
+    --pv-d-panel: #232322;
+    --pv-d-panel-soft: rgba(35, 35, 34, 0.94);
+    --pv-d-panel-2: rgba(28, 28, 27, 0.98);
+    --pv-d-hover: #343431;
+    --pv-d-active: #3f3f3c;
+    --pv-d-grip: rgba(255, 255, 255, 0.24);
+    --pv-d-scrim: rgba(0, 0, 0, 0.66);
+    --pv-d-shadow-sm: rgba(0, 0, 0, 0.45);
+    --pv-d-shadow: rgba(0, 0, 0, 0.55);
+    --pv-d-shadow-md: rgba(0, 0, 0, 0.6);
+    --pv-d-shadow-lg: rgba(0, 0, 0, 0.72);
+    --pv-d-focus-ring: rgba(109, 164, 224, 0.6);
+    --pv-d-warning-glow: rgba(210, 153, 34, 0.5);
+    --pv-d-danger-surface: #3d1d1f;
+    --pv-d-danger-surface-hover: #56282b;
+    --pv-d-danger-surface-ink: #ffb4ab;
+    --pv-d-danger-surface-border: #5c2b2e;
+    --pv-d-info-surface: #10243e;
+    --pv-d-info-surface-hover: #17375e;
+    --pv-d-info-ink: #79b8ff;
+    --pv-d-info-border: #1f4b7a;
+    --pv-d-neutral: #6e7681;
+    --pv-d-neutral-strong: #8b949e;
+    --pv-d-success-muted: #2a5a35;
+    --pv-d-accent-alt: #a371f7;
+    --pv-d-scrim-soft: rgba(0, 0, 0, 0.5);
+    --pv-d-hover-soft: rgba(255, 255, 255, 0.08);
+    --pv-d-active-soft: rgba(255, 255, 255, 0.14);
+    --pv-d-danger-glow: rgba(229, 83, 75, 0.55);
+    --pv-d-viz-muted: #898781;
+    --pv-d-viz-surface: #1a1a19;
+    --pv-d-viz-ink: #ffffff;
+    --pv-d-viz-grid: #2c2c2a;
+    --pv-d-viz-axis: #383835;
+    --pv-d-viz-series-1: #3987e5;
+    --pv-d-viz-series-2: #d95926;
+    --pv-d-viz-series-3: #199e70;
+    --pv-d-viz-series-4: #c98500;
+    --pv-d-viz-series-5: #d55181;
+    --pv-d-viz-series-6: #008300;
+    --pv-d-viz-series-7: #9085e9;
+    --pv-d-viz-series-8: #e66767;
+
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+        color-scheme: dark;
+        --pv-surface: var(--pv-d-surface);
+        --pv-surface-2: var(--pv-d-surface-2);
+        --pv-surface-3: var(--pv-d-surface-3);
+        --pv-ink: var(--pv-d-ink);
+        --pv-ink-secondary: var(--pv-d-ink-secondary);
+        --pv-ink-muted: var(--pv-d-ink-muted);
+        --pv-border: var(--pv-d-border);
+        --pv-accent: var(--pv-d-accent);
+        --pv-accent-strong: var(--pv-d-accent-strong);
+        --pv-accent-ink: var(--pv-d-accent-ink);
+        --pv-danger: var(--pv-d-danger);
+        --pv-danger-strong: var(--pv-d-danger-strong);
+        --pv-success: var(--pv-d-success);
+        --pv-success-strong: var(--pv-d-success-strong);
+        --pv-warning: var(--pv-d-warning);
+        --pv-panel: var(--pv-d-panel);
+        --pv-panel-soft: var(--pv-d-panel-soft);
+        --pv-panel-2: var(--pv-d-panel-2);
+        --pv-hover: var(--pv-d-hover);
+        --pv-active: var(--pv-d-active);
+        --pv-grip: var(--pv-d-grip);
+        --pv-scrim: var(--pv-d-scrim);
+        --pv-shadow-sm: var(--pv-d-shadow-sm);
+        --pv-shadow: var(--pv-d-shadow);
+        --pv-shadow-md: var(--pv-d-shadow-md);
+        --pv-shadow-lg: var(--pv-d-shadow-lg);
+        --pv-focus-ring: var(--pv-d-focus-ring);
+        --pv-warning-glow: var(--pv-d-warning-glow);
+        --pv-danger-surface: var(--pv-d-danger-surface);
+        --pv-danger-surface-hover: var(--pv-d-danger-surface-hover);
+        --pv-danger-surface-ink: var(--pv-d-danger-surface-ink);
+        --pv-danger-surface-border: var(--pv-d-danger-surface-border);
+        --pv-info-surface: var(--pv-d-info-surface);
+        --pv-info-surface-hover: var(--pv-d-info-surface-hover);
+        --pv-info-ink: var(--pv-d-info-ink);
+        --pv-info-border: var(--pv-d-info-border);
+        --pv-neutral: var(--pv-d-neutral);
+        --pv-neutral-strong: var(--pv-d-neutral-strong);
+        --pv-success-muted: var(--pv-d-success-muted);
+        --pv-accent-alt: var(--pv-d-accent-alt);
+        --pv-scrim-soft: var(--pv-d-scrim-soft);
+        --pv-hover-soft: var(--pv-d-hover-soft);
+        --pv-active-soft: var(--pv-d-active-soft);
+        --pv-danger-glow: var(--pv-d-danger-glow);
+        --pv-viz-muted: var(--pv-d-viz-muted);
+    --pv-viz-surface: var(--pv-d-viz-surface);
+        --pv-viz-ink: var(--pv-d-viz-ink);
+        --pv-viz-grid: var(--pv-d-viz-grid);
+        --pv-viz-axis: var(--pv-d-viz-axis);
+        --pv-viz-series-1: var(--pv-d-viz-series-1);
+        --pv-viz-series-2: var(--pv-d-viz-series-2);
+        --pv-viz-series-3: var(--pv-d-viz-series-3);
+        --pv-viz-series-4: var(--pv-d-viz-series-4);
+        --pv-viz-series-5: var(--pv-d-viz-series-5);
+        --pv-viz-series-6: var(--pv-d-viz-series-6);
+        --pv-viz-series-7: var(--pv-d-viz-series-7);
+        --pv-viz-series-8: var(--pv-d-viz-series-8);
+    }
+}
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --pv-surface: var(--pv-d-surface);
+    --pv-surface-2: var(--pv-d-surface-2);
+    --pv-surface-3: var(--pv-d-surface-3);
+    --pv-ink: var(--pv-d-ink);
+    --pv-ink-secondary: var(--pv-d-ink-secondary);
+    --pv-ink-muted: var(--pv-d-ink-muted);
+    --pv-border: var(--pv-d-border);
+    --pv-accent: var(--pv-d-accent);
+    --pv-accent-strong: var(--pv-d-accent-strong);
+    --pv-accent-ink: var(--pv-d-accent-ink);
+    --pv-danger: var(--pv-d-danger);
+    --pv-danger-strong: var(--pv-d-danger-strong);
+    --pv-success: var(--pv-d-success);
+    --pv-success-strong: var(--pv-d-success-strong);
+    --pv-warning: var(--pv-d-warning);
+    --pv-panel: var(--pv-d-panel);
+    --pv-panel-soft: var(--pv-d-panel-soft);
+    --pv-panel-2: var(--pv-d-panel-2);
+    --pv-hover: var(--pv-d-hover);
+    --pv-active: var(--pv-d-active);
+    --pv-grip: var(--pv-d-grip);
+    --pv-scrim: var(--pv-d-scrim);
+    --pv-shadow-sm: var(--pv-d-shadow-sm);
+    --pv-shadow: var(--pv-d-shadow);
+    --pv-shadow-md: var(--pv-d-shadow-md);
+    --pv-shadow-lg: var(--pv-d-shadow-lg);
+    --pv-focus-ring: var(--pv-d-focus-ring);
+    --pv-warning-glow: var(--pv-d-warning-glow);
+    --pv-danger-surface: var(--pv-d-danger-surface);
+    --pv-danger-surface-hover: var(--pv-d-danger-surface-hover);
+    --pv-danger-surface-ink: var(--pv-d-danger-surface-ink);
+    --pv-danger-surface-border: var(--pv-d-danger-surface-border);
+    --pv-info-surface: var(--pv-d-info-surface);
+    --pv-info-surface-hover: var(--pv-d-info-surface-hover);
+    --pv-info-ink: var(--pv-d-info-ink);
+    --pv-info-border: var(--pv-d-info-border);
+    --pv-neutral: var(--pv-d-neutral);
+    --pv-neutral-strong: var(--pv-d-neutral-strong);
+    --pv-success-muted: var(--pv-d-success-muted);
+    --pv-accent-alt: var(--pv-d-accent-alt);
+    --pv-scrim-soft: var(--pv-d-scrim-soft);
+    --pv-hover-soft: var(--pv-d-hover-soft);
+    --pv-active-soft: var(--pv-d-active-soft);
+    --pv-danger-glow: var(--pv-d-danger-glow);
+    --pv-viz-muted: var(--pv-d-viz-muted);
+    --pv-viz-surface: var(--pv-d-viz-surface);
+    --pv-viz-ink: var(--pv-d-viz-ink);
+    --pv-viz-grid: var(--pv-d-viz-grid);
+    --pv-viz-axis: var(--pv-d-viz-axis);
+    --pv-viz-series-1: var(--pv-d-viz-series-1);
+    --pv-viz-series-2: var(--pv-d-viz-series-2);
+    --pv-viz-series-3: var(--pv-d-viz-series-3);
+    --pv-viz-series-4: var(--pv-d-viz-series-4);
+    --pv-viz-series-5: var(--pv-d-viz-series-5);
+    --pv-viz-series-6: var(--pv-d-viz-series-6);
+    --pv-viz-series-7: var(--pv-d-viz-series-7);
+    --pv-viz-series-8: var(--pv-d-viz-series-8);
+}
+
+/* The diagram itself stays on light "paper" in both modes: canvas arc
+   colors are drawn in JS against a light background. */
+/* The diagram layer keeps the light "paper" palette in BOTH themes so the
+   canvas-drawn arcs and node colors stay readable. Scoped to .pv-stage, not
+   .pv-canvas-container: the scale meter and mode menu are siblings of the
+   stage inside that container, and pinning at the container level froze them
+   light in dark mode. */
+.pv-stage {
+    --pv-surface: #ffffff;
+    --pv-surface-2: #fafafa;
+    --pv-surface-3: #ecece9;
+    --pv-ink: #24292e;
+    --pv-ink-secondary: #586069;
+    --pv-border: #e1e4e8;
+    /* The new chrome tokens are pinned here as well: elements drawn on the
+       canvas (weight badges, token dots) sit on light paper in both themes, so
+       a dark shadow or panel value would bleed through. */
+    --pv-panel: #ffffff;
+    --pv-panel-soft: rgba(255, 255, 255, 0.92);
+    --pv-panel-2: rgba(250, 250, 250, 0.98);
+    --pv-grip: rgba(0, 0, 0, 0.15);
+    --pv-shadow-sm: rgba(0, 0, 0, 0.08);
+    --pv-shadow: rgba(0, 0, 0, 0.15);
+    --pv-shadow-md: rgba(0, 0, 0, 0.2);
+    --pv-shadow-lg: rgba(0, 0, 0, 0.3);
+
+    /* NOTE: safe-area insets are written as env() directly at each use site, and
+       always preceded by a plain fallback declaration. Do NOT hoist them into a
+       custom property: `calc(10px + var(--x))` where --x holds an unsupported
+       env() is invalid *at computed-value time*, which resolves to `unset`
+       (i.e. `auto` for an offset) instead of falling back to the previous
+       declaration. That silently threw the Login button to the top-left corner. */
+
+    color-scheme: light;
+}
+
+/* Canvas backdrop. --pv-paper is intentionally theme-invariant (see the
+   token block); it is the paper the diagram sits on, not a themed surface. */
+.pv-canvas-container {
+    background: var(--pv-paper);
+}
+
+html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    /* The canvas surfaces declare their own touch-action, so the app still owns
+       its pan/pinch gestures. Declaring `none` at the document level additionally
+       blocked browser pinch-zoom on menus, dialogs and the JSON pane — which
+       fails WCAG 1.4.4 and contradicts the viewport meta in index.html. */
+    overscroll-behavior: none;
+}
+
+petri-view {
+    display: block;
+    width: 100%;
+    /* svh, not dvh: the shell must not resize as the iOS URL bar animates, and
+       100vh alone puts the bottom ~90px of the app under it. */
+    height: 100vh;
+    height: 100svh;
+    border: 1px solid var(--pv-border);
+    box-sizing: border-box;
+}
+
+.pv-root {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    font-family: var(--pv-font);
+    background: var(--pv-surface-2);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    /* Prevent text selection and touch callouts during interactions */
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+/* Horizontal layout when toggled */
+.pv-root.pv-layout-horizontal {
+    flex-direction: row;
+}
+
+canvas.pv-canvas {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+
+/* nodes */
+.pv-node {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+}
+
+/* place: outer container 72-80px, inner white circle with black stroke (r~16) */
+.pv-place {
+    width: 80px;
+    height: 80px;
+    border-radius: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: auto;
+}
+
+.pv-place-inner {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--pv-surface);
+    border: 1.5px solid #000;
+    box-shadow: none;
+    box-sizing: border-box;
+}
+
+.pv-place-handle {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    background: transparent;
+    pointer-events: auto;
+    touch-action: none;
+}
+
+/* transition: 30x30 square */
+.pv-transition {
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-sizing: border-box;
+    background: var(--pv-surface);
+    border: 1px solid #000;
+}
+
+.pv-transition.pv-active {
+    background: #62fa75;
+}
+
+.pv-transition.pv-firing {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/* Canvas node label. Scoped to .pv-node deliberately: a second, unrelated
+   `.pv-label` further down styles form labels inside dialogs, and at equal
+   specificity the later rule was winning — so every node label on the canvas
+   silently rendered at 14px with a stray 6px bottom margin instead of the 12px
+   authored here. The descendant selector settles it without renaming the class
+   across the component. */
+.pv-node .pv-label {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 12px;
+    font-weight: 400;
+    color: #222;
+    top: 100%;
+    margin-top: 6px;
+    margin-bottom: 0;
+    pointer-events: none;
+    /* The node box is 30-80px wide and the label is positioned inside it, so
+       without these a multi-word label shrank to the box and wrapped one word
+       per line ("Waiting / in / queue"). Size to the text, wrap at 150px. */
+    width: max-content;
+    max-width: 150px;
+    text-align: center;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+/* petri-layout.js picks the side of the node that no arc passes through */
+.pv-node .pv-label[data-side="above"] { top: auto; bottom: 100%; margin-top: 0; margin-bottom: 6px; }
+.pv-node .pv-label[data-side="right"] { left: 100%; top: 50%; transform: translateY(-50%); margin: 0 0 0 4px; text-align: left; }
+.pv-node .pv-label[data-side="left"] { left: auto; right: 100%; top: 50%; transform: translateY(-50%); margin: 0 4px 0 0; text-align: right; }
+.pv-place .pv-label[data-side="right"] { left: calc(50% + 22px); }
+.pv-place .pv-label[data-side="left"] { right: calc(50% + 22px); }
+.pv-place .pv-label[data-side="above"] { bottom: calc(50% + 22px); }
+
+/* tokens: small circles inside place */
+.pv-token {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--pv-surface);
+    color: #000;
+    min-width: 20px;
+    height: 20px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    padding: 0 6px;
+    border: 1px solid var(--pv-border);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+    pointer-events: none;
+}
+
+.pv-token-dot {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #000;
+    box-shadow: none;
+    pointer-events: none;
+}
+
+/* Token breakdown on hover */
+.pv-token-breakdown {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    z-index: 1000;
+}
+
+.pv-token-breakdown-item {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: 24px;
+    height: 24px;
+}
+
+.pv-token-breakdown-circle {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    border: 2px solid;
+    background: var(--pv-surface);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    position: relative;
+}
+
+.pv-token-breakdown-count {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 11px;
+    font-weight: 700;
+    /* Background color is set dynamically to match token color */
+    padding: 2px 6px;
+    border-radius: 10px;
+    min-width: 20px;
+    text-align: center;
+    pointer-events: none;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    /* Text color is set dynamically based on background color brightness */
+}
+
+.pv-inhibit {
+    stroke: #c0392b;
+}
+
+.pv-weight {
+    position: absolute;
+    font-size: 11px;
+    background: var(--pv-surface);
+    padding: 2px 6px;
+    border-radius: 12px;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+    pointer-events: none;
+    border: 1px solid transparent;
+}
+
+.pv-weight-inhibit {
+    font-style: italic;
+}
+
+/* Label-edit mode highlighting */
+.pv-label-editable {
+    outline: 3px dashed rgba(0, 120, 215, 0.6);
+    cursor: pointer;
+}
+
+.pv-label-editable:hover {
+    outline-color: rgba(0, 120, 215, 0.9);
+}
+
+/* Group-select mode highlighting */
+.pv-group-selected {
+    outline: 3px solid rgba(255, 165, 0, 0.8);
+    box-shadow: 0 0 8px rgba(255, 165, 0, 0.5);
+}
+
+.pv-group-selected:hover {
+    outline-color: rgba(255, 140, 0, 1);
+}
+
+/* Layout: Canvas container and JSON editor as peers */
+.pv-canvas-container {
+    flex: 1 1 auto;
+    min-width: 200px;
+    min-height: 150px;
+    position: relative;
+    overflow: hidden;
+    /* clip cannot be scrolled even programmatically: a focused node or button must not shift the node layer
+       out from under the arc canvas (play mode detached the arrows this way). */
+    overflow: clip;
+    /* Prevent default touch behaviors like scroll/zoom during pan/drag */
+    touch-action: none;
+}
+
+.pv-stage {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    transform-origin: 0 0;
+}
+
+/* Divider between canvas and editor */
+.pv-layout-divider {
+    flex: 0 0 8px;
+    background: linear-gradient(180deg, var(--pv-surface-3) 0%, var(--pv-surface-2) 50%, var(--pv-surface-3) 100%);
+    cursor: row-resize;
+    position: relative;
+    z-index: 50;
+    transition: background 0.2s;
+}
+
+.pv-layout-divider:hover,
+.pv-layout-divider:active {
+    background: linear-gradient(180deg, var(--pv-active) 0%, var(--pv-hover) 50%, var(--pv-active) 100%);
+}
+
+.pv-layout-divider::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 40px;
+    height: 3px;
+    background: var(--pv-grip);
+    border-radius: 2px;
+}
+
+/* Horizontal divider when layout is horizontal */
+.pv-root.pv-layout-horizontal .pv-layout-divider {
+    background: linear-gradient(90deg, var(--pv-surface-3) 0%, var(--pv-surface-2) 50%, var(--pv-surface-3) 100%);
+    cursor: col-resize;
+}
+
+.pv-root.pv-layout-horizontal .pv-layout-divider:hover,
+.pv-root.pv-layout-horizontal .pv-layout-divider:active {
+    background: linear-gradient(90deg, var(--pv-active) 0%, var(--pv-hover) 50%, var(--pv-active) 100%);
+}
+
+.pv-root.pv-layout-horizontal .pv-layout-divider::before {
+    width: 3px;
+    height: 40px;
+}
+
+/* JSON Editor as peer component */
+.pv-json-editor {
+    flex: 1 1 auto;
+    min-width: 200px;
+    min-height: 150px;
+    padding: 12px;
+    background: var(--pv-panel-2);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    overflow: auto;
+    border-radius: 0;
+    box-shadow: none;
+    position: relative;
+    z-index: 10;
+}
+
+/* Override fixed positioning when in split layout */
+.pv-root .pv-json-editor {
+    position: relative;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    height: auto;
+    max-height: none;
+}
+
+/* Layout toggle button */
+.pv-layout-toggle {
+    position: absolute;
+    top: 10px;
+    right: 70px;
+    width: 44px;
+    height: 36px;
+    border-radius: 6px;
+    border: none;
+    background: var(--pv-panel-soft);
+    box-shadow: 0 2px 6px var(--pv-shadow);
+    cursor: pointer;
+    font-size: 16px;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    transition: background 0.2s;
+}
+
+.pv-layout-toggle:hover {
+    background: var(--pv-panel);
+}
+
+.pv-layout-toggle:active {
+    background: var(--pv-surface-3);
+}
+
+/* Remove focus outline on toolbar buttons to avoid visual inconsistency */
+.pv-tool:focus,
+.pv-play:focus {
+    outline: none;
+}
+
+/* Keep keyboard navigation accessible with visible focus for keyboard users */
+.pv-tool:focus-visible,
+.pv-play:focus-visible {
+    outline: 2px solid var(--pv-focus-ring);
+    outline-offset: 2px;
+}
+
+/* ============================================
+   ACE Editor Toolbar & Components
+   ============================================ */
+
+.pv-ace-toolbar {
+    display: flex;
+    gap: 6px;
+    padding: 6px 4px;
+    align-items: center;
+    background: transparent;
+}
+
+.pv-ace-toolbar-btn {
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--pv-border);
+    background: var(--pv-surface);
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.pv-ace-editor-wrapper {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 120px;
+    box-sizing: border-box;
+    border-radius: 6px;
+    border: 1px solid var(--pv-border);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+}
+
+.pv-ace-editor {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 120px;
+}
+
+/* ============================================
+   Modal Overlays & Dialogs
+   ============================================ */
+
+.pv-modal-overlay {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--pv-scrim);
+    z-index: 2147483646;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.pv-modal-dialog {
+    background: var(--pv-surface);
+    border-radius: 8px;
+    padding: 24px;
+    max-width: 600px;
+    width: 100%;
+    box-shadow: 0 4px 20px var(--pv-shadow-lg);
+    max-height: 85vh;
+    overflow: auto;
+}
+
+.pv-modal-dialog-wide {
+    max-width: 700px;
+    max-height: 85vh;
+    overflow: auto;
+}
+
+.pv-modal-dialog-xl {
+    max-width: 900px;
+    max-height: 90vh;
+    border: 1px solid var(--pv-border);
+    border-radius: 12px;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+.pv-modal-title {
+    margin: 0 0 16px 0;
+    font-size: 20px;
+    font-weight: bold;
+    color: var(--pv-ink);
+}
+
+.pv-modal-title-lg {
+    font-size: 22px;
+}
+
+.pv-modal-description {
+    margin: '0 0 16px 0';
+    font-size: 14px;
+    color: var(--pv-ink-secondary);
+}
+
+/* Body of an xl dialog: the dialog has no padding of its own (the header
+   spans edge to edge), so everything under the header gets the header's 24px
+   inset here, once, for every xl dialog (goals, structure, workbench,
+   components, results) rather than per dialog. Long words and wide tables
+   wrap instead of pushing a horizontal scrollbar onto the whole dialog. */
+.pv-modal-dialog-xl > :not(.pv-dialog-header) {
+    margin-left: 24px;
+    margin-right: 24px;
+    min-width: 0;
+    max-width: calc(100% - 48px);
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+}
+.pv-modal-dialog-xl > .pv-dialog-header + * {
+    margin-top: 16px;
+}
+.pv-modal-dialog-xl > :last-child {
+    margin-bottom: 20px;
+}
+.pv-modal-dialog-xl table {
+    max-width: 100%;
+    border-collapse: collapse;
+}
+.pv-modal-dialog-xl td,
+.pv-modal-dialog-xl th {
+    overflow-wrap: anywhere;
+    vertical-align: top;
+    padding: 2px 8px 2px 0;
+    text-align: left;
+}
+.pv-modal-dialog-xl pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+}
+
+/* ============================================
+   Dialog Headers
+   ============================================ */
+
+.pv-dialog-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--pv-border);
+    background: var(--pv-surface-2);
+    border-radius: 12px 12px 0 0;
+}
+
+.pv-dialog-header-title {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--pv-ink);
+}
+
+.pv-dialog-close-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--pv-surface-2);
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pv-ink-secondary);
+    transition: background 0.2s, color 0.2s;
+}
+
+.pv-dialog-close-icon:hover {
+    background: var(--pv-surface-3);
+    color: var(--pv-ink);
+}
+
+.pv-dialog-close-icon:active {
+    background: var(--pv-hover);
+}
+
+/* ============================================
+   Form Elements
+   ============================================ */
+
+.pv-input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 14px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-family: inherit;
+}
+
+.pv-input:focus {
+    outline: none;
+    border-color: var(--pv-accent);
+}
+
+.pv-input-mono {
+    font-family: monospace;
+}
+
+.pv-input-sm {
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.pv-textarea {
+    width: 100%;
+    padding: 12px;
+    font-size: 14px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    font-family: monospace;
+    resize: vertical;
+    background: var(--pv-surface-2);
+}
+
+.pv-textarea:focus {
+    outline: none;
+    border-color: var(--pv-accent);
+}
+
+.pv-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--pv-ink);
+    display: block;
+    margin-bottom: 6px;
+}
+
+.pv-label-sm {
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+/* ============================================
+   Buttons
+   ============================================ */
+
+.pv-btn {
+    padding: 8px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid var(--pv-border);
+    background: var(--pv-surface-2);
+    color: var(--pv-ink);
+}
+
+.pv-btn:hover {
+    background: var(--pv-surface-3);
+}
+
+.pv-btn-primary {
+    color: var(--pv-accent-ink);
+    background: var(--pv-accent);
+    border: none;
+}
+
+.pv-btn-primary:hover {
+    background: var(--pv-accent-strong);
+}
+
+.pv-btn-success {
+    color: var(--pv-accent-ink);
+    background: var(--pv-success);
+    border: none;
+}
+
+.pv-btn-success:hover {
+    background: var(--pv-success-strong);
+}
+
+.pv-btn-danger {
+    color: var(--pv-accent-ink);
+    background: var(--pv-danger);
+    border: none;
+}
+
+.pv-btn-danger:hover {
+    background: var(--pv-danger-strong);
+}
+
+.pv-btn-sm {
+    padding: 6px 12px;
+    font-size: 13px;
+}
+
+.pv-btn-lg {
+    padding: 12px 24px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.pv-btn-block {
+    width: 100%;
+}
+
+/* ============================================
+   Button Containers
+   ============================================ */
+
+.pv-btn-container {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+.pv-btn-container-center {
+    justify-content: center;
+}
+
+/* ============================================
+   Fallback Editor Toolbar
+   ============================================ */
+
+.pv-editor-toolbar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+    flex-wrap: wrap;
+}
+
+.pv-editor-toolbar-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 4px;
+    border: 1px solid var(--pv-border);
+    background: var(--pv-surface);
+    cursor: pointer;
+}
+
+.pv-editor-toolbar-btn:hover {
+    background: var(--pv-surface-2);
+}
+
+.pv-editor-textarea {
+    width: 100%;
+    flex: 1 1 auto;
+    min-height: 120px;
+    font-family: monospace;
+    font-size: 12px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    padding: 10px;
+    box-sizing: border-box;
+    resize: none;
+}
+
+/* ============================================
+   Open URL Dialog
+   ============================================ */
+
+.pv-url-dialog {
+    max-width: 500px;
+}
+
+.pv-url-dialog-title {
+    margin: 0 0 16px 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--pv-ink);
+}
+
+.pv-headers-container {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 12px;
+    max-height: 150px;
+    overflow-y: auto;
+}
+
+.pv-header-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+.pv-header-input {
+    flex: 1;
+    padding: 8px 10px;
+    font-size: 13px;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+}
+
+.pv-header-remove-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    background: var(--pv-danger-surface);
+    color: var(--pv-danger-surface-ink);
+    border: 1px solid var(--pv-danger-surface-border);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.pv-header-remove-btn:hover {
+    background: var(--pv-danger-surface-hover);
+}
+
+.pv-add-header-btn {
+    padding: 6px 12px;
+    font-size: 12px;
+    background: var(--pv-info-surface);
+    color: var(--pv-info-ink);
+    border: 1px solid var(--pv-info-border);
+    border-radius: 4px;
+    cursor: pointer;
+    margin-bottom: 16px;
+}
+
+.pv-add-header-btn:hover {
+    background: var(--pv-info-surface-hover);
+}
+
+/* ============================================
+   Share Dialog
+   ============================================ */
+
+.pv-share-textarea {
+    width: 100%;
+    height: 60px;
+    padding: 12px;
+    font-size: 13px;
+    font-family: monospace;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    background: var(--pv-surface-2);
+    resize: none;
+    box-sizing: border-box;
+}
+
+.pv-share-preview-container {
+    text-align: center;
+    padding: 16px;
+    background: var(--pv-surface-2);
+    border-radius: 6px;
+    margin-bottom: 16px;
+}
+
+.pv-share-preview-img {
+    max-width: 100%;
+    max-height: 200px;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+}
+
+/* ============================================
+   Scale Meter
+   ============================================ */
+
+.pv-scale-meter {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 52px;
+    height: 160px;
+    padding: 8px;
+    background: var(--pv-panel-soft);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px var(--pv-shadow);
+    /* Was 3000, which outranked the mode menu (1200), the hamburger and the
+       login button (1300) — a zoom readout has no business painting over the
+       app's own chrome. */
+    z-index: 1100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    user-select: none;
+    font-family: var(--pv-font);
+}
+
+.pv-scale-label {
+    font-size: 12px;
+    color: var(--pv-ink);
+    line-height: 1;
+}
+
+.pv-scale-reset {
+    width: 36px;
+    height: 20px;
+    border-radius: 6px;
+    border: 1px solid var(--pv-border);
+    background: var(--pv-surface);
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--pv-ink);
+    margin-bottom: 4px;
+    padding: 0;
+}
+
+.pv-scale-reset:hover {
+    background: var(--pv-surface-2);
+    border-color: var(--pv-ink-muted);
+}
+
+.pv-scale-track {
+    position: relative;
+    width: 10px;
+    flex: 1 1 auto;
+    height: 100%;
+    background: var(--pv-surface-3);
+    border-radius: 6px;
+    overflow: hidden;
+    align-self: center;
+}
+
+.pv-scale-fill {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 0;
+    width: 10px;
+    height: 0%;
+    background: linear-gradient(180deg, var(--pv-accent), var(--pv-accent-strong));
+    border-radius: 6px;
+}
+
+.pv-scale-thumb {
+    position: absolute;
+    left: 50%;
+    transform: translate(-50%, 50%);
+    bottom: 0%;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--pv-surface);
+    border: 2px solid var(--pv-accent);
+    box-shadow: 0 1px 3px var(--pv-shadow-md);
+}
+
+.pv-scale-legend {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    color: var(--pv-ink-secondary);
+}
+
+/* ============================================
+   Help Dialog
+   ============================================ */
+
+.pv-help-title {
+    margin: 0 0 16px 0;
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--pv-ink);
+}
+
+.pv-help-content {
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--pv-ink);
+}
+
+.pv-help-content h3 {
+    margin: 16px 0 8px 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--pv-ink);
+}
+
+.pv-help-content h4 {
+    margin: 12px 0 6px 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.pv-help-content p {
+    margin: 0 0 12px 0;
+}
+
+.pv-help-content ul {
+    margin: 6px 0 12px 20px;
+    padding: 0;
+}
+
+.pv-help-content ul ul {
+    margin: 4px 0 4px 20px;
+}
+
+.pv-help-close-btn {
+    display: block;
+    margin: 20px auto 0;
+    padding: 10px 32px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--pv-accent-ink);
+    background: var(--pv-accent);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.pv-help-close-btn:hover {
+    background: var(--pv-accent-strong);
+}
+
+/* ============================================
+   Simulation Dialog
+   ============================================ */
+
+.pv-sim-overlay {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--pv-scrim);
+    z-index: 2147483646;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.pv-sim-dialog {
+    background: var(--pv-surface);
+    border-radius: 12px;
+    padding: 0;
+    max-width: 900px;
+    width: 100%;
+    box-shadow: 0 4px 20px var(--pv-shadow-lg);
+    max-height: 90vh;
+    border: 1px solid var(--pv-border);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+}
+
+.pv-sim-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--pv-border);
+}
+
+.pv-sim-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--pv-ink);
+}
+
+.pv-sim-close-btn {
+    background: transparent;
+    border: none;
+    font-size: 32px;
+    line-height: 1;
+    color: var(--pv-ink-secondary);
+    cursor: pointer;
+    padding: 0;
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 4px;
+    transition: background 0.2s, color 0.2s;
+}
+
+.pv-sim-close-btn:hover {
+    background: var(--pv-surface-2);
+    color: var(--pv-ink);
+}
+
+.pv-sim-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px;
+    min-height: 0;
+}
+
+.pv-sim-description {
+    margin: 0 0 20px 0;
+    font-size: 14px;
+    color: var(--pv-ink-secondary);
+    line-height: 1.5;
+}
+
+.pv-sim-controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+}
+
+.pv-sim-section {
+    margin-bottom: 16px;
+}
+
+.pv-sim-section-title {
+    margin: 0 0 8px 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--pv-ink);
+}
+
+.pv-sim-field-label {
+    display: block;
+    font-size: 13px;
+    margin-bottom: 4px;
+    color: var(--pv-ink);
+}
+
+.pv-sim-field-input {
+    width: 100%;
+    padding: 6px;
+    font-size: 13px;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+    box-sizing: border-box;
+}
+
+.pv-sim-field-input-mb {
+    margin-bottom: 8px;
+}
+
+.pv-sim-field-input:focus {
+    outline: none;
+    border-color: var(--pv-accent);
+}
+
+.pv-sim-variables-container {
+    max-height: 150px;
+    overflow: auto;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+    padding: 8px;
+    background: var(--pv-surface-2);
+}
+
+.pv-sim-no-items {
+    margin: 0;
+    font-size: 13px;
+    color: var(--pv-ink-muted);
+    font-style: italic;
+}
+
+.pv-sim-checkbox-wrapper {
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+}
+
+.pv-sim-checkbox {
+    margin-right: 8px;
+    cursor: pointer;
+}
+
+.pv-sim-checkbox-label {
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--pv-ink);
+}
+
+.pv-sim-rate-wrapper {
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.pv-sim-rate-label {
+    font-size: 13px;
+    color: var(--pv-ink);
+    flex: 1;
+    margin-right: 8px;
+}
+
+.pv-sim-rate-input {
+    width: 80px;
+    padding: 4px;
+    font-size: 13px;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+}
+
+.pv-sim-rate-input:focus {
+    outline: none;
+    border-color: var(--pv-accent);
+}
+
+.pv-sim-plot-container {
+    margin-top: 20px;
+    padding: 16px;
+    border: 1px solid var(--pv-border);
+    border-radius: 8px;
+    background: var(--pv-surface-2);
+    min-height: 400px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pv-sim-plot-placeholder {
+    margin: 0;
+    font-size: 14px;
+    color: var(--pv-ink-muted);
+    font-style: italic;
+}
+
+.pv-sim-buttons {
+    margin-top: 20px;
+    padding: 16px 24px;
+    border-top: 1px solid var(--pv-border);
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+    background: var(--pv-surface-2);
+}
+
+.pv-sim-btn {
+    padding: 10px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+}
+
+.pv-sim-btn-primary {
+    color: var(--pv-accent-ink);
+    background: var(--pv-accent);
+}
+
+.pv-sim-btn-primary:hover {
+    background: var(--pv-accent-strong);
+}
+
+.pv-sim-btn-export {
+    color: var(--pv-accent-ink);
+    background: var(--pv-accent-alt);
+}
+
+.pv-sim-btn-export:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.pv-sim-btn-secondary {
+    color: var(--pv-ink);
+    background: var(--pv-surface-2);
+    border: 1px solid var(--pv-border);
+}
+
+.pv-sim-btn-secondary:hover {
+    background: var(--pv-surface-3);
+}
+
+/* ============================================
+   Layout Algorithm Dialog
+   ============================================ */
+
+.pv-layout-overlay {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--pv-scrim);
+    z-index: 2147483646;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.pv-layout-dialog {
+    background: var(--pv-surface);
+    border-radius: 8px;
+    padding: 24px;
+    max-width: 500px;
+    width: 100%;
+    box-shadow: 0 4px 20px var(--pv-shadow-lg);
+    max-height: 85vh;
+    overflow: auto;
+}
+
+.pv-layout-dialog-title {
+    margin: 0 0 16px 0;
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--pv-ink);
+}
+
+.pv-layout-dialog-desc {
+    margin: 0 0 16px 0;
+    font-size: 14px;
+    color: var(--pv-ink-secondary);
+}
+
+.pv-layout-options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.pv-layout-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 16px;
+    background: var(--pv-surface-2);
+    border: 2px solid var(--pv-border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+}
+
+.pv-layout-option:hover {
+    background: var(--pv-surface-3);
+    border-color: var(--pv-accent);
+}
+
+.pv-layout-option-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.pv-layout-option-icon {
+    font-size: 20px;
+}
+
+.pv-layout-option-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--pv-ink);
+}
+
+.pv-layout-option-desc {
+    font-size: 13px;
+    color: var(--pv-ink-secondary);
+    line-height: 1.4;
+}
+
+.pv-layout-close-btn {
+    margin-top: 20px;
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--pv-ink);
+    background: var(--pv-surface-2);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.pv-layout-close-btn:hover {
+    background: var(--pv-surface-3);
+}
+
+/* ============================================
+   My Diagrams Dialog
+   ============================================ */
+
+.pv-diagrams-overlay {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--pv-scrim);
+    z-index: 2147483646;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.pv-diagrams-dialog {
+    background: var(--pv-surface);
+    border-radius: 8px;
+    padding: 24px;
+    max-width: 800px;
+    width: 100%;
+    max-height: 80vh;
+    overflow: auto;
+    box-shadow: 0 4px 20px var(--pv-shadow-lg);
+}
+
+.pv-diagrams-title {
+    margin: 0 0 16px 0;
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--pv-ink);
+}
+
+.pv-diagrams-loading {
+    padding: 20px;
+    text-align: center;
+    color: var(--pv-ink-secondary);
+}
+
+.pv-diagrams-empty {
+    padding: 40px 20px;
+    text-align: center;
+    color: var(--pv-ink-secondary);
+    font-size: 14px;
+}
+
+.pv-diagrams-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.pv-diagram-card {
+    border: 1px solid var(--pv-border);
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: box-shadow 0.2s, transform 0.2s;
+}
+
+.pv-diagram-card:hover {
+    box-shadow: 0 4px 12px var(--pv-shadow);
+    transform: translateY(-2px);
+}
+
+.pv-diagram-thumbnail {
+    width: 100%;
+    height: 120px;
+    background: var(--pv-surface-2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.pv-diagram-thumbnail img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.pv-diagram-info {
+    padding: 12px;
+}
+
+.pv-diagram-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--pv-ink);
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pv-diagram-desc {
+    font-size: 12px;
+    color: var(--pv-ink-secondary);
+    margin-bottom: 6px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.4;
+}
+
+.pv-diagram-date {
+    font-size: 11px;
+    color: var(--pv-ink-muted);
+}
+
+.pv-diagram-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+.pv-diagram-open-btn {
+    flex: 1;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: var(--pv-accent-ink);
+    background: var(--pv-accent);
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.pv-diagram-open-btn:hover {
+    background: var(--pv-accent-strong);
+}
+
+.pv-diagram-actions {
+    display: flex;
+    border-top: 1px solid var(--pv-border);
+}
+
+.pv-diagram-action-btn {
+    flex: 1;
+    padding: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 12px;
+}
+
+.pv-diagram-action-btn-open {
+    color: var(--pv-accent);
+}
+
+.pv-diagram-action-btn-open:hover {
+    background: var(--pv-info-surface);
+}
+
+.pv-diagram-action-btn-delete {
+    color: var(--pv-danger);
+    border-left: 1px solid var(--pv-border);
+}
+
+.pv-diagram-action-btn-delete:hover {
+    background: var(--pv-panel)5f5;
+}
+
+.pv-diagrams-close-btn {
+    padding: 10px 24px;
+    font-size: 14px;
+    font-weight: 500;
+    background: var(--pv-neutral);
+    color: var(--pv-accent-ink);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.pv-diagrams-close-btn:hover {
+    background: var(--pv-neutral-strong);
+}
+
+/* ============================================
+   Edit Details Dialog
+   ============================================ */
+
+.pv-edit-dialog {
+    max-width: 450px;
+}
+
+.pv-edit-dialog-title {
+    margin: 0 0 20px 0;
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--pv-ink);
+}
+
+.pv-edit-field-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--pv-ink-secondary);
+    display: block;
+    margin-bottom: 6px;
+}
+
+.pv-edit-field-input {
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 14px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    box-sizing: border-box;
+    margin-bottom: 16px;
+}
+
+.pv-edit-field-input:focus {
+    outline: none;
+    border-color: var(--pv-accent);
+}
+
+/* Edit Remote Diagram Details Dialog */
+.pv-edit-diagram-overlay {
+    position: fixed;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--pv-scrim);
+    z-index: 2147483647;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.pv-edit-diagram-dialog {
+    background: var(--pv-surface);
+    border-radius: 8px;
+    padding: 24px;
+    max-width: 500px;
+    width: 100%;
+    box-shadow: 0 4px 20px var(--pv-shadow-lg);
+}
+
+.pv-edit-diagram-title {
+    margin: 0 0 16px 0;
+    font-size: 22px;
+    font-weight: bold;
+    color: var(--pv-ink);
+}
+
+.pv-edit-diagram-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--pv-ink);
+    margin-bottom: 4px;
+}
+
+.pv-edit-diagram-input {
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 14px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    margin-bottom: 16px;
+    box-sizing: border-box;
+}
+
+.pv-edit-diagram-input:focus {
+    outline: none;
+    border-color: var(--pv-accent);
+}
+
+.pv-edit-diagram-textarea {
+    width: 100%;
+    padding: 8px 12px;
+    font-size: 14px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    margin-bottom: 20px;
+    box-sizing: border-box;
+    resize: vertical;
+}
+
+.pv-edit-diagram-textarea:focus {
+    outline: none;
+    border-color: var(--pv-accent);
+}
+
+.pv-edit-diagram-buttons {
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+
+.pv-edit-diagram-btn-cancel {
+    padding: 10px 20px;
+    font-size: 14px;
+    background: var(--pv-surface-2);
+    color: var(--pv-ink);
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.pv-edit-diagram-btn-cancel:hover {
+    background: var(--pv-border);
+}
+
+.pv-edit-diagram-btn-save {
+    padding: 10px 20px;
+    font-size: 14px;
+    background: var(--pv-success);
+    color: var(--pv-accent-ink);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.pv-edit-diagram-btn-save:hover {
+    background: var(--pv-success-strong);
+}
+
+.pv-edit-diagram-btn-save:disabled {
+    background: var(--pv-success-muted);
+    cursor: not-allowed;
+}
+
+/* ============================================
+   Hamburger Menu
+   ============================================ */
+
+.pv-hamburger-btn {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 6px;
+    border: none;
+    background: var(--pv-panel-soft);
+    box-shadow: 0 2px 6px var(--pv-shadow);
+    cursor: pointer;
+    font-size: 20px;
+    z-index: 1300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    transition: background 0.2s;
+}
+
+.pv-hamburger-btn:hover {
+    background: var(--pv-panel);
+}
+
+.pv-hamburger-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: var(--pv-scrim);
+    z-index: 1299;
+}
+
+.pv-hamburger-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 300px;
+    height: 100%;
+    background: var(--pv-surface);
+    box-shadow: 2px 0 8px var(--pv-shadow-sm);
+    display: flex;
+    flex-direction: column;
+    z-index: 1300;
+}
+
+.pv-hamburger-header {
+    padding: 16px 16px 16px 60px;
+    border-bottom: 1px solid var(--pv-border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: relative;
+}
+
+.pv-hamburger-header-btn {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pv-ink-secondary);
+}
+
+.pv-hamburger-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.pv-hamburger-close-btn {
+    background: transparent;
+    border: none;
+    font-size: 28px;
+    cursor: pointer;
+    padding: 0;
+    line-height: 1;
+    color: var(--pv-ink-secondary);
+}
+
+.pv-hamburger-content {
+    padding: 8px 0;
+    flex: 1 1 auto;
+    overflow: auto;
+}
+
+.pv-hamburger-dropdown {
+    position: absolute;
+    top: 55px;
+    left: 10px;
+    min-width: 180px;
+    background: var(--pv-panel-soft);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px var(--pv-shadow-md);
+    z-index: 1300;
+    padding: 6px 0;
+    user-select: none;
+}
+
+.pv-hamburger-separator {
+    height: 1px;
+    background: var(--pv-border);
+    margin: 8px 0;
+}
+
+.pv-hamburger-user-info {
+    padding: 10px 16px;
+    font-size: 13px;
+    color: var(--pv-ink-secondary);
+    border-bottom: 1px solid var(--pv-border);
+}
+
+/* ============================================
+   Top-Right User/Login Button
+   ============================================ */
+
+.pv-top-right-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 6px;
+    border: none;
+    background: var(--pv-panel-soft);
+    box-shadow: 0 2px 6px var(--pv-shadow);
+    cursor: pointer;
+    font-size: 14px;
+    font-family: var(--pv-font);
+    z-index: 1300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    transition: background 0.2s;
+    white-space: nowrap;
+}
+
+.pv-top-right-btn:hover {
+    background: var(--pv-panel);
+}
+
+/* Legacy menu classes for compatibility */
+.pv-menu-btn {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    border: none;
+    background: var(--pv-panel-soft);
+    box-shadow: 0 2px 8px var(--pv-shadow);
+    cursor: pointer;
+    font-size: 20px;
+    z-index: 2000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s;
+}
+
+.pv-menu-btn:hover {
+    background: var(--pv-surface);
+}
+
+.pv-menu-container {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 2100;
+    display: flex;
+}
+
+.pv-menu-panel {
+    width: 280px;
+    max-width: 80vw;
+    height: 100%;
+    background: var(--pv-surface);
+    box-shadow: 2px 0 12px var(--pv-shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.pv-menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px;
+    border-bottom: 1px solid var(--pv-border);
+    background: var(--pv-surface-2);
+}
+
+.pv-menu-header-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pv-ink-secondary);
+}
+
+.pv-menu-header-btn:hover {
+    background: var(--pv-surface-2);
+}
+
+.pv-menu-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--pv-ink);
+    margin: 0;
+}
+
+.pv-menu-close-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--pv-surface-2);
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pv-ink-secondary);
+}
+
+.pv-menu-close-btn:hover {
+    background: var(--pv-surface-3);
+}
+
+.pv-menu-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+}
+
+.pv-menu-backdrop {
+    flex: 1;
+    background: var(--pv-scrim-soft);
+    cursor: pointer;
+}
+
+.pv-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    cursor: pointer;
+    transition: background 0.15s;
+    border: none;
+    background: none;
+    width: 100%;
+    text-align: left;
+    font-size: 14px;
+    color: var(--pv-ink);
+}
+
+.pv-menu-item:hover {
+    background: var(--pv-surface-2);
+}
+
+.pv-menu-item-icon {
+    font-size: 18px;
+    width: 24px;
+    text-align: center;
+}
+
+.pv-menu-separator {
+    height: 1px;
+    background: var(--pv-surface-3);
+    margin: 8px 16px;
+}
+
+.pv-menu-user-info {
+    padding: 12px 16px;
+    font-size: 13px;
+    color: var(--pv-ink-secondary);
+    background: var(--pv-surface-2);
+    border-radius: 6px;
+    margin: 8px 16px;
+}
+
+/* ============================================
+   Mode Toolbar
+   ============================================ */
+
+.pv-mode-menu {
+    position: absolute;
+    display: flex;
+    flex-direction: row;
+    gap: 8px;
+    padding: 6px 8px;
+    background: var(--pv-panel-soft);
+    border-radius: 8px;
+    box-shadow: 0 2px 6px var(--pv-shadow);
+    z-index: 1200;
+    align-items: center;
+    user-select: none;
+    font-size: 14px;
+}
+
+.pv-mode-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s;
+}
+
+.pv-mode-btn:hover {
+    background: var(--pv-hover-soft);
+}
+
+.pv-mode-btn.pv-active {
+    background: var(--pv-active-soft);
+}
+
+.pv-play-btn {
+    width: 44px;
+    height: 36px;
+    border-radius: 6px;
+    border: none;
+    background: linear-gradient(180deg, var(--pv-surface), var(--pv-surface-2));
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.pv-play-btn:hover {
+    background: linear-gradient(180deg, var(--pv-surface-2), var(--pv-surface-3));
+}
+
+/* ============================================
+   Invalid Flash Animation
+   ============================================ */
+
+.pv-invalid {
+    animation: pv-flash-invalid 0.35s ease;
+}
+
+@keyframes pv-flash-invalid {
+    0%, 100% { box-shadow: none; }
+    50% { box-shadow: 0 0 0 3px var(--pv-danger-glow); }
+}
+
+/* ============================================================
+   Toolbar + simulation state feedback
+   ============================================================ */
+.pv-tool.pv-active {
+    background: color-mix(in srgb, var(--pv-accent) 14%, transparent);
+    box-shadow: inset 0 0 0 1.5px var(--pv-accent);
+    border-radius: 6px;
+}
+.pv-tool:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+.pv-simulating .pv-canvas-container {
+    box-shadow: inset 0 0 0 3px var(--pv-accent);
+}
+.pv-simulating .pv-play {
+    background: color-mix(in srgb, var(--pv-accent) 18%, transparent);
+    border-radius: 6px;
+}
+.pv-transition.pv-firing {
+    animation: pv-fire-flash 240ms ease-out;
+}
+@keyframes pv-fire-flash {
+    0% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--pv-accent) 60%, transparent); }
+    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pv-accent) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pv-transition.pv-firing { animation: none; outline: 3px solid var(--pv-accent); }
+}
+
+/* ============================================================
+   Toasts (replace window.alert)
+   ============================================================ */
+.pv-toast-host {
+    position: fixed;
+    bottom: 84px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4000;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    pointer-events: none;
+    max-width: min(560px, 90vw);
+}
+.pv-toast {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    border: 1px solid var(--pv-border);
+    border-left: 4px solid var(--pv-accent);
+    border-radius: 8px;
+    padding: 10px 14px;
+    font: 13px/1.45 var(--pv-font);
+    box-shadow: 0 6px 24px var(--pv-shadow-md);
+    white-space: pre-line;
+    animation: pv-toast-in 160ms ease-out;
+    max-width: 100%;
+}
+.pv-toast-error { border-left-color: var(--pv-danger); }
+.pv-toast-success { border-left-color: var(--pv-success); }
+.pv-toast-out { opacity: 0; transition: opacity 280ms ease-out; }
+@keyframes pv-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: none; }
+}
+
+/* ============================================================
+   Analysis workbench
+   ============================================================ */
+.pv-analysis-dialog {
+    width: min(1100px, 94vw);
+    max-width: none;
+    max-height: 92vh;
+    display: flex;
+    flex-direction: column;
+    padding: 16px 20px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+}
+.pv-analysis-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--pv-border);
+    margin: 4px 0 0;
+}
+.pv-analysis-tab {
+    appearance: none;
+    background: none;
+    border: none;
+    border-bottom: 2px solid transparent;
+    padding: 8px 14px;
+    font: 600 13px/1 var(--pv-font);
+    color: var(--pv-ink-secondary);
+    cursor: pointer;
+}
+.pv-analysis-tab:hover { color: var(--pv-ink); }
+.pv-analysis-tab.pv-active {
+    color: var(--pv-accent);
+    border-bottom-color: var(--pv-accent);
+}
+.pv-analysis-hint {
+    margin: 8px 0;
+    font-size: 12.5px;
+    color: var(--pv-ink-secondary);
+}
+.pv-analysis-body {
+    display: flex;
+    gap: 16px;
+    flex: 1;
+    min-height: 0;
+}
+.pv-analysis-controls {
+    width: 250px;
+    flex: none;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+.pv-analysis-section { margin-bottom: 14px; }
+.pv-analysis-section h3 {
+    margin: 0 0 6px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--pv-ink-muted);
+}
+.pv-analysis-section label {
+    font-size: 12.5px;
+    color: var(--pv-ink);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.pv-analysis-section input[type="number"],
+.pv-analysis-section select {
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 12.5px;
+    width: 88px;
+}
+.pv-analysis-section select { width: 100%; }
+.pv-analysis-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.pv-analysis-range label { flex-direction: column; align-items: flex-start; }
+.pv-analysis-range input { width: 64px; }
+.pv-analysis-stack { display: flex; flex-direction: column; align-items: stretch; margin-bottom: 8px; gap: 3px; }
+.pv-analysis-checklist,
+.pv-analysis-rates {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 180px;
+    overflow-y: auto;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    padding: 8px;
+    background: var(--pv-surface-2);
+}
+.pv-analysis-rates label { justify-content: space-between; }
+.pv-analysis-rates input { width: 72px; }
+.pv-analysis-advanced summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--pv-ink-secondary);
+}
+.pv-analysis-main {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.pv-analysis-plot {
+    border: 1px solid var(--pv-border);
+    border-radius: 8px;
+    background: var(--pv-viz-surface);
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px;
+}
+.pv-analysis-plot svg { display: block; }
+.pv-analysis-placeholder { color: var(--pv-ink-muted); font-size: 13px; }
+.pv-analysis-error { color: var(--pv-danger); font-size: 13px; margin: 0; }
+.pv-analysis-results { overflow-x: auto; }
+.pv-analysis-table {
+    border-collapse: collapse;
+    font-size: 12.5px;
+    width: 100%;
+}
+.pv-analysis-table th,
+.pv-analysis-table td {
+    border-bottom: 1px solid var(--pv-border);
+    padding: 5px 10px;
+    text-align: left;
+    color: var(--pv-ink);
+}
+.pv-analysis-table th {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--pv-ink-muted);
+}
+.pv-analysis-table td.pv-num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.pv-analysis-actions { margin-top: 12px; }
+/* Small viewports. Height is part of the test because a phone in landscape is
+   844x390 — wider than the width breakpoint, but with under 200px per pane.
+   _isNarrowViewport() in petri-view.js matches this query exactly. */
+@media (max-width: 760px), (max-height: 520px) {
+    .pv-analysis-body { flex-direction: column; }
+    .pv-analysis-controls { width: auto; }
+
+    /* The JSON pane starts collapsed to its handle on a phone. The canvas grows
+       from zero into the slack (see _defaultCanvasFlex) and the run bar takes
+       what it needs, so the pane must not compete for height.
+
+       The collapse is explicit rather than intrinsic: once Ace mounts, the pane's
+       natural height is ~180px, so `flex: 0 0 auto` alone would still eat more
+       than half a landscape phone. Collapsed is height 0; .pv-json-open (set by
+       _toggleEditorPane) is the only way it takes space. */
+    .pv-root .pv-json-editor {
+        min-height: 0;
+        flex: 0 0 auto;
+        height: 0;
+        padding: 0 8px;
+        overflow: hidden;
+    }
+    .pv-root.pv-json-open .pv-json-editor {
+        height: auto;
+        flex: 0 0 55%;
+        padding: 8px;
+        overflow: auto;
+    }
+    .pv-canvas-container { min-height: 0; }
+
+    /* The scale meter is gone on phones, not merely shrunk. It is a desktop
+       affordance: pinch and double-tap already cover zoom, the run bar's ⛶ button
+       covers "show me everything", and parked at right:6px/top:50% it sat squarely
+       on top of the diagram it was reporting on. */
+    .pv-scale-meter { display: none; }
+
+    /* The mode pill is replaced by the docked run bar (_createMenu branches on
+       _isNarrowViewport). Belt-and-braces in case one is left over from a resize. */
+    .pv-mode-menu { display: none; }
+
+    /* Keep the handle visually slim but give it a real touch target, and make
+       the grip wide enough to read as draggable. */
+    .pv-layout-divider { flex: 0 0 14px; }
+    .pv-layout-divider::before { width: 56px; height: 4px; }
+    .pv-root:not(.pv-layout-horizontal) .pv-layout-divider::after {
+        content: '';
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: -10px;
+        bottom: -10px;
+    }
+
+    /* 44px is the minimum comfortable touch target. */
+    .pv-editor-toolbar-btn,
+    .pv-menu-btn,
+    .pv-menu-header-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    /* Keep the app chrome clear of the notch and the rounded corners. */
+    .pv-hamburger-btn { left: 10px; left: calc(10px + env(safe-area-inset-left, 0px)); }
+    .pv-top-right-btn { right: 10px; right: calc(10px + env(safe-area-inset-right, 0px)); }
+}
+
+/* Landscape phone (844x390). The stacked layout is still right — the diagram
+   wants the full width — but 390px of height leaves no room to spend on chrome,
+   so the bar goes on a diet and the fireable sheet gets a shallower cap.
+   Gated on a coarse pointer so a short desktop window is unaffected. */
+@media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+    .pv-run-bar { padding: 4px 8px; padding: 4px 8px calc(4px + env(safe-area-inset-bottom, 0px)); }
+    .pv-run-btn { min-height: 40px; }
+    .pv-fire-sheet { max-height: min(60vh, 220px); }
+
+    /* The wordmark and its fixed-position title band cost ~14% of the height
+       here for no information; the drawer already links home. */
+    .fixed-title { display: none; }
+}
+
+/* Modal dialogs become bottom sheets on a phone: a centred box sized for a
+   desktop viewport overflows a 390x844 screen, and its content is then
+   unreachable because the overlay itself does not scroll. dvh (not svh) here so
+   a software keyboard raised by a focused field does not push it off-screen. */
+@media (max-width: 760px), (max-height: 520px) {
+    .pv-modal-overlay,
+    .pv-layout-overlay,
+    .pv-diagrams-overlay,
+    .pv-edit-diagram-overlay {
+        align-items: flex-end;
+        padding: 0;
+    }
+
+    .pv-modal-overlay > *,
+    .pv-layout-overlay > *,
+    .pv-diagrams-overlay > *,
+    .pv-edit-diagram-overlay > * {
+        width: 100%;
+        max-width: none;
+        max-height: 88dvh;
+        overflow-y: auto;
+        touch-action: pan-y;
+        border-radius: 16px 16px 0 0;
+        padding-bottom: 16px;
+        padding-bottom: max(16px, env(safe-area-inset-bottom, 0px));
+    }
+
+    /* The analysis workbench renders its plot at 0px on a phone: the controls
+       column keeps its full intrinsic height while the plot's min-height never
+       gets a chance to apply. Give the plot a floor and let the dialog scroll.
+
+       .pv-analysis-body must also stop being height-constrained here. Stacked,
+       its two children are taller than the `flex: 1` box it gets, and since it
+       does not clip they overflowed it and painted straight through the action
+       row below. On a phone the sheet is the scroller; the body sizes to content. */
+    .pv-analysis-body {
+        flex: 0 0 auto;
+        min-height: 0;
+    }
+    .pv-analysis-main {
+        min-height: min(45vh, 260px);
+        overflow: visible;
+    }
+    .pv-analysis-controls {
+        flex: 0 0 auto;
+        max-height: none;
+        overflow: visible;
+    }
+}
+
+/* ============================================================
+   Phone run bar and fireable sheet
+   Built by _createRunBar()/_createFireSheet() in petri-view.js, which only
+   run when _isNarrowViewport() is true — so nothing here can reach desktop.
+   The bar is a flex child of .pv-root rather than an absolutely-positioned
+   child of the canvas pane, which is why it stays docked to the bottom edge
+   instead of floating over the diagram once the JSON pane opens.
+   ============================================================ */
+.pv-run-bar {
+    display: none;
+    position: relative; /* containing block for the fireable sheet */
+    flex-direction: column;
+    flex: 0 0 auto;
+    width: 100%;
+    box-sizing: border-box;
+    background: var(--pv-surface);
+    border-top: 1px solid var(--pv-border);
+    border-radius: 0;
+    padding: 6px 8px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+    z-index: 1200;
+}
+
+.pv-run-main {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.pv-run-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 10px;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--pv-ink);
+    background: var(--pv-surface-2);
+    border: 1px solid var(--pv-border);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.pv-run-btn:active { background: var(--pv-surface-3); }
+
+/* The fireable count is the bar's primary affordance, so it gets the accent
+   and takes the slack width. */
+.pv-run-fire {
+    flex: 1 1 auto;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--pv-accent);
+    border-color: var(--pv-accent-strong);
+    color: var(--pv-accent-ink);
+}
+
+/* Nothing can fire: stop advertising a tap that leads to an empty list. */
+.pv-run-fire.pv-run-dead {
+    background: var(--pv-surface-2);
+    border-color: var(--pv-border);
+    color: var(--pv-ink-muted);
+}
+
+.pv-run-bar.pv-fire-open .pv-run-fire { background: var(--pv-accent-strong); }
+
+.pv-run-step {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--pv-ink-secondary);
+    white-space: nowrap;
+    padding: 0 2px;
+}
+
+/* Edit tools stay one tap away, but off the presenting surface by default. */
+.pv-run-tools { display: none; gap: 4px; }
+.pv-run-bar.pv-run-editing .pv-run-tools { display: flex; }
+.pv-run-tools .pv-tool {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+}
+
+.pv-fire-sheet {
+    display: none;
+    /* Anchored above the bar rather than stacked in the root's flex column:
+       opening it must not resize the canvas or move the divider split. */
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    box-sizing: border-box;
+    max-height: min(45vh, 320px);
+    box-shadow: 0 -6px 18px var(--pv-shadow-sm);
+    overflow-y: auto;
+    /* Every ancestor sets touch-action: none for the canvas gestures, so the
+       sheet has to re-enable vertical panning or it cannot be scrolled. */
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    background: var(--pv-surface);
+    border-top: 1px solid var(--pv-border);
+    z-index: 1200;
+}
+
+.pv-fire-row {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid var(--pv-border);
+}
+
+.pv-fire-name {
+    flex: 1 1 auto;
+    min-height: 44px;
+    text-align: left;
+    padding: 0 12px;
+    font-size: 15px;
+    color: var(--pv-ink);
+    background: none;
+    border: 0;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pv-fire-name:active { background: var(--pv-surface-3); }
+
+.pv-fire-locate {
+    flex: 0 0 auto;
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 16px;
+    color: var(--pv-ink-secondary);
+    background: none;
+    border: 0;
+    border-left: 1px solid var(--pv-border);
+    cursor: pointer;
+}
+
+.pv-fire-empty {
+    padding: 14px 12px;
+    font-size: 13px;
+    color: var(--pv-ink-secondary);
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+    .pv-run-bar { display: flex; }
+    .pv-fire-sheet:not([hidden]) { display: block; }
+
+    /* .pv-root is a flex column and the bar is appended before the JSON editor
+       exists. Order pins it to the bottom regardless of DOM order, so the editor
+       cannot end up underneath it. */
+    .pv-root > .pv-run-bar { order: 99; }
+
+    /* _removeJsonEditor() writes an inline height:100%/min-height:100% here,
+       which would deny the bar any room. */
+    .pv-root > .pv-canvas-container {
+        height: auto;
+        min-height: 0;
+    }
+}
+
+/* ============================================================
+   Label legibility at fit scale (touch devices only)
+   _applyViewTransform() sets --pv-inv-scale and toggles pv-lod-min/pv-lod-mid
+   on .pv-root. Fitting a 30-node net to a 390px phone lands around 0.22x, where
+   every label is drawn at ~2.6 CSS px and adjacent ones overlap into an
+   unreadable smear. Dropping labels by importance is what makes a fitted
+   diagram read as topology rather than noise.
+
+   Scoped to (pointer: coarse) so a mouse user never loses a label; desktop also
+   sits at scale 1, above every threshold, so the classes are absent there anyway.
+   ============================================================ */
+@media (pointer: coarse) {
+    /* An unbreakable id like O00_O11_O22 is far wider than the 80px node box and
+       runs straight through its neighbours. */
+    .pv-node .pv-label {
+        max-width: 92px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Mid zoom: keep places (which carry the marking) and whatever can fire. */
+    .pv-root.pv-lod-mid .pv-transition:not(.pv-active) .pv-label { display: none; }
+
+    /* Far out: labels are sub-pixel. Keep only the two things a presenter is
+       pointing at — where the tokens are, and what can fire next. */
+    .pv-root.pv-lod-min .pv-label { display: none; }
+    .pv-root.pv-lod-min .pv-place[data-marked] .pv-label,
+    .pv-root.pv-lod-min .pv-transition.pv-active .pv-label { display: block; }
+}
+
+/* ============================================================
+   Dialog typography
+   Every dialog is appended to <body>, not into .pv-root, so none of them
+   inherited the app typeface — all eleven overlays rendered in the browser's
+   default serif, next to a sans-serif app. Form controls made it worse: they
+   do not inherit font at all, so a single dialog showed Times (container),
+   Arial 18px (buttons) and Arial 12.5px (inputs) at once.
+
+   The control rule uses :where() so it contributes ZERO specificity — the
+   deliberate monospace fields (.pv-input-mono, .pv-textarea, .pv-editor-textarea,
+   .pv-share-textarea) still win without needing !important.
+   ============================================================ */
+.pv-modal-overlay,
+.pv-layout-overlay,
+.pv-diagrams-overlay,
+.pv-edit-diagram-overlay,
+.pv-hamburger-overlay,
+.pv-toast {
+    font-family: var(--pv-font);
+}
+
+:where(.pv-modal-overlay, .pv-layout-overlay, .pv-diagrams-overlay,
+       .pv-edit-diagram-overlay, .pv-hamburger-overlay)
+:where(button, input, select, textarea, label, h1, h2, h3, h4, p, li, td, th) {
+    font-family: inherit;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+    /* iOS Safari zooms the whole page when a control smaller than 16px takes
+       focus, and leaves it zoomed. The analysis inputs were 12.5px, so tapping
+       a rate field threw the layout every time. */
+    .pv-modal-overlay input,
+    .pv-modal-overlay select,
+    .pv-modal-overlay textarea,
+    .pv-modal-overlay .pv-analysis-section input[type="number"],
+    .pv-modal-overlay .pv-analysis-section input[type="text"],
+    .pv-modal-overlay .pv-analysis-section select {
+        font-size: 16px;
+    }
+
+    /* Action rows are authored right-aligned for a wide dialog; at 390px the
+       five analysis buttons overflowed the sheet and clipped off both edges. */
+    .pv-btn-container {
+        flex-wrap: wrap;
+        justify-content: stretch;
+        gap: 8px;
+    }
+    .pv-btn-container > * {
+        flex: 1 1 auto;
+        min-width: 44%;
+        min-height: 44px;
+    }
+
+    /* Four tabs do not fit on one line at 390px; wrapping them to two rows
+       staggered the underline. Scroll the row instead and keep it one line. */
+    .pv-analysis-tabs {
+        /* `flex: 0 0 auto` is load-bearing. Setting overflow to anything but
+           visible makes this item's automatic minimum size resolve to 0, so the
+           column-flex dialog was free to squash the whole tab row to its 1px
+           bottom border — the tabs vanished while their buttons still measured
+           22px each. */
+        flex: 0 0 auto;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        touch-action: pan-x;
+        scrollbar-width: none;
+    }
+    .pv-analysis-tabs::-webkit-scrollbar { display: none; }
+    .pv-analysis-tab {
+        flex: 0 0 auto;
+        white-space: nowrap;
+        padding: 10px;
+    }
+
+    /* Reclaim horizontal room: the desktop dialog is padded for a 1100px box. */
+    .pv-analysis-dialog { padding: 0 12px 12px; }
+    .pv-dialog-header { padding: 14px 16px; }
+
+    /* Give label rows a real touch target. Deliberately NOT display:flex — the
+       base rule is inline-flex so the label shrink-wraps its control; making it
+       block-level let a width:100% <select> claim the whole line and squeezed the
+       caption ("x axis") into a centred sliver above it. */
+    .pv-analysis-section label {
+        min-height: 32px;
+    }
+    /* An unstyled <sub> inherits the control's font size; keep it subscript-sized
+       so "t_end" reads as one symbol rather than two words. */
+    .pv-analysis-section label sub {
+        font-size: 10px;
+    }
+}
+
+/* Version footer at the bottom of the hamburger menu. Muted and small — it is
+   provenance for a bug report, not a menu item. */
+.pv-menu-version {
+    display: block;
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.02em;
+    color: var(--pv-ink-muted);
+    text-decoration: none;
+    border-top: 1px solid var(--pv-border);
+    margin-top: 8px;
+}
+
+.pv-menu-version:hover {
+    color: var(--pv-ink-secondary);
+    text-decoration: underline;
+}
+
+/* Results dialog (petri-results.js renders the artifact itself) */
+.pv-results-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0 12px;
+}
+.pv-results-item {
+    text-align: left;
+}
+.pv-results-meta {
+    opacity: 0.7;
+    font-size: 0.85em;
+    margin-left: 6px;
+}
+.pv-results-view {
+    max-height: 60vh;
+    overflow: auto;
+}
+.pv-result-json {
+    white-space: pre-wrap;
+    font-size: 0.85em;
+}
+
+/* Guided modelling: the Describe dialog, the empty-canvas prompt, Draft notes */
+.pv-draft-text {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 8px;
+}
+.pv-draft-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85em;
+    opacity: 0.8;
+    margin: 4px 0 8px;
+}
+.pv-draft-examples {
+    margin: 4px 0 8px;
+}
+.pv-draft-note,
+.pv-draft-progress {
+    font-size: 0.9em;
+}
+.pv-draft-issues code {
+    white-space: pre-wrap;
+}
+.pv-draft-prompt {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+    padding: 12px 18px;
+    font-size: 1rem;
+}
+.pv-draft-notes {
+    position: fixed;
+    top: 64px;
+    right: 16px;
+    width: min(360px, calc(100vw - 32px));
+    max-height: calc(100vh - 96px);
+    overflow: auto;
+    /* As .pv-chat: the later of the two opened goes on top, as it did when both were 1000. */
+    z-index: 1250;
+    padding: 12px 16px;
+    border-radius: 8px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    box-shadow: 0 4px 24px var(--pv-shadow-lg);
+    font-size: 0.9em;
+}
+.pv-draft-notes-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.pv-draft-notes h4 {
+    margin: 12px 0 4px;
+}
+.pv-draft-legend {
+    padding-left: 16px;
+}
+.pv-draft-locate {
+    background: none;
+    border: none;
+    padding: 0;
+    color: inherit;
+    cursor: pointer;
+    text-decoration: underline dotted;
+}
+.pv-draft-kind,
+.pv-draft-small {
+    opacity: 0.7;
+    font-size: 0.85em;
+}
+
+/* Structure results on the canvas and in dialogs */
+.pv-node.pv-highlight {
+    box-shadow: 0 0 0 4px var(--pv-accent), 0 0 12px var(--pv-accent);
+    border-radius: 50%;
+}
+.pv-node.pv-transition.pv-highlight {
+    border-radius: 2px;
+}
+.pv-node .pv-highlight-badge {
+    position: absolute;
+    top: -10px;
+    right: -10px;
+    min-width: 18px;
+    padding: 0 4px;
+    border-radius: 9px;
+    background: var(--pv-accent);
+    color: var(--pv-accent-ink);
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+    pointer-events: none;
+}
+.pv-structure-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+.pv-structure-targets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 6px 0;
+}
+.pv-structure-targets input {
+    width: 5em;
+}
+.pv-structure-results {
+    max-height: 55vh;
+    overflow-x: hidden;
+    overflow-y: auto;
+}
+.pv-result-dim {
+    opacity: 0.7;
+    font-size: 0.85em;
+}
+.pv-result-sets li,
+.pv-result-trace li,
+.pv-result-states li {
+    margin: 3px 0;
+}
+.pv-result-graph {
+    max-width: 100%;
+    height: auto;
+}
+.pv-graph-edge {
+    stroke: var(--pv-ink-muted);
+    stroke-width: 1;
+}
+.pv-graph-node {
+    fill: var(--pv-surface);
+    stroke: var(--pv-ink);
+    stroke-width: 1.5;
+}
+.pv-graph-initial {
+    stroke: var(--pv-accent);
+    stroke-width: 3;
+}
+.pv-graph-dead {
+    fill: var(--pv-danger-surface);
+    stroke: var(--pv-danger);
+}
+.pv-graph-label {
+    font-size: 9px;
+    fill: var(--pv-ink-secondary);
+}
+.pv-graph-hit {
+    cursor: pointer;
+}
+
+/* The Assistant panel (petri-chat-ui.js): docked, not modal */
+.pv-chat {
+    position: fixed;
+    top: 64px;
+    right: 16px;
+    bottom: 16px;
+    box-sizing: border-box;
+    width: min(444px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    /* Over the editor's zoom slider (1100) and toolbar (1200), which drew on top of
+       the panel's contents. Under the hamburger's overlay and menu (1299, 1300). */
+    z-index: 1250;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    box-shadow: 0 4px 24px var(--pv-shadow-lg);
+    font-size: 0.9em;
+}
+/* The head holds its row whatever the font: the title gives way first, then the
+   buttons' labels, and close never does. Without this the row ran 46px wider than the
+   panel, which squeezed close to 22px and pushed it past the panel's edge. */
+.pv-chat-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.pv-chat-head strong {
+    flex: 0 100 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pv-chat-head .pv-btn {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.pv-chat .pv-chat-head .pv-btn {
+    padding-left: 8px;
+    padding-right: 8px;
+}
+.pv-chat-head .pv-dialog-close-icon {
+    flex: none;
+}
+.pv-chat-modes {
+    display: flex;
+    flex: 0 1 auto;
+    min-width: 0;
+    gap: 2px;
+    margin-left: auto;
+}
+.pv-chat-mode.pv-active {
+    background: var(--pv-accent);
+    color: var(--pv-accent-ink);
+}
+.pv-chat-log {
+    flex: 1;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.pv-chat-msg {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 6px 8px;
+    border-radius: 6px;
+    max-width: 92%;
+}
+.pv-chat-user {
+    align-self: flex-end;
+    background: var(--pv-info-surface);
+    color: var(--pv-info-ink);
+}
+.pv-chat-assistant {
+    align-self: flex-start;
+    background: var(--pv-panel);
+}
+/* Rendered markdown in an assistant reply: block tags carry their own breaks */
+.pv-chat-assistant { white-space: normal; }
+.pv-chat-assistant p,
+.pv-chat-assistant ul,
+.pv-chat-assistant ol,
+.pv-chat-assistant pre,
+.pv-chat-assistant h4 { margin: 0 0 6px; }
+.pv-chat-assistant > :last-child { margin-bottom: 0; }
+.pv-chat-assistant ul,
+.pv-chat-assistant ol { padding-left: 1.4em; }
+.pv-chat-assistant pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pv-chat-assistant code { font-size: 0.92em; }
+.pv-chat-note {
+    align-self: center;
+    opacity: 0.75;
+    font-size: 0.9em;
+}
+.pv-chat-pending {
+    border: 1px solid var(--pv-warning);
+    border-radius: 6px;
+    padding: 6px 8px;
+    max-height: 30vh;
+    overflow: auto;
+}
+.pv-chat-tools {
+    max-height: 30vh;
+    overflow: auto;
+}
+/* Stays in sight as what is under it scrolls: it is how the section closes. */
+.pv-chat-tools > summary {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--pv-surface);
+    cursor: pointer;
+}
+.pv-chat-tools-head {
+    margin-top: 6px;
+    font-weight: 600;
+}
+.pv-chat-tools p {
+    margin: 2px 0;
+}
+.pv-chat-avail-group > summary {
+    cursor: pointer;
+}
+.pv-chat-avail-group ul {
+    margin: 2px 0 6px;
+    padding-left: 18px;
+}
+.pv-chat-avail-group li {
+    margin: 4px 0;
+    overflow-wrap: anywhere;
+}
+.pv-chat-calls {
+    margin: 2px 0;
+    padding-left: 18px;
+}
+/* An argument with no spaces in it (a long id, a JSON blob) wraps rather than widening the section. */
+.pv-chat-call {
+    margin: 4px 0;
+    overflow-wrap: anywhere;
+}
+.pv-chat-art {
+    overflow-x: auto;
+}
+.pv-chat-err {
+    color: var(--pv-danger);
+}
+.pv-chat-call-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 2px;
+}
+.pv-chat-art svg {
+    max-width: 100%;
+    height: auto;
+}
+.pv-chat-form {
+    display: flex;
+    gap: 6px;
+}
+.pv-chat-input {
+    flex: 1;
+    font: inherit;
+    resize: vertical;
+}
+
+/* [hidden] has to win over the display:flex of the form and the steps row, on any
+   screen: signed out there is nothing to type into, and the steps are build mode's. */
+.pv-chat [hidden] {
+    display: none;
+}
+
+/* On a phone the panel's frame comes from what can be seen (panelFrame in
+   petri-panel-frame.js): above the run bar, the keyboard and the browser's toolbars.
+   These rules are gated so a desktop window keeps the docked panel above. */
+@media (max-width: 760px), (max-height: 520px) {
+    .pv-chat {
+        /* panelFrame's answer overrides these inline. */
+        --pv-panel-top: 64px;
+        --pv-panel-height: calc(100% - 80px);
+        top: var(--pv-panel-top);
+        bottom: auto;
+        height: var(--pv-panel-height);
+    }
+    /* The frame already keeps these above the run bar, which needs its own place in the stack. */
+    .pv-chat,
+    .pv-draft-notes {
+        z-index: 1000;
+    }
+    /* Short, its top is over the hamburger (1300) and the sign-in button. */
+    .pv-chat.pv-panel-short {
+        z-index: 1305;
+    }
+    .pv-panel-short .pv-chat-quota,
+    .pv-panel-short .pv-chat-steps {
+        display: none;
+    }
+    .pv-chat-head {
+        flex-wrap: wrap;
+    }
+    .pv-chat-head .pv-btn {
+        padding: 4px 8px;
+        min-height: 36px;
+        font-size: 13px;
+    }
+    .pv-chat-modes {
+        margin-left: 0;
+    }
+    .pv-chat-head [data-act="new"] {
+        margin-left: auto;
+    }
+    .pv-chat-log {
+        min-height: 0;
+        overscroll-behavior: contain;
+    }
+    /* 30vh of a phone is a row or two. Open, Tools stands in for the log, whose place in
+       its scroll it keeps (sending a message closes Tools); closed, its row is never crushed. */
+    .pv-chat-tools {
+        flex: none;
+        max-height: none;
+        overscroll-behavior: contain;
+    }
+    .pv-chat-tools[open] {
+        flex: 1 1 0;
+        min-height: 44px;
+    }
+    .pv-chat:has(.pv-chat-tools[open]) .pv-chat-log {
+        flex: 0 0 0;
+        visibility: hidden;
+    }
+    /* Big enough to tap. */
+    .pv-chat-tools > summary,
+    .pv-chat-avail-group > summary {
+        padding: 10px 0;
+    }
+    .pv-chat-pending {
+        min-height: 0;
+    }
+    .pv-chat-form {
+        flex: none;
+    }
+    /* Under 16px, iOS zooms the page in on focus and leaves it zoomed, which
+       crops whatever is at the edges. */
+    .pv-chat-input {
+        font-size: 16px;
+        resize: none;
+    }
+}
+@media (max-width: 480px) {
+    /* The Assistant's head has its modes to fit; the App view's has room for its title. */
+    .pv-chat .pv-chat-head strong {
+        display: none;
+    }
+}
+
+/* With the Assistant open on a desktop, the editor's slider and toolbar stand clear of it
+   rather than go under it: Play is on that toolbar. Only as far as the panel's 460px
+   (its width and margin) needs, so a wide window moves nothing, and the slider measures
+   from the viewport because a side-by-side layout's canvas may not reach the panel at all. */
+@media (min-width: 761px) and (min-height: 521px) {
+    body:has(> .pv-chat) .pv-scale-meter {
+        right: calc(10px + max(0px, 460px - (100vw - 100%)));
+    }
+    /* 194px and 652px: half the toolbar's 368px, plus a 10px gap on the left, and a
+       panel's width and an 8px gap on the right. Inline left: 50% is _createMenu's. */
+    body:has(> .pv-chat) .pv-mode-menu {
+        left: max(194px, min(50%, calc(100% - 652px))) !important;
+    }
+}
+
+/* Bars (tornado), heatmap and scatter results */
+.pv-result-bars,
+.pv-result-heatmap,
+.pv-result-scatter {
+    max-width: 100%;
+    height: auto;
+}
+.pv-bars-bar {
+    fill: var(--pv-accent);
+}
+.pv-bars-axis {
+    stroke: var(--pv-ink-muted);
+    stroke-width: 1;
+}
+.pv-bars-label,
+.pv-bars-value {
+    font-size: 11px;
+    fill: var(--pv-ink-secondary);
+}
+.pv-scatter-pt {
+    fill: var(--pv-ink-muted);
+}
+.pv-scatter-front {
+    fill: var(--pv-accent);
+    stroke: var(--pv-ink);
+}
+
+/* What do you want to know? (petri-goals-ui.js) */
+.pv-goals-search {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 6px 8px;
+    margin: 6px 0;
+}
+.pv-goals-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 8px 0;
+}
+.pv-goals-off {
+    opacity: 0.6;
+}
+.pv-goals-caveat {
+    border-left: 3px solid var(--pv-warning);
+    padding-left: 8px;
+}
+.pv-goals-inputs > div {
+    margin: 4px 0;
+}
+
+/* Build mode's interview steps */
+.pv-chat-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+.pv-chat-step {
+    font: inherit;
+    font-size: 0.8em;
+    padding: 1px 8px;
+    border-radius: 10px;
+    border: 1px solid var(--pv-border);
+    background: none;
+    color: var(--pv-ink-muted);
+    cursor: pointer;
+}
+.pv-chat-step.pv-active {
+    background: var(--pv-accent);
+    border-color: var(--pv-accent);
+    color: var(--pv-accent-ink);
+}
+.pv-chat-step-past {
+    color: var(--pv-success);
+    border-color: var(--pv-success);
+}
+
+/* The App view (petri-appview-ui.js): docked on the left, the net stays visible */
+.pv-appview {
+    position: fixed;
+    top: 64px;
+    left: 16px;
+    bottom: 16px;
+    width: min(400px, calc(100vw - 32px));
+    overflow: auto;
+    z-index: 999;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    box-shadow: 0 4px 24px var(--pv-shadow-lg);
+    font-size: 0.9em;
+}
+.pv-appview h4 {
+    margin: 10px 0 4px;
+}
+.pv-appview-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin: 3px 0;
+}
+.pv-appview-row input[type="number"] {
+    width: 6em;
+}
+.pv-appview-touch {
+    opacity: 0.65;
+    font-size: 0.8em;
+}
+.pv-appview-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+/* On a phone: the frame the Assistant has (panelFrame in petri-panel-frame.js). After
+   the rules above, which these override; a desktop window keeps those. */
+@media (max-width: 760px), (max-height: 520px) {
+    .pv-appview {
+        /* panelFrame's answer overrides these inline. */
+        --pv-panel-top: 64px;
+        --pv-panel-height: calc(100% - 80px);
+        top: var(--pv-panel-top);
+        bottom: auto;
+        height: var(--pv-panel-height);
+        /* The base width is content-box: the padding pushed it 8px off the right. */
+        box-sizing: border-box;
+        width: min(424px, calc(100vw - 32px));
+        overscroll-behavior: contain;
+    }
+    /* Short, its top is over the hamburger (1300); the Assistant stays above it. */
+    .pv-appview.pv-panel-short {
+        z-index: 1304;
+    }
+    /* Under 16px, iOS zooms the page in on focus (as for .pv-chat-input). */
+    .pv-appview input[type="number"] {
+        font-size: 16px;
+    }
+}
+
+
+/* ============================================================
+   Visual pass (2026-11-01): menu, play state, dialog consistency
+   ============================================================ */
+
+/* Menu: items are width:100% plus padding, so without border-box every row overflowed by 32px and the drawer
+   grew a horizontal scrollbar. Long labels wrap instead of being cut ("what-i"). */
+.pv-menu-content { overflow-x: hidden; }
+.pv-menu-item { box-sizing: border-box; align-items: flex-start; line-height: 1.3; }
+.pv-menu-item > span:last-child { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+.pv-menu-item-icon { flex: 0 0 24px; }
+
+/* Play: the pill is opaque (bottom-row labels showed through it), Select stops looking like the live tool, and
+   the running state reads without relying on the blue border alone. */
+.pv-mode-menu { background: var(--pv-surface); }
+.pv-simulating .pv-tool.pv-active { background: none; box-shadow: none; }
+.pv-simulating .pv-play {
+    background: var(--pv-accent);
+    color: white;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--pv-accent) 35%, transparent);
+}
+
+/* Analysis joins the shared dialog treatment (header edge to edge, body inset by the xl rule). */
+.pv-analysis-dialog.pv-modal-dialog-xl { padding: 0; max-width: none; }
+.pv-analysis-dialog.pv-modal-dialog-xl > .pv-analysis-body { max-width: calc(100% - 48px); }
+.pv-analysis-dialog .pv-workbench-rec { margin-top: 8px; }
+
+/* Simulate (workbench): a label column and aligned inputs, like Display Settings. */
+.pv-workbench-form { display: grid; gap: 10px; margin-top: 8px; }
+.pv-workbench-field {
+    display: grid;
+    grid-template-columns: minmax(110px, 160px) minmax(0, 1fr);
+    gap: 4px 16px;
+    align-items: center;
+}
+.pv-workbench-field > label { font-size: 13px; font-weight: 600; color: var(--pv-ink-secondary); text-transform: capitalize; }
+.pv-workbench-field > fieldset { grid-column: 1 / -1; }
+.pv-workbench-dialog input[type="number"],
+.pv-workbench-dialog input[type="text"],
+.pv-workbench-dialog select,
+.pv-modal-dialog-xl select,
+.pv-modal-dialog-xl input[type="number"],
+.pv-modal-dialog-xl input[type="text"] {
+    font: inherit;
+    font-size: 14px;
+    padding: 6px 10px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    min-width: 0;
+    box-sizing: border-box;
+}
+.pv-workbench-field input[type="number"], .pv-workbench-field select { width: 100%; max-width: 260px; }
+.pv-workbench-rec { font-size: 14px; line-height: 1.45; }
+/* tabs wrap between tabs, never inside a word */
+.pv-analysis-tabs { flex-wrap: wrap; }
+.pv-analysis-tab { white-space: nowrap; line-height: 1.2; }
+.pv-modal-dialog-xl .pv-btn-container { gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
+/* Results: grouped by command, newest first, the open one marked */
+.pv-results-list { display: grid; gap: 14px; max-height: 32vh; overflow: auto; }
+.pv-results-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pv-results-group-title { flex: 0 0 100%; margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--pv-ink-secondary); }
+.pv-results-item { text-align: left; }
+.pv-results-item.pv-active { background: color-mix(in srgb, var(--pv-accent) 14%, var(--pv-surface)); box-shadow: inset 0 0 0 1.5px var(--pv-accent); }
+.pv-results-name { font-weight: 600; }
+.pv-result-list { margin: 0; padding-left: 18px; }
+
+.pv-goals-list .pv-btn.pv-active, .pv-components-dialog [data-comp].pv-active {
+    background: color-mix(in srgb, var(--pv-accent) 14%, var(--pv-surface));
+    box-shadow: inset 0 0 0 1.5px var(--pv-accent);
+}
+.pv-components-detail .pv-goals-inputs > div { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr); gap: 4px 16px; align-items: center; margin: 8px 0; }
+
+/* App view: the app font (it inherited the browser's serif) and above the tool pill (z-index 1200), which drew
+   over result text. */
+.pv-appview { z-index: 1300; font-family: var(--pv-font); line-height: 1.4; }
+.pv-appview button, .pv-appview input, .pv-appview select, .pv-appview textarea { font: inherit; }
+.pv-workbench-form[hidden] { display: none; }
+.pv-workbench-field input[type="checkbox"] { justify-self: start; width: 18px; height: 18px; }
+
+
+/* ---- Engine guard (petri-engine-guard.js) ---- */
+/* The chip on a result that ran on an engine the net's own recommendation did not
+   pick: "ODE on a net with capacity on I; the engine recommends SSA". */
+.pv-engine-warn {
+    display: inline-block;
+    border: 1px solid var(--pv-warning);
+    border-radius: 10px;
+    padding: 0 8px;
+    font-size: 0.9em;
+}
+
+/* ==============================
+   Provenance footer (petri-provenance.js footerHtml)
+   "How this was computed", under every result: collapsed by default.
+   ============================================ */
+.pv-prov {
+    border-top: 1px solid var(--pv-border);
+    margin-top: 10px;
+    padding-top: 6px;
+    font-size: 0.9em;
+}
+.pv-prov > summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.pv-prov-rows {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 3px 10px;
+    margin: 6px 0;
+}
+.pv-prov-rows dt {
+    color: var(--pv-ink-secondary);
+}
+.pv-prov-rows dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+.pv-prov-calls,
+.pv-prov-assumed {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.pv-prov-call code,
+.pv-prov-args {
+    font-size: 0.85em;
+}
+.pv-prov-args {
+    color: var(--pv-ink-secondary);
+}
+.pv-prov-chip {
+    display: inline-block;
+    padding: 0 7px;
+    border: 1px solid var(--pv-border);
+    border-radius: 10px;
+    font-size: 0.85em;
+}
+.pv-prov-warn {
+    color: var(--pv-warning);
+    border-color: var(--pv-warning);
+}
+.pv-prov-ast {
+    background: var(--pv-surface-2);
+}
+.pv-prov-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--pv-accent);
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+.pv-prov-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+
+/* ============================================================
+   Command palette and schema forms
+   (petri-palette-ui.js, petri-schema-form.js)
+
+   Cmd-K / Ctrl-K: search the questions and every registry command, then a form
+   generated from the command's JSON Schema. Tokens only, so both themes work.
+   ============================================================ */
+.pv-palette-search {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 8px 10px;
+    margin: 0 0 8px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+}
+.pv-palette-list {
+    max-height: min(52vh, 440px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    background: var(--pv-surface);
+}
+.pv-palette-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 4px 10px;
+    font-size: 0.75em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--pv-ink-muted);
+    background: var(--pv-surface-2);
+    border-bottom: 1px solid var(--pv-border);
+}
+.pv-palette-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    padding: 6px 10px;
+    cursor: pointer;
+    scroll-margin-top: 28px;
+    border-left: 3px solid transparent;
+}
+.pv-palette-item[aria-selected="true"] {
+    background: var(--pv-surface-3);
+    border-left-color: var(--pv-accent);
+}
+.pv-palette-off .pv-palette-title {
+    color: var(--pv-ink-muted);
+}
+.pv-palette-title {
+    font-weight: 500;
+    color: var(--pv-ink);
+}
+.pv-palette-sub {
+    font-size: 0.85em;
+    color: var(--pv-ink-muted);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+    padding-bottom: 0.15em; /* the underscore of sim.what_if sits below the baseline, inside the clip */
+}
+.pv-palette-tag,
+.pv-palette-flag {
+    font-size: 0.72em;
+    padding: 0 6px;
+    border-radius: 8px;
+    border: 1px solid var(--pv-border);
+    color: var(--pv-ink-secondary);
+    white-space: nowrap;
+}
+.pv-palette-flag {
+    border-color: var(--pv-warning);
+}
+.pv-palette-empty,
+.pv-palette-hint {
+    margin: 8px 10px;
+}
+.pv-palette-hint {
+    margin-left: 0;
+    margin-right: 0;
+}
+.pv-palette:focus {
+    outline: none; /* the dialog takes focus when plain text in it is clicked (tabindex=-1), so keys stay in it */
+}
+/* Run is aria-disabled, never disabled: a focused button that becomes disabled drops focus to <body> */
+.pv-palette .pv-btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.pv-palette .pv-btn-primary[aria-disabled="true"]:hover {
+    background: var(--pv-accent);
+}
+.pv-palette > .pv-palette-pane {
+    margin-bottom: 20px; /* the xl dialog gives only its last child a bottom margin; the list pane is not last while the form is hidden */
+}
+.pv-palette-live {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.pv-palette-form-title {
+    margin: 12px 0 2px;
+}
+.pv-palette-form-sub {
+    margin: 0 0 8px;
+    color: var(--pv-ink-muted);
+}
+
+/* The form the schema makes */
+.pv-form-field {
+    margin: 10px 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+}
+.pv-form-label {
+    display: block;
+    margin-bottom: 2px;
+    font-weight: 500;
+    color: var(--pv-ink);
+}
+.pv-form-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.pv-form-check .pv-form-label {
+    display: inline;
+    margin: 0;
+}
+.pv-form-req {
+    color: var(--pv-danger);
+}
+.pv-form-key {
+    margin: 0;
+    font-size: 0.85em;
+    color: var(--pv-ink-muted);
+}
+.pv-form-field input[type="text"],
+.pv-form-field select,
+.pv-form-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+    padding: 6px 8px;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+}
+.pv-form-field textarea {
+    resize: vertical;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.9em;
+}
+.pv-form-field [aria-invalid="true"] {
+    border-color: var(--pv-danger);
+}
+.pv-form-help {
+    margin-top: 2px;
+    font-size: 0.85em;
+    color: var(--pv-ink-muted);
+}
+.pv-form-help:empty {
+    display: none;
+}
+.pv-form-err,
+.pv-form-summary {
+    margin-top: 2px;
+    font-size: 0.9em;
+    color: var(--pv-danger);
+}
+.pv-form-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+}
+.pv-form-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+.pv-form-mark input {
+    width: 5em;
+}
+.pv-form-more {
+    margin: 8px 0;
+}
+.pv-form-more > summary {
+    cursor: pointer;
+    color: var(--pv-ink-secondary);
+}
+.pv-form-noform {
+    border-left: 3px solid var(--pv-warning);
+    padding-left: 8px;
+}
+
+/* The Tools button and its shortcut */
+.pv-tools-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.pv-tools-kbd {
+    font: inherit;
+    font-size: 0.8em;
+    padding: 0 5px;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+    color: var(--pv-ink-muted);
+}
+@media (max-width: 760px), (max-height: 520px) {
+    .pv-palette-search,
+    .pv-form-field input[type="text"],
+    .pv-form-field select,
+    .pv-form-field textarea {
+        font-size: 16px; /* under 16px, iOS zooms the page in on focus */
+    }
+    .pv-tools-kbd {
+        display: none; /* no keyboard shortcut on a phone */
+    }
+    .pv-palette-list {
+        max-height: 45vh;
+    }
+}
+
+
+/* ============================================================
+   Problems indicator (petri-problems.js)
+   The "N problems" chip by the title, and the list it opens. It replaces the
+   Check net menu entry (docs/design/agent-first-analysis.md, section 3).
+
+   Colour is never the only cue: the dot carries a glyph (check, !, x), the
+   label says how many, and the title names the first problem. A button does
+   not inherit the font, so it asks for it.
+   ============================================================ */
+.pv-problems {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+.pv-problems-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 2px 10px 2px 8px;
+    border: 1px solid var(--pv-border);
+    border-radius: 999px;
+    background: var(--pv-surface);
+    color: var(--pv-ink-secondary);
+    font: inherit;
+    font-size: 0.85em;
+    line-height: 1.3;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.pv-problems-chip:hover {
+    background: var(--pv-hover-soft);
+}
+.pv-problems-chip:focus-visible {
+    outline: 2px solid var(--pv-focus-ring);
+    outline-offset: 2px;
+}
+.pv-problems-chip[data-level="warn"] {
+    border-color: var(--pv-warning);
+    color: var(--pv-ink);
+}
+.pv-problems-chip[data-level="error"] {
+    border-color: var(--pv-danger);
+    color: var(--pv-ink);
+}
+.pv-problems-chip[data-level="pending"] {
+    color: var(--pv-ink-muted);
+}
+.pv-problems-dot {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--pv-neutral);
+    color: var(--pv-surface);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+}
+.pv-problems-chip[data-level="ok"] .pv-problems-dot {
+    background: var(--pv-success);
+}
+.pv-problems-chip[data-level="ok"] .pv-problems-dot::before {
+    content: "\2713";
+}
+.pv-problems-chip[data-level="warn"] .pv-problems-dot {
+    background: var(--pv-warning);
+}
+.pv-problems-chip[data-level="warn"] .pv-problems-dot::before {
+    content: "!";
+}
+.pv-problems-chip[data-level="error"] .pv-problems-dot {
+    background: var(--pv-danger);
+}
+.pv-problems-chip[data-level="error"] .pv-problems-dot::before {
+    content: "\00d7";
+    font-size: 12px;
+}
+.pv-problems-chip[data-level="pending"] .pv-problems-dot::before {
+    content: "\2026";
+}
+.pv-problems-label {
+    font-variant-numeric: tabular-nums;
+}
+/* The polite announcement: for screen readers only. */
+.pv-problems-live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+/* A finger needs more than 28px. */
+@media (pointer: coarse) {
+    .pv-problems-chip {
+        min-height: 40px;
+        padding: 4px 14px 4px 12px;
+    }
+}
+
+/* The list (problemsListHtml): kind and place on one line, the message under them. */
+.pv-problems-list {
+    font-size: 0.95em;
+}
+.pv-problems-summary,
+.pv-problems-none,
+.pv-problems-more {
+    margin: 4px 0 8px;
+    color: var(--pv-ink-secondary);
+}
+.pv-problems-items {
+    list-style: none;
+    margin: 0 0 8px;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+}
+.pv-problem {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 8px;
+    padding: 6px 10px;
+    border-left: 3px solid var(--pv-border);
+    border-radius: 4px;
+    background: var(--pv-hover-soft);
+    color: var(--pv-ink);
+}
+.pv-problem[data-severity="error"] {
+    border-left-color: var(--pv-danger);
+}
+.pv-problem[data-severity="repaired"] {
+    border-left-color: var(--pv-accent);
+}
+.pv-problem[data-severity="warning"] {
+    border-left-color: var(--pv-warning);
+}
+.pv-problem-kind {
+    font-size: 0.8em;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--pv-ink-secondary);
+}
+.pv-problem-where {
+    overflow-wrap: anywhere;
+}
+.pv-problem-message {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+}
+
+/* ============================================================
+   The editor bar (petri-menu-ui.js)
+   Ask input, File / View / Help, Tools, the problems chip and the account button, in one row over the canvas. It
+   replaces the hamburger (which stays behind ?ui=classic). docs/design/agent-first-analysis.md, section 3.
+
+   Where it goes: on a desktop, to the right of the page's logo, on the logo's row. On a phone, on its own row under the
+   logo (top: 64px) because the docked Ask pane starts at 64px and covers it whole when it is open, instead of leaving
+   a sliver of the bar above it (those panels are z-index 1000 there, so the bar is under them: 900). The account
+   button then takes the logo's row, at the right.
+
+   How it narrows: the bar is a size container, so what it drops depends on the room it has, not on the window.
+   Under 760px of bar the three menus fold into one "⋯" button; under 540px the Tools shortcut hint and the problems
+   label go (the chip keeps its mark and its accessible name) and the Ask button becomes an arrow. The Ask input takes
+   what is left and shrinks to 120px.
+
+   The menus' popovers hang off <body> (so they are above the Ask pane and the dialogs, which the bar is not), and are
+   placed from the button's rectangle when they open. Tokens only, so both themes work.
+   ============================================================ */
+.pv-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* The page's logo (index.html .fixed-title, left: 60px) sat to the right of the hamburger; without the hamburger it
+   goes to the left edge. data-ui is set the moment the bar is asked for, so the logo does not jump. */
+html:has(petri-view[data-ui="bar"]) .fixed-title {
+    left: 10px;
+}
+
+.pv-appbar {
+    position: absolute;
+    top: 10px;
+    left: 146px; /* clear of the logo: 10px + 120px + a gap */
+    right: 10px;
+    z-index: 1190; /* under the Ask pane (1250), which docks at 64px, and the popovers (1300) */
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 40px;
+    font-family: var(--pv-font);
+    container: pv-appbar / inline-size;
+    pointer-events: none; /* the gaps between the controls are the canvas's */
+}
+.pv-appbar > * {
+    pointer-events: auto;
+    flex: none;
+}
+/* Side by side, the JSON editor is the pane to the right of the canvas, and the bar (which spans the whole editor) floats
+   over its top edge, above its toolbar: Find, Open URL, Download, Full, the toggle back to the stacked layout, Close. The
+   pane starts below the bar instead: 10px + 40px + a gap. Stacked, the editor is under the canvas and the bar is not over
+   it; on a phone the bar has a row of its own and the panes are stacked (the phone media query below). */
+@media (min-width: 761px) and (min-height: 521px) {
+    petri-view[data-ui="bar"] .pv-root.pv-layout-horizontal .pv-json-editor {
+        padding-top: 56px;
+    }
+}
+
+/* Ask: one pill, the input and its button inside it */
+.pv-appbar > .pv-ask {
+    flex: 1 1 220px;
+    min-width: 120px;
+    max-width: 640px;
+    display: flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 4px 0 16px;
+    border: 1px solid var(--pv-border);
+    border-radius: 20px;
+    background: var(--pv-panel-soft);
+    box-shadow: 0 2px 6px var(--pv-shadow);
+}
+.pv-ask:focus-within {
+    border-color: var(--pv-accent);
+    box-shadow: 0 0 0 3px var(--pv-focus-ring);
+}
+.pv-ask-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--pv-ink);
+    font: inherit;
+    font-size: 14px;
+    text-overflow: ellipsis; /* a long placeholder ends in an ellipsis where the input ends */
+    /* .pv-root turns text selection off; an input inside it needs it back (iOS will not type into it otherwise) */
+    -webkit-user-select: text;
+    user-select: text;
+}
+.pv-ask-input::placeholder {
+    color: var(--pv-ink-muted);
+    opacity: 1;
+}
+.pv-ask-go {
+    flex: none;
+    height: 32px;
+    min-width: 32px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 16px;
+    background: var(--pv-accent);
+    color: var(--pv-accent-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.pv-ask-go:hover {
+    background: var(--pv-accent-strong);
+}
+.pv-ask-go:focus-visible {
+    outline: 2px solid var(--pv-accent-ink);
+    outline-offset: -4px;
+}
+.pv-ask-go-icon {
+    display: none;
+}
+
+/* The menu buttons and Tools: the same floating buttons the hamburger and the Login button were */
+.pv-appbar-menus {
+    display: flex;
+    gap: 6px;
+}
+.pv-appbar .pv-appbar-btn,
+.pv-appbar .pv-tools-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--pv-panel-soft);
+    box-shadow: 0 2px 6px var(--pv-shadow);
+    color: var(--pv-ink);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 400;
+    white-space: nowrap;
+    cursor: pointer;
+}
+.pv-appbar .pv-appbar-btn:hover,
+.pv-appbar .pv-tools-btn:hover {
+    background: var(--pv-panel);
+}
+.pv-appbar .pv-appbar-btn[aria-expanded="true"] {
+    background: var(--pv-panel);
+    box-shadow: inset 0 0 0 2px var(--pv-accent);
+}
+.pv-appbar .pv-appbar-btn:focus-visible,
+.pv-appbar .pv-tools-btn:focus-visible,
+.pv-appbar .pv-problems-chip:focus-visible,
+.pv-appbar .pv-top-right-btn:focus-visible {
+    outline: 2px solid var(--pv-accent);
+    outline-offset: 2px;
+}
+.pv-appbar-caret {
+    font-size: 0.8em;
+    color: var(--pv-ink-muted);
+}
+.pv-appbar .pv-appmenu-more {
+    display: none;
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+    font-size: 20px;
+    line-height: 1;
+}
+.pv-appbar .pv-tools-kbd {
+    background: transparent;
+}
+
+/* The problems chip, at the bar's height (petri-problems.js draws it; Problems indicator, above) */
+.pv-appbar-problems {
+    display: inline-flex;
+}
+.pv-appbar .pv-problems-chip {
+    min-height: 40px;
+    padding: 0 14px 0 10px;
+    background: var(--pv-panel-soft);
+    box-shadow: 0 2px 6px var(--pv-shadow);
+    font-size: 14px;
+}
+.pv-appbar .pv-problems-chip:hover {
+    background: var(--pv-panel);
+}
+
+/* The account button is the last thing in the row, and gives way first if a user name is long */
+.pv-appbar > .pv-top-right-btn {
+    position: static;
+    display: block; /* a block, so a long name ends in an ellipsis (a flex container's text cannot) */
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 180px;
+    margin-left: auto;
+    line-height: 38px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Narrow bar: one "⋯" for the three menus */
+@container pv-appbar (max-width: 759px) {
+    .pv-appbar-menus {
+        display: none;
+    }
+    .pv-appbar .pv-appmenu-more {
+        display: inline-flex;
+    }
+}
+/* Narrower still: the shortcut hint and the problems label go; the arrow stands for "Ask" */
+@container pv-appbar (max-width: 540px) {
+    .pv-appbar .pv-tools-kbd,
+    .pv-appbar .pv-problems-label {
+        display: none;
+    }
+    .pv-appbar .pv-problems-chip {
+        padding: 0 10px;
+        gap: 0;
+    }
+    .pv-ask-go {
+        padding: 0;
+        width: 32px;
+    }
+    .pv-ask-go-text {
+        display: none;
+    }
+    .pv-ask-go-icon {
+        display: inline;
+        font-size: 16px;
+    }
+    .pv-appbar > .pv-ask {
+        padding-left: 12px;
+    }
+    .pv-appbar .pv-tools-btn,
+    .pv-appbar .pv-appbar-btn {
+        padding: 0 10px;
+    }
+}
+
+/* The popover of a menu */
+.pv-appmenu-pop {
+    position: fixed;
+    z-index: 1300;
+    box-sizing: border-box;
+    min-width: 220px;
+    max-width: calc(100vw - 16px);
+    overflow-y: auto;
+    padding: 6px 0;
+    border: 1px solid var(--pv-border);
+    border-radius: 8px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    box-shadow: 0 4px 12px var(--pv-shadow-md);
+    font-family: var(--pv-font);
+    -webkit-user-select: none;
+    user-select: none;
+}
+.pv-appmenu-pop .pv-menu-item {
+    font-family: inherit;
+}
+.pv-appmenu-pop .pv-menu-item:focus {
+    outline: none;
+    background: var(--pv-surface-2);
+}
+.pv-appmenu-pop .pv-menu-item:focus-visible {
+    outline: 2px solid var(--pv-accent);
+    outline-offset: -2px;
+}
+.pv-appmenu-pop .pv-menu-version:focus-visible {
+    outline: 2px solid var(--pv-accent);
+    outline-offset: -2px;
+}
+.pv-appmenu-head {
+    padding: 10px 16px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--pv-ink-muted);
+}
+.pv-appmenu-head:first-child {
+    padding-top: 4px;
+}
+
+/* A phone: the bar gets its own row under the logo's, and the account button takes the logo's row */
+@media (max-width: 760px) {
+    .pv-appbar {
+        top: 64px;
+        left: 10px;
+        right: 10px;
+        left: calc(10px + env(safe-area-inset-left, 0px));
+        right: calc(10px + env(safe-area-inset-right, 0px));
+        /* The docked panels (the Ask pane, the App view) are z-index 1000 on a phone, and start at 64px: they cover the
+           bar whole, which is what they are for. The popovers are on <body>, above them, so a menu is not affected. */
+        z-index: 900;
+    }
+    .pv-appbar > .pv-top-right-btn {
+        position: absolute;
+        top: -54px;
+        right: 0;
+        margin: 0;
+        max-width: min(180px, calc(100vw - 150px)); /* clear of the logo, which is 120px wide at the left edge */
+    }
+    /* While a docked panel is open it covers the bar's row, all but the 16px gutters beside it, where the Ask pill would
+       peek out: hide the row. The account button (the logo's row) stays. */
+    body:has(.pv-chat) .pv-appbar > :not(.pv-top-right-btn),
+    body:has(.pv-appview) .pv-appbar > :not(.pv-top-right-btn) {
+        visibility: hidden;
+    }
+    /* iOS zooms into a field under 16px */
+    .pv-ask-input {
+        font-size: 16px;
+    }
+    .pv-appbar .pv-appbar-btn,
+    .pv-appbar .pv-tools-btn {
+        min-width: 44px;
+    }
+}
+/* The same two steps as the container queries above, by window width, for a browser without container queries (Safari
+   before 16): a phone's bar is under 760px wide, and a narrow phone's under 540. Where container queries work these
+   repeat what they already say. */
+@media (max-width: 760px) {
+    .pv-appbar-menus {
+        display: none;
+    }
+    .pv-appbar .pv-appmenu-more {
+        display: inline-flex;
+    }
+}
+@media (max-width: 560px) {
+    .pv-appbar .pv-tools-kbd,
+    .pv-appbar .pv-problems-label,
+    .pv-ask-go-text {
+        display: none;
+    }
+    .pv-appbar .pv-problems-chip {
+        padding: 0 10px;
+        gap: 0;
+    }
+    .pv-ask-go {
+        padding: 0;
+        width: 32px;
+    }
+    .pv-ask-go-icon {
+        display: inline;
+        font-size: 16px;
+    }
+}
+/* A phone on its side: the page hides its logo to save the height, so the bar has the whole row */
+@media (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+    .pv-appbar {
+        left: 10px;
+    }
+}
+
+/* ============================================================
+   Linkable views (petri-link-open.js, petri-view.js _openLinkedView)
+   An opened link's status strip over the result, and the one-line notice when a link's view was not run.
+   ============================================================ */
+.pv-link-status {
+    margin: 6px 0 10px;
+}
+.pv-link-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.pv-link-ok {
+    color: var(--pv-success-strong);
+    border-color: var(--pv-success);
+}
+.pv-link-note {
+    margin: 8px 0 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.pv-link-net {
+    margin: 6px 0 0;
+}
+.pv-link-notice {
+    position: absolute;
+    top: 64px; /* below the title bar and the menu button */
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: max-content; /* a box at left: 50% would otherwise shrink to half the canvas */
+    max-width: min(640px, calc(100% - 32px));
+    padding: 8px 12px;
+    border: 1px solid var(--pv-border);
+    border-left: 4px solid var(--pv-warning);
+    border-radius: 8px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    box-shadow: 0 4px 16px var(--pv-shadow-md);
+    font-size: 0.9em;
+    line-height: 1.4;
+}
+.pv-link-notice-busy {
+    border-left-color: var(--pv-accent);
+}
+.pv-link-notice-close {
+    flex: none;
+    min-width: 28px;
+    min-height: 28px;
+    border: 0;
+    background: none;
+    color: var(--pv-ink-secondary);
+    font-size: 1.2em;
+    cursor: pointer;
+}
+
+/* ---- Share this view (petri-view.js _shareViewSection) ---- */
+.pv-share-view {
+    margin: 8px 0 12px;
+}
+.pv-share-view-check {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.pv-share-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 6px 0;
+}
+.pv-share-link > span {
+    flex: none;
+    min-width: 5.5em;
+    color: var(--pv-ink-secondary);
+    font-size: 0.9em;
+}
+.pv-share-link > input {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid var(--pv-border);
+    border-radius: 4px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    font: inherit;
+    font-size: 0.85em;
+}
+.pv-share-link > input:disabled {
+    opacity: 0.6;
+}
+.pv-share-off > input {
+    opacity: 0.5;
+}
+.pv-share-privacy {
+    margin: 6px 0 0;
+}
+/* Copy waits for the view's link (petri-view.js _showShareDialog): a button that is waiting must look it */
+.pv-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* ============================================================
+   Ask pane (petri-chat-ui.js, petri-results-pane.js)
+   One docked panel: the head with the intent chip, the state line, the session list
+   (messages, the router's cards, every result as a card), the pending card, Tools,
+   the input. It is the .pv-chat panel above; these rules are what is new in it.
+   Tokens only, so both themes work. Phone rules: the .pv-chat media queries above
+   place the panel above the run bar; these keep what is inside from overflowing it.
+   ============================================================ */
+.pv-ask-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}
+.pv-ask-turn {
+    display: none;
+}
+/* appended to <body>, outside .pv-root: the family has to be asked for (see --pv-font) */
+.pv-ask {
+    font-family: var(--pv-font);
+}
+.pv-ask .pv-chat-head [data-act="new"] {
+    margin-left: auto;
+}
+.pv-ask-intent {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 0 1 auto;
+}
+.pv-ask-chip {
+    display: inline-block;
+    padding: 1px 9px;
+    border: 1px solid var(--pv-accent);
+    border-radius: 12px;
+    color: var(--pv-accent);
+    font-size: 0.9em;
+    white-space: nowrap;
+}
+.pv-ask-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px;
+    min-width: 150px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    background: var(--pv-surface);
+    box-shadow: 0 4px 16px var(--pv-shadow-lg);
+}
+.pv-ask-menu button {
+    text-align: left;
+}
+.pv-ask-state {
+    margin: 0;
+    padding: 4px 8px;
+    border-left: 3px solid var(--pv-border);
+    border-radius: 4px;
+    background: var(--pv-hover-soft);
+    color: var(--pv-ink-secondary);
+    font-size: 0.92em;
+}
+.pv-ask-state[data-state="quota"],
+.pv-ask-state[data-state="upstream"] {
+    border-left-color: var(--pv-warning);
+}
+.pv-ask-state[data-state="signed-out"] {
+    border-left-color: var(--pv-accent);
+}
+
+/* The empty log: suggested questions and the goal cards */
+.pv-ask-hint {
+    margin: 0 0 6px;
+    color: var(--pv-ink-secondary);
+}
+.pv-ask-suggest {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.pv-ask-label {
+    margin: 6px 0 3px;
+    font-size: 0.85em;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--pv-ink-secondary);
+}
+.pv-ask-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+}
+.pv-ask-goalcard {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 8px;
+    min-width: 0;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+    background: var(--pv-surface);
+    color: var(--pv-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.pv-ask-goalcard:hover {
+    background: var(--pv-hover-soft);
+}
+.pv-ask-goalcard span {
+    font-size: 0.85em;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+}
+
+/* The router's cards (no model) and the question the model asks */
+.pv-ask-route {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.pv-ask-rcard,
+.pv-ask-q {
+    padding: 8px 10px;
+    border: 1px solid var(--pv-border);
+    border-radius: 8px;
+    background: var(--pv-surface);
+    min-width: 0;
+}
+.pv-ask-q {
+    border-color: var(--pv-accent);
+}
+.pv-ask-q-done {
+    border-color: var(--pv-border);
+}
+.pv-ask-q-text {
+    margin: 0 0 4px;
+    overflow-wrap: anywhere;
+}
+.pv-ask-rcard p {
+    margin: 2px 0;
+}
+.pv-ask-opts,
+.pv-ask-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.pv-ask-other {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 6px;
+}
+.pv-ask-other input {
+    flex: 1 1 140px;
+    min-width: 0;
+    font: inherit;
+}
+.pv-ask-q-why {
+    margin: 6px 0 0;
+    font-size: 0.85em;
+}
+
+/* A result: one card in the session list */
+.pv-chat-log > .pv-ask-card,
+.pv-chat-log > .pv-ask-route,
+.pv-chat-log > .pv-ask-q,
+.pv-chat-log > .pv-ask-empty {
+    align-self: stretch;
+    max-width: 100%;
+    min-width: 0;
+}
+.pv-ask-card {
+    flex: none;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--pv-border);
+    border-radius: 8px;
+    background: var(--pv-surface);
+    overflow-wrap: anywhere;
+}
+.pv-ask-card[data-stale="true"] {
+    border-color: var(--pv-warning);
+}
+.pv-ask-card[data-aside="true"] {
+    opacity: 0.65;
+}
+.pv-ask-card:focus-visible {
+    outline: 2px solid var(--pv-focus-ring);
+    outline-offset: 2px;
+}
+.pv-ask-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+.pv-ask-head .pv-btn {
+    flex: none;
+    white-space: nowrap;
+}
+.pv-ask-title {
+    margin: 0 0 4px;
+    font-size: 1em;
+    overflow-wrap: anywhere;
+}
+.pv-ask-warns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.pv-ask-warns:empty {
+    display: none;
+}
+.pv-ask-warns .pv-engine-warn {
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
+}
+.pv-ask-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin: 2px 0 4px;
+}
+.pv-ask-line > .pv-prov-chip {
+    flex: none;
+}
+.pv-ask-md {
+    min-width: 0;
+}
+.pv-ask-md p,
+.pv-ask-md ul,
+.pv-ask-md ol {
+    margin: 0 0 4px;
+}
+.pv-ask-eng {
+    background: var(--pv-info-surface);
+    color: var(--pv-info-ink);
+    border-color: var(--pv-info-border);
+}
+.pv-ask-art {
+    overflow-x: auto;
+    margin: 2px 0 6px;
+}
+.pv-ask-art svg {
+    max-width: 100%;
+    height: auto;
+}
+.pv-ask-caveat {
+    margin: 2px 0;
+    font-size: 0.92em;
+    color: var(--pv-ink-secondary);
+}
+.pv-ask-assumed-list {
+    margin: 0 0 4px;
+    padding-left: 18px;
+}
+.pv-ask-assumed-list li {
+    margin: 2px 0;
+}
+.pv-ask-changer {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px;
+}
+.pv-ask-changer[hidden] {
+    display: none;
+}
+.pv-ask-changer select,
+.pv-ask-changer input {
+    font: inherit;
+    max-width: 100%;
+    min-width: 0;
+}
+.pv-ask-stale,
+.pv-ask-note {
+    margin: 4px 0;
+    font-size: 0.92em;
+}
+.pv-ask-note[data-kind="ok"] {
+    color: var(--pv-success-strong);
+}
+.pv-ask-note[data-kind="warn"] {
+    color: var(--pv-warning);
+}
+.pv-ask-note[data-kind="error"] {
+    color: var(--pv-danger);
+}
+/* New and Send wait for the answer that is coming */
+.pv-ask .pv-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.pv-ask-follow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+}
+.pv-ask-follow:empty {
+    display: none;
+}
+.pv-ask-edit {
+    margin-top: 8px;
+    padding: 8px;
+    border: 1px dashed var(--pv-border);
+    border-radius: 6px;
+}
+.pv-ask-callform {
+    min-width: 0;
+    margin: 0 0 8px;
+    padding: 6px 8px;
+    border: 1px solid var(--pv-border);
+    border-radius: 6px;
+}
+.pv-ask-callform legend {
+    padding: 0 4px;
+}
+.pv-ask-card [hidden] {
+    display: none;
+}
+
+/* The pending card: the diff, the draft's notes, assumptions and rates, the problems list */
+.pv-ask-diff {
+    margin: 4px 0;
+    padding-left: 18px;
+}
+.pv-ask .pv-chat-pending {
+    max-height: 42vh;
+}
+.pv-ask-pending-head {
+    margin-bottom: 2px;
+}
+.pv-ask-pending-head + .pv-ask-acts {
+    margin: 4px 0 6px;
+}
+.pv-ask-diffbox {
+    margin: 4px 0;
+}
+.pv-ask-diffbox > summary {
+    cursor: pointer;
+    color: var(--pv-ink-secondary);
+}
+.pv-ask-proposal {
+    margin: 6px 0;
+    padding-top: 4px;
+    border-top: 1px solid var(--pv-border);
+}
+.pv-ask-assume {
+    margin: 2px 0 4px;
+    padding-left: 18px;
+}
+.pv-ask-assume li {
+    margin: 3px 0;
+}
+.pv-ask-rate input {
+    width: 5.5em;
+    font: inherit;
+}
+.pv-ask-problems {
+    margin: 6px 0;
+    max-height: 22vh;
+    overflow: auto;
+}
+.pv-ask-checknote {
+    align-self: stretch;
+    max-width: 100%;
+    text-align: left;
+    opacity: 1;
+}
+.pv-ask-checknote ul {
+    margin: 4px 0;
+    padding-left: 18px;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+    .pv-ask .pv-chat-head {
+        gap: 4px;
+    }
+    .pv-ask-intent {
+        flex-wrap: wrap;
+    }
+    .pv-ask-menu {
+        left: auto;
+        right: 0;
+    }
+    .pv-ask-state {
+        font-size: 0.9em;
+    }
+    .pv-ask-opts .pv-btn,
+    .pv-ask-follow .pv-btn,
+    .pv-ask-suggest .pv-btn {
+        min-height: 36px;
+    }
+    .pv-ask-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+    .pv-ask-other input,
+    .pv-ask-rate input,
+    .pv-ask-changer select,
+    .pv-ask-changer input {
+        font-size: 16px;
+    }
+}

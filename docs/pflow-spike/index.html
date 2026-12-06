@@ -1,0 +1,23 @@
+﻿<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>pflow DAG Spike</title>
+<link rel="stylesheet" href="./vendor/petri-view.css">
+<script type="module" src="./vendor/petri-view.js"></script>
+<style>
+  html,body { margin:0; width:100%; height:100%; background:#0f172a; color:#e5e7eb; font-family:Segoe UI,sans-serif; }
+  header { height:54px; display:flex; align-items:center; gap:16px; padding:0 20px; background:#111827; border-bottom:1px solid #334155; box-sizing:border-box; }
+  header strong { color:#f8fafc; } .muted { color:#94a3b8; font-size:13px; }
+  petri-view { display:block; width:100%; height:calc(100% - 54px); background:#f8fafc; }
+</style>
+</head>
+<body>
+<header><strong>pflow.xyz Offline Embed PoC</strong><span class="muted">residence_permit | 8 transitions | 9 places</span></header>
+<petri-view id="national-dag-poc" data-layout-horizontal>
+<script type="application/ld+json">{"@context": "https://pflow.xyz/schema", "@type": "PetriNet", "@version": "1.1", "token": ["https://pflow.xyz/tokens/black"], "places": {"p_start": {"@type": "Place", "label": "开始", "initial": [1], "capacity": [1], "x": 50, "y": 190, "offset": 0}, "p_n1_done": {"@type": "Place", "label": "确定报考点 已完成", "initial": [1], "capacity": [1], "x": 210, "y": 70, "offset": 0}, "p_n2_done": {"@type": "Place", "label": "网上报名 已完成", "initial": [1], "capacity": [1], "x": 370, "y": 70, "offset": 0}, "p_n3_done": {"@type": "Place", "label": "学籍学历校验 已完成", "initial": [1], "capacity": [1], "x": 210, "y": 190, "offset": 0}, "p_n4_done": {"@type": "Place", "label": "网上确认 已完成", "initial": [0], "capacity": [1], "x": 530, "y": 190, "offset": 0}, "p_n5_done": {"@type": "Place", "label": "居住证/工作证明/社保记录 已完成", "initial": [0], "capacity": [1], "x": 210, "y": 310, "offset": 0}, "p_n6_done": {"@type": "Place", "label": "下载准考证 已完成", "initial": [0], "capacity": [1], "x": 690, "y": 190, "offset": 0}, "p_n7_done": {"@type": "Place", "label": "复试政审表盖章 已完成", "initial": [0], "capacity": [1], "x": 850, "y": 190, "offset": 0}, "p_n8_done": {"@type": "Place", "label": "档案转递 已完成", "initial": [0], "capacity": [1], "x": 1010, "y": 190, "offset": 0}}, "transitions": {"t_n1": {"@type": "Transition", "label": "确定报考点", "x": 130, "y": 70}, "t_n2": {"@type": "Transition", "label": "网上报名", "x": 290, "y": 70}, "t_n3": {"@type": "Transition", "label": "学籍学历校验", "x": 130, "y": 190}, "t_n4": {"@type": "Transition", "label": "网上确认", "x": 450, "y": 190}, "t_n5": {"@type": "Transition", "label": "居住证/工作证明/社保记录", "x": 130, "y": 310}, "t_n6": {"@type": "Transition", "label": "下载准考证", "x": 610, "y": 190}, "t_n7": {"@type": "Transition", "label": "复试政审表盖章", "x": 770, "y": 190}, "t_n8": {"@type": "Transition", "label": "档案转递", "x": 930, "y": 190}}, "arcs": [{"@type": "Arrow", "source": "p_start", "target": "t_n1", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n1", "target": "p_n1_done", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_n1_done", "target": "t_n2", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n2", "target": "p_n2_done", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_start", "target": "t_n3", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n3", "target": "p_n3_done", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_n2_done", "target": "t_n4", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_n3_done", "target": "t_n4", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_n5_done", "target": "t_n4", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n4", "target": "p_n4_done", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_start", "target": "t_n5", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n5", "target": "p_n5_done", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_n4_done", "target": "t_n6", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n6", "target": "p_n6_done", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_n6_done", "target": "t_n7", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n7", "target": "p_n7_done", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "p_n7_done", "target": "t_n8", "weight": [1], "inhibitTransition": false}, {"@type": "Arrow", "source": "t_n8", "target": "p_n8_done", "weight": [1], "inhibitTransition": false}]}</script>
+</petri-view>
+</body>
+</html>
+

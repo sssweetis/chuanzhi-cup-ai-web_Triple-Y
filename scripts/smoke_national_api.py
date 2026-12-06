@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """国赛后端联调 smoke test（无需第三方依赖）。
 
 用法：
@@ -16,6 +16,7 @@ import argparse
 import json
 import mimetypes
 import sys
+from pathlib import Path
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -105,6 +106,49 @@ def main():
     dag_data = (dag or {}).get("data") or {}
     results.append(check("dag check", status == 200 and dag.get("success") is True and "nodes" in dag_data and "edges" in dag_data,
                          dag_data.get("violations")))
+
+    fixture_path = Path(__file__).resolve().parent.parent / "backend" / "fixtures" / "kaoyan_matter_mock.json"
+    scenario_matter = json.loads(fixture_path.read_text(encoding="utf-8"))
+
+    status, scenarios, _ = call("GET", base, "/api/dag/scenarios")
+    scenario_items = (scenarios or {}).get("data") or []
+    scenario_ids = {item.get("id") for item in scenario_items if isinstance(item, dict)}
+    results.append(check("dag scenarios", status == 200 and scenarios.get("success") is True and len(scenario_items) == 3,
+                         sorted(scenario_ids)))
+
+    status, scenario_check, _ = call("POST", base, "/api/dag/check", {
+        "matter": scenario_matter,
+        "done_node_ids": ["n1", "n2", "n3"],
+        "scenario": "residence_permit",
+    })
+    scenario_data = (scenario_check or {}).get("data") or {}
+    scenario_status = {node.get("node_id"): node.get("status") for node in scenario_data.get("nodes") or []}
+    mis_ids = [item.get("node_id") for item in scenario_data.get("infeasible_subset") or []]
+    results.append(check(
+        "scenario residence_permit",
+        status == 200 and scenario_check.get("success") is True
+        and scenario_status.get("n4") == "blocked"
+        and scenario_status.get("n6") == "blocked"
+        and scenario_status.get("n7") == "blocked"
+        and mis_ids == ["n5"],
+        {"statuses": scenario_status, "mis": mis_ids},
+    ))
+
+    status, petri, _ = call("POST", base, "/api/dag/petri", {
+        "matter": scenario_matter,
+        "done_node_ids": ["n1", "n2", "n3"],
+        "scenario": "residence_permit",
+    })
+    petri_data = (petri or {}).get("data") or {}
+    marking = petri_data.get("marking") or {}
+    results.append(check(
+        "dag petri",
+        status == 200 and petri.get("success") is True
+        and len(petri_data.get("transitions") or []) == 8
+        and marking.get("p_n1_done") == 1
+        and marking.get("p_n5_done") == 0,
+        {"transitions": len(petri_data.get("transitions") or []), "marking": marking},
+    ))
 
     attachments = analyze_data.get("attachments") or preview_data.get("attachments") or []
     if attachments:

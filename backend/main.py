@@ -83,7 +83,8 @@ from demo_matter_cache import (demo_analyze_attempts, demo_cache_key, load_cache
                              save_cached_matter, validate_demo_matter)  # noqa: E402
 from attachment_tools import AttachmentToolError, download_attachment, parse_attachment  # noqa: E402
 from attachment_mapping import map_attachments_to_materials  # noqa: E402
-from dag_checker import check_dag, attach_dag  # noqa: E402
+from dag_checker import check_dag, attach_dag, build_petri_net  # noqa: E402
+from dag_scenarios import list_scenarios, resolve_scenario  # noqa: E402
 from asr import ASRError, MAX_AUDIO_BYTES, transcribe_audio  # noqa: E402
 from assistant import answer as assistant_answer  # noqa: E402
 
@@ -250,6 +251,21 @@ class AnalyzeUrlRequest(BaseModel):
 class DagCheckRequest(BaseModel):
     matter: Dict[str, Any] = {}
     done_node_ids: Optional[List[str]] = None
+    blocked_node_ids: Optional[List[str]] = None
+    removed_node_ids: Optional[List[str]] = None
+    scenario: Optional[str] = None
+    scenario_reasons: Optional[Dict[str, str]] = None
+    extra_edges: Optional[List[Any]] = None
+
+
+class DagPetriRequest(BaseModel):
+    matter: Dict[str, Any] = {}
+    done_node_ids: Optional[List[str]] = None
+    blocked_node_ids: Optional[List[str]] = None
+    removed_node_ids: Optional[List[str]] = None
+    scenario: Optional[str] = None
+    scenario_reasons: Optional[Dict[str, str]] = None
+    extra_edges: Optional[List[Any]] = None
 
 
 class AssistantRequest(BaseModel):
@@ -342,7 +358,7 @@ def index():
     return {
         "service": "通知抽取服务",
         "mode": runtime_mode(),
-        "endpoints": ["GET /health", "POST /api/analyze", "POST /api/url/preview", "POST /api/analyze-url", "POST /api/dag/check", "POST /api/asr", "GET /demo/url-preview", "GET /docs"],
+        "endpoints": ["GET /health", "POST /api/analyze", "POST /api/url/preview", "POST /api/analyze-url", "POST /api/dag/check", "POST /api/dag/petri", "GET /api/dag/scenarios", "POST /api/asr", "GET /demo/url-preview", "GET /docs"],
     }
 
 
@@ -630,15 +646,93 @@ def attachment_parse(attachment_id: str, request: Request):
     return {"success": True, "data": parsed, "error": None}
 
 
+def _scenario_payload(req) -> tuple:
+    """把 scenario / 显式 blocked / removed / extra_edges 合并成 check_dag 参数。"""
+    scenario_meta = None
+    if getattr(req, "scenario", None):
+        scenario_meta = resolve_scenario(req.matter, req.scenario)
+        if scenario_meta.get("error"):
+            return None, scenario_meta
+    blocked = list(getattr(req, "blocked_node_ids", None) or [])
+    removed = list(getattr(req, "removed_node_ids", None) or [])
+    reasons = {}
+    extra_edges = list(getattr(req, "extra_edges", None) or [])
+    if scenario_meta:
+        blocked += list(scenario_meta.get("blocked_node_ids") or [])
+        removed += list(scenario_meta.get("removed_node_ids") or [])
+        reasons.update(scenario_meta.get("reasons") or {})
+        extra_edges += list(scenario_meta.get("extra_edges") or [])
+    reasons.update(getattr(req, "scenario_reasons", None) or {})
+    return {
+        "blocked_node_ids": blocked,
+        "removed_node_ids": removed,
+        "reasons": reasons,
+        "extra_edges": extra_edges,
+        "scenario_meta": scenario_meta,
+    }, None
+
+
+def _attach_scenario_meta(data: dict, scenario_meta) -> dict:
+    if scenario_meta and not scenario_meta.get("error"):
+        scenario = dict(data.get("scenario") or {})
+        scenario.update({
+            "id": scenario_meta.get("id"),
+            "label": scenario_meta.get("label"),
+            "description": scenario_meta.get("description"),
+            "fault_id": scenario_meta.get("fault_id"),
+            "target_id": scenario_meta.get("target_id"),
+        })
+        data["scenario"] = scenario
+    return data
+
+
+@app.get("/api/dag/scenarios")
+def dag_scenarios():
+    return {"success": True, "data": list_scenarios(), "error": None}
+
+
 @app.post("/api/dag/check", response_model=AnalyzeResponse)
 def dag_check(req: DagCheckRequest):
     if not isinstance(req.matter, dict) or not req.matter:
         return _fail("请提供已解析的 Matter", code="DAG_MATTER_REQUIRED", stage="dag")
     try:
-        return {"success": True, "data": check_dag(req.matter, req.done_node_ids or []), "error": None}
+        payload, error = _scenario_payload(req)
+        if error:
+            return _fail(error.get("error") or "场景解析失败", code="DAG_SCENARIO_NOT_FOUND", stage="dag")
+        data = check_dag(
+            req.matter,
+            req.done_node_ids or [],
+            blocked_node_ids=payload["blocked_node_ids"] or None,
+            removed_node_ids=payload["removed_node_ids"] or None,
+            reasons=payload["reasons"] or None,
+            extra_edges=payload["extra_edges"] or None,
+        )
+        return {"success": True, "data": _attach_scenario_meta(data, payload["scenario_meta"]), "error": None}
     except Exception:
         logger.exception("request_id=%s DAG 校验异常", current_request_id())
         return _fail("DAG 校验失败，请稍后重试", code="DAG_CHECK_FAILED", stage="dag", retryable=True)
+
+
+@app.post("/api/dag/petri", response_model=AnalyzeResponse)
+def dag_petri(req: DagPetriRequest):
+    if not isinstance(req.matter, dict) or not req.matter:
+        return _fail("请提供已解析的 Matter", code="DAG_MATTER_REQUIRED", stage="dag")
+    try:
+        payload, error = _scenario_payload(req)
+        if error:
+            return _fail(error.get("error") or "场景解析失败", code="DAG_SCENARIO_NOT_FOUND", stage="dag")
+        data = build_petri_net(
+            req.matter,
+            req.done_node_ids or [],
+            blocked_node_ids=payload["blocked_node_ids"] or None,
+            removed_node_ids=payload["removed_node_ids"] or None,
+            reasons=payload["reasons"] or None,
+            extra_edges=payload["extra_edges"] or None,
+        )
+        return {"success": True, "data": _attach_scenario_meta(data, payload["scenario_meta"]), "error": None}
+    except Exception:
+        logger.exception("request_id=%s Petri 映射异常", current_request_id())
+        return _fail("Petri 映射失败，请稍后重试", code="DAG_PETRI_FAILED", stage="dag", retryable=True)
 
 
 @app.post("/api/assistant", response_model=AnalyzeResponse)

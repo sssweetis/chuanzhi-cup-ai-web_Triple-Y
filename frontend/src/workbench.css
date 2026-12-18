@@ -3003,6 +3003,50 @@ body {
   gap: 12px;
 }
 
+.wb-layout.is-calendar-focus {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1760px;
+  padding: 20px 28px 48px;
+}
+
+.wb-layout.is-calendar-focus .wb-main {
+  width: 100%;
+  grid-column: 1;
+}
+
+.wb-layout.is-calendar-focus .wb-module-view {
+  gap: 16px;
+}
+
+.wb-layout.is-calendar-focus .wb-module-header {
+  padding: 22px 24px;
+}
+
+.wb-layout.is-calendar-focus .wb-calendar-module-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.wb-layout.is-calendar-focus .wb-big-calendar,
+.wb-layout.is-calendar-focus .wb-agenda-panel {
+  padding: 20px;
+}
+
+.wb-layout.is-calendar-focus .wb-big-calendar-day {
+  min-height: 102px;
+  padding: 10px;
+}
+
+.wb-layout.is-calendar-focus .wb-big-calendar-day > span {
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.wb-layout.is-calendar-focus .wb-big-calendar-day small {
+  margin-top: 8px;
+  font-size: 9.5px;
+}
+
 .wb-big-calendar,
 .wb-agenda-panel {
   padding: 16px;
@@ -3784,6 +3828,20 @@ body {
     position: static;
   }
 
+  .wb-layout.is-calendar-focus {
+    display: grid;
+    padding: 10px 10px 28px;
+  }
+
+  .wb-layout.is-calendar-focus .wb-calendar-module-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .wb-layout.is-calendar-focus .wb-big-calendar-day {
+    min-height: 78px;
+    padding: 7px;
+  }
+
   .wb-mobile-agent-link {
     position: fixed;
     z-index: 45;
@@ -4015,6 +4073,28 @@ body {
   .wb-big-calendar-day small {
     overflow: hidden;
     max-height: 24px;
+    font-size: 7px;
+  }
+
+  .wb-layout.is-calendar-focus {
+    padding: 8px;
+  }
+
+  .wb-layout.is-calendar-focus .wb-module-header {
+    padding: 16px;
+  }
+
+  .wb-layout.is-calendar-focus .wb-big-calendar,
+  .wb-layout.is-calendar-focus .wb-agenda-panel {
+    padding: 12px;
+  }
+
+  .wb-layout.is-calendar-focus .wb-big-calendar-day {
+    min-height: 58px;
+    padding: 4px;
+  }
+
+  .wb-layout.is-calendar-focus .wb-big-calendar-day small {
     font-size: 7px;
   }
 }

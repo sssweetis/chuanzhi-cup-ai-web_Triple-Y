@@ -179,6 +179,27 @@ for (const [width, height] of viewports) {
       textLength: document.body.innerText.length
     }
   })()`)
+  await evaluate(`document.querySelector('[data-nav="calendar"]')?.click()`)
+  await sleep(160)
+  const calendarMetrics = await evaluate(`(() => {
+    const layout = document.querySelector('.wb-layout')
+    const main = document.querySelector('.wb-main')?.getBoundingClientRect()
+    const calendar = document.querySelector('.wb-big-calendar')?.getBoundingClientRect()
+    const agentButton = document.querySelector('[data-agent-jump]')
+    return {
+      focusClass: layout?.classList.contains('is-calendar-focus') || false,
+      leftRailCount: document.querySelectorAll('.wb-left-rail').length,
+      rightRailCount: document.querySelectorAll('.wb-right-rail').length,
+      agentEntryVisible: agentButton
+        ? getComputedStyle(agentButton).display !== 'none'
+        : false,
+      mainWidth: main ? Math.round(main.width) : 0,
+      calendarWidth: calendar ? Math.round(calendar.width) : 0,
+      dayCount: document.querySelectorAll('.wb-big-calendar-day').length,
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+    }
+  })()`)
+  metrics.calendar = calendarMetrics
   results.push(metrics)
 }
 
@@ -189,7 +210,14 @@ const failed = results.some(
     item.textLength < 300 ||
     item.primaryWrapped ||
     (item.width <= 980 && !item.agentEntryVisible) ||
-    (item.width >= 1083 && item.width <= 1180 && (!item.leftRailHidden || item.mainWidth < 700)),
+    (item.width >= 1083 && item.width <= 1180 && (!item.leftRailHidden || item.mainWidth < 700)) ||
+    !item.calendar.focusClass ||
+    item.calendar.leftRailCount !== 0 ||
+    item.calendar.rightRailCount !== 0 ||
+    item.calendar.agentEntryVisible ||
+    item.calendar.overflowX !== 0 ||
+    item.calendar.dayCount < 28 ||
+    item.calendar.calendarWidth < item.calendar.mainWidth * 0.9,
 )
 
 console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))

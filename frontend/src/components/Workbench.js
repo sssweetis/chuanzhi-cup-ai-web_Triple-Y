@@ -984,35 +984,17 @@ function bigCalendarDays() {
 
 function calendarModule() {
   const cursor = calendarCursor()
-  const monthEvents = timelineEvents().filter((event) => {
-    const due = new Date(event.due_at)
-    return due.getFullYear() === cursor.getFullYear() && due.getMonth() === cursor.getMonth()
-  })
   return `${moduleHeader(
     '日历',
     `${cursor.getFullYear()} 年 ${cursor.getMonth() + 1} 月`,
     '当前事项、考试节点和其他重要安排集中展示。',
-    '<button class="wb-btn wb-btn-primary" type="button" data-open-calendar>回到 Agent 日历</button>',
+    '',
   )}
   <div class="wb-calendar-module-grid">
     <section class="wb-big-calendar">
       <div class="wb-big-calendar-head"><button type="button" data-calendar-shift="-1" aria-label="上个月">‹</button><b>${cursor.getFullYear()}年${cursor.getMonth() + 1}月</b><button type="button" data-calendar-shift="1" aria-label="下个月">›</button></div>
       <div class="wb-big-calendar-week"><span>周日</span><span>周一</span><span>周二</span><span>周三</span><span>周四</span><span>周五</span><span>周六</span></div>
       <div class="wb-big-calendar-grid">${bigCalendarDays()}</div>
-    </section>
-    <section class="wb-agenda-panel">
-      <div class="wb-panel-title"><div><span>近期安排</span><small>按时间排序</small></div></div>
-      ${
-        monthEvents.length
-          ? monthEvents
-              .slice(0, 6)
-              .map((event, index) => {
-                const due = new Date(event.due_at)
-                return `<button class="wb-agenda-item ${index === 0 ? 'is-critical' : ''}" type="button" data-calendar-event="${event.id}" data-calendar-day="${due.getDate()}"><time>${due.getMonth() + 1}月${due.getDate()}日</time><div><b>${escapeHtml(event.title)}</b><small>${due.getHours()}:${String(due.getMinutes()).padStart(2, '0')} · ${escapeHtml(ui.currentCase.title)}</small></div></button>`
-              })
-              .join('')
-          : '<div class="wb-empty-state"><b>这个月没有截止事项</b><p>可切换到其他月份查看。</p></div>'
-      }
     </section>
   </div>`
 }
@@ -1211,6 +1193,7 @@ function openCalendarDay(day) {
 
 function render() {
   if (!rootRef) return
+  const isCalendarFocus = ui.module === 'calendar'
   rootRef.innerHTML = `<div class="wb-app wb-style-${ui.style} wb-appearance-${ui.appearance}">
     <header class="wb-topbar">
       <button class="wb-brand" type="button" data-nav="home"><span class="wb-brand-mark">不</span><span><b>不漏办</b><small>Triple Y 工作台</small></span></button>
@@ -1228,8 +1211,8 @@ function render() {
         <button class="wb-user-button" type="button" data-user aria-label="个人中心">TY</button>
       </div>
     </header>
-    <div class="wb-layout">
-      ${leftRail()}
+    <div class="wb-layout ${isCalendarFocus ? 'is-calendar-focus' : ''}">
+      ${isCalendarFocus ? '' : leftRail()}
       <main class="wb-main">
         ${
           ui.module === 'workspace'
@@ -1240,9 +1223,9 @@ function render() {
             : `<div class="wb-module-view" id="wbCenterContent">${moduleView()}</div>`
         }
       </main>
-      ${rightRail()}
+      ${isCalendarFocus ? '' : rightRail()}
     </div>
-    <button class="wb-mobile-agent-link" type="button" data-agent-jump>Agent 与 Copilot${ui.pending.size ? `<span>${ui.pending.size}</span>` : ''}</button>
+    ${isCalendarFocus ? '' : `<button class="wb-mobile-agent-link" type="button" data-agent-jump>Agent 与 Copilot${ui.pending.size ? `<span>${ui.pending.size}</span>` : ''}</button>`}
     <input id="wbFallbackUpload" type="file" accept="image/jpeg,image/png,image/webp,.pdf" hidden>
   </div>`
   bind()

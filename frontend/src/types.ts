@@ -136,6 +136,24 @@ export interface DagNodeWire {
   detail?: string
   source?: string
   source_ref?: SourceRef
+  scenario_state?: 'blocked' | 'removed' | ''
+  scenario_reason?: string
+  removed?: boolean
+}
+
+export interface DagInfeasibleNode {
+  node_id: string
+  title: string
+  kind: 'blocked' | 'removed'
+  reason: string
+}
+
+export interface DagAffectedPath {
+  from: string
+  to: string
+  path: string[]
+  titles: string[]
+  rule: string
 }
 
 export interface DagCheckData {
@@ -144,6 +162,39 @@ export interface DagCheckData {
   edges: Array<{ from?: string; to?: string; source?: string; target?: string; type?: string }>
   violations: Array<{ rule: string; node_id?: string; id?: string; message?: string }>
   next_action: { node_id?: string; title?: string; reason?: string } | null
+  infeasible_subset?: DagInfeasibleNode[]
+  affected_paths?: DagAffectedPath[]
+  explanation?: string
+  scenario?: {
+    blocked?: string[]
+    removed?: string[]
+    id?: string
+    label?: string
+    description?: string
+    fault_id?: string
+    target_id?: string
+  }
+}
+
+export interface DagScenario {
+  id: string
+  label: string
+  description: string
+}
+
+export interface DagPetriData {
+  places: Array<{ id: string; label: string; tokens: number }>
+  transitions: Array<{
+    id: string
+    label: string
+    inputs: string[]
+    outputs: string[]
+    required: boolean
+    status: string
+    scenario_reason?: string
+  }>
+  arcs: Array<{ from: string; to: string }>
+  marking: Record<string, number>
 }
 
 export interface AssistantAction {

@@ -7,6 +7,8 @@ import type {
   AssistantData,
   AttachmentMeta,
   DagCheckData,
+  DagPetriData,
+  DagScenario,
   UrlPreviewData,
 } from './types.ts'
 
@@ -124,6 +126,18 @@ async function requestJson<T>(path: string, body?: unknown, options: RequestOpti
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Session-Id': SESSION_ID },
       body: body === undefined ? undefined : JSON.stringify(body),
+    },
+    options,
+  )
+  return readEnvelope<T>(response, path)
+}
+
+async function requestGet<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const response = await fetchWithWarning(
+    BASE_URL + path,
+    {
+      method: 'GET',
+      headers: { 'X-Session-Id': SESSION_ID },
     },
     options,
   )
@@ -313,6 +327,36 @@ export function checkDag(
   options?: RequestOptions,
 ): Promise<DagCheckData> {
   return requestJson('/api/dag/check', { matter, done_node_ids: doneNodeIds }, options)
+}
+
+export function checkDagScenario(
+  matter: AnalysisResult,
+  doneNodeIds: string[],
+  scenario: string,
+  options?: RequestOptions,
+): Promise<DagCheckData> {
+  return requestJson(
+    '/api/dag/check',
+    { matter, done_node_ids: doneNodeIds, scenario },
+    options,
+  )
+}
+
+export function listDagScenarios(options?: RequestOptions): Promise<DagScenario[]> {
+  return requestGet('/api/dag/scenarios', options)
+}
+
+export function loadDagPetriNet(
+  matter: AnalysisResult,
+  doneNodeIds: string[] = [],
+  scenario = '',
+  options?: RequestOptions,
+): Promise<DagPetriData> {
+  return requestJson(
+    '/api/dag/petri',
+    { matter, done_node_ids: doneNodeIds, ...(scenario ? { scenario } : {}) },
+    options,
+  )
 }
 
 export function transcribeAudio(

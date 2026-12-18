@@ -177,6 +177,60 @@ describe('api cancellation and response mapping', () => {
     })
   })
 
+  it('uses the C-side DAG scenario contract', async () => {
+    const { checkDagScenario } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: {
+          is_valid: false,
+          nodes: [],
+          edges: [],
+          violations: [],
+          infeasible_subset: [],
+          affected_paths: [],
+        },
+      }),
+    }))
+    await checkDagScenario({ id: 'matter-1' }, ['n1'], 'work_proof')
+    const [url, init] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe('/api/dag/check')
+    expect(JSON.parse(init.body)).toEqual({
+      matter: { id: 'matter-1' },
+      done_node_ids: ['n1'],
+      scenario: 'work_proof',
+    })
+  })
+
+  it('loads DAG scenarios with GET and maps Petri tokens with scenario context', async () => {
+    const { listDagScenarios, loadDagPetriNet } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data:
+          globalThis.fetch.mock.calls.length === 1
+            ? [{ id: 'work_proof', label: '工作证明缺失', description: '阻断' }]
+            : { places: [], transitions: [], arcs: [], marking: {} },
+      }),
+    }))
+    await listDagScenarios()
+    await loadDagPetriNet({ id: 'matter-1' }, ['n1'], 'work_proof')
+
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/dag/scenarios')
+    expect(globalThis.fetch.mock.calls[0][1].method).toBe('GET')
+    const [url, init] = globalThis.fetch.mock.calls[1]
+    expect(url).toBe('/api/dag/petri')
+    expect(JSON.parse(init.body)).toEqual({
+      matter: { id: 'matter-1' },
+      done_node_ids: ['n1'],
+      scenario: 'work_proof',
+    })
+  })
+
   it('uses the C-side assistant contract', async () => {
     const { askAssistant } = await loadApi()
     globalThis.fetch = vi.fn(async () => ({

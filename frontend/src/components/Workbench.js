@@ -9,6 +9,8 @@ import {
   loadAttachmentBlob,
   loadAttachmentParse,
   loadDag,
+  loadDagPetri,
+  loadDagScenario,
   loadLocalMatter,
   loadTextMatter,
   loadUrlMatter,
@@ -42,6 +44,26 @@ const BASE_CASE = {
 
 const WORKBENCH_DONE_STORAGE_KEY = 'triple-y-workbench-done-v1'
 const WORKBENCH_PREPARED_STORAGE_KEY = 'triple-y-workbench-prepared-v1'
+const DAG_SCENARIOS = [
+  {
+    id: 'residence_permit',
+    label: '居住证年限不足',
+    keywords: ['居住证'],
+    reason: '居住证年限不足，无法作为工作地报考依据',
+  },
+  {
+    id: 'social_security',
+    label: '本地社保不满一年',
+    keywords: ['社保'],
+    reason: '本地社保记录不足一年，无法作为工作地报考依据',
+  },
+  {
+    id: 'work_proof',
+    label: '工作证明缺失',
+    keywords: ['工作证明'],
+    reason: '工作证明缺失，无法证明工作地报考资格',
+  },
+]
 
 const MATERIAL_LABELS = {
   prepared: '已准备',
@@ -169,6 +191,15 @@ const ui = {
   analysisLabel: '',
   dagLoading: false,
   dagNotice: '',
+  dagScenario: '',
+  dagScenarioLoading: false,
+  dagDiagnostics: null,
+  dagScenarioAffectedIds: [],
+  dagScenarioBaseNodes: null,
+  dagScenarioBaseEdges: null,
+  dagView: 'dag',
+  dagPetriData: null,
+  dagPetriLoading: false,
   copilotLoading: false,
   copilotMode: 'ready',
   copilotCitations: [],
@@ -369,6 +400,231 @@ function applyDagSnapshot(dag) {
   }
   ui.selectedNode = nextNode?.id || nodes.find((node) => node.status === 'active')?.id || nodes[0]?.id || ''
   if (!nextNode) recomputeNextAction()
+}
+
+function resetDagScenarioState() {
+  ui.dagScenario = ''
+  ui.dagScenarioLoading = false
+  ui.dagDiagnostics = null
+  ui.dagScenarioAffectedIds = []
+  ui.dagScenarioBaseNodes = null
+  ui.dagScenarioBaseEdges = null
+  ui.dagView = 'dag'
+  ui.dagPetriData = null
+  ui.dagPetriLoading = false
+}
+
+function scenarioAffectedIds(data = ui.dagDiagnostics) {
+  const ordered = []
+  const seen = new Set()
+  for (const path of data?.affectedPaths || []) {
+    for (const nodeId of path.path || []) {
+      if (!seen.has(nodeId)) {
+        seen.add(nodeId)
+        ordered.push(nodeId)
+      }
+    }
+  }
+  for (const item of data?.infeasibleSubset || []) {
+    if (!seen.has(item.node_id)) {
+      seen.add(item.node_id)
+      ordered.unshift(item.node_id)
+    }
+  }
+  return ordered
+}
+
+function applyScenarioSnapshot(dag) {
+  applyDagSnapshot(dag)
+  const diagnostics = {
+    infeasibleSubset: dag.infeasible_subset || [],
+    affectedPaths: dag.affected_paths || [],
+    explanation: dag.explanation || '',
+    scenario: dag.scenario || {},
+  }
+  ui.dagDiagnostics = diagnostics
+  ui.dagScenarioAffectedIds = scenarioAffectedIds(diagnostics)
+  ui.selectedNode =
+    dag.scenario?.fault_id ||
+    diagnostics.infeasibleSubset[0]?.node_id ||
+    ui.dagScenarioAffectedIds[0] ||
+    ui.currentCase.nextAction?.nodeId ||
+    ui.currentCase.dag.nodes[0]?.id ||
+    ''
+  ui.dagPetriData = null
+}
+
+function buildLocalScenarioResult(scenarioId) {
+  const spec = DAG_SCENARIOS.find((item) => item.id === scenarioId)
+  const baseNodes = ui.dagScenarioBaseNodes || ui.currentCase.dag.nodes || []
+  const baseEdges = ui.dagScenarioBaseEdges || ui.currentCase.dag.edges || []
+  if (!spec || !baseNodes.length) return null
+  const nodes = baseNodes.map((node) => ({ ...node }))
+  const edges = baseEdges.map((edge) => [...edge])
+  const fault =
+    nodes.find((node) => spec.keywords.some((keyword) => node.title.includes(keyword))) ||
+    nodes.find((node) => node.id === 'n5') ||
+    nodes[3]
+  const target =
+    nodes.find((node) => node.title.includes('网上确认')) ||
+    nodes.find((node) => node.id === 'n4')
+  if (!fault) return null
+  if (target && target.id !== fault.id && !edges.some(([from, to]) => from === fault.id && to === target.id)) {
+    edges.push([fault.id, target.id])
+  }
+  const graph = new Map(nodes.map((node) => [node.id, node]))
+  const dependents = new Map(nodes.map((node) => [node.id, []]))
+  for (const [from, to] of edges) dependents.get(from)?.push(to)
+  nodes.forEach((node) => {
+    if (node.id === fault.id) return
+    const dependencies = node.dependencies?.length
+      ? node.dependencies
+      : edges.filter(([, to]) => to === node.id).map(([from]) => from)
+    node.dependencies = dependencies
+  })
+  const queue = [fault.id]
+  const affected = new Set()
+  while (queue.length) {
+    const current = queue.shift()
+    for (const next of dependents.get(current) || []) {
+      if (next === fault.id || affected.has(next)) continue
+      affected.add(next)
+      queue.push(next)
+    }
+  }
+  const scenarioNodes = nodes.map((node) => {
+    if (node.id === fault.id) {
+      return {
+        ...node,
+        status: 'blocked',
+        rawStatus: 'blocked',
+        blockedReason: spec.reason,
+        scenarioState: 'blocked',
+        scenarioReason: spec.reason,
+      }
+    }
+    if (affected.has(node.id)) {
+      return {
+        ...node,
+        status: 'blocked',
+        rawStatus: 'blocked',
+        blockedReason: '上游报考资格材料不可行，当前节点被级联阻断',
+        scenarioState: '',
+        scenarioReason: '',
+      }
+    }
+    return node
+  })
+  const affectedPaths = [...affected]
+    .filter((id) => graph.has(id))
+    .map((id) => {
+      const path = findLocalPath(fault.id, id, dependents)
+      return {
+        from: fault.id,
+        to: id,
+        path,
+        titles: path.map((nodeId) => graph.get(nodeId)?.title || nodeId),
+        rule: 'dependency_closure',
+      }
+    })
+  const downstreamTitles = affectedPaths
+    .map((item) => item.titles[item.titles.length - 1])
+    .filter(Boolean)
+  return {
+    is_valid: false,
+    nodes: scenarioNodes,
+    edges: edges.map(([from, to]) => ({ from, to })),
+    violations: [],
+    next_action: {
+      node_id: fault.id,
+      title: `先补齐${fault.title}`,
+      reason: spec.reason,
+    },
+    infeasible_subset: [
+      {
+        node_id: fault.id,
+        title: fault.title,
+        kind: 'blocked',
+        reason: spec.reason,
+      },
+    ],
+    affected_paths: affectedPaths,
+    explanation: `场景导致${downstreamTitles.slice(0, 4).join('、') || '后续节点'}不可行；最小不可行子集：${fault.title}。`,
+    scenario: {
+      id: spec.id,
+      label: spec.label,
+      description: spec.reason,
+      fault_id: fault.id,
+      target_id: target?.id || '',
+    },
+    uiNodes: scenarioNodes,
+    uiEdges: edges.map(([from, to]) => [from, to]),
+  }
+}
+
+function findLocalPath(from, to, dependents) {
+  const queue = [[from]]
+  const seen = new Set([from])
+  while (queue.length) {
+    const path = queue.shift()
+    const current = path[path.length - 1]
+    if (current === to) return path
+    for (const next of dependents.get(current) || []) {
+      if (seen.has(next)) continue
+      seen.add(next)
+      queue.push([...path, next])
+    }
+  }
+  return [from, to]
+}
+
+function buildLocalPetriData() {
+  const nodes = ui.currentCase.dag?.nodes || []
+  const edges = ui.currentCase.dag?.edges || []
+  const done = new Set(ui.doneNodeIds)
+  const nodeById = new Map(nodes.map((node) => [node.id, node]))
+  const places = [{ id: 'p_start', label: '开始', tokens: 1 }]
+  const transitions = []
+  const arcs = []
+  for (const node of nodes) {
+    const output = `p_${node.id}_done`
+    const dependencies = node.dependencies?.length
+      ? node.dependencies
+      : edges.filter(([, to]) => to === node.id).map(([from]) => from)
+    const inputs = dependencies.filter((id) => nodeById.has(id)).map((id) => `p_${id}_done`)
+    const allDone = dependencies.every((id) => done.has(id))
+    places.push({
+      id: output,
+      label: `${node.title} 已完成`,
+      tokens: done.has(node.id) ? 1 : 0,
+    })
+    transitions.push({
+      id: `t_${node.id}`,
+      label: node.title,
+      inputs: inputs.length ? inputs : ['p_start'],
+      outputs: [output],
+      required: node.required,
+      status:
+        ui.dagScenario && ui.dagScenarioAffectedIds.includes(node.id)
+          ? 'blocked'
+          : done.has(node.id)
+            ? 'done'
+            : allDone
+              ? 'ready'
+              : 'blocked',
+      scenario_reason: node.scenarioReason || node.blockedReason || '',
+    })
+    for (const input of inputs.length ? inputs : ['p_start']) {
+      arcs.push({ from: input, to: `t_${node.id}` })
+    }
+    arcs.push({ from: `t_${node.id}`, to: output })
+  }
+  return {
+    places,
+    transitions,
+    arcs,
+    marking: Object.fromEntries(places.map((place) => [place.id, place.tokens])),
+  }
 }
 
 function nextActionCard() {
@@ -666,6 +922,142 @@ function materialsPanel() {
   </section>`
 }
 
+function scenarioToolbar() {
+  return `<div class="wb-scenario-toolbar">
+    <div class="wb-scenario-heading"><span>现场场景</span><small>点击后由后端确定性计算阻断与隐性依赖</small></div>
+    <div class="wb-scenario-buttons">
+      ${DAG_SCENARIOS.map(
+        (scenario) => `<button class="wb-scenario-button ${ui.dagScenario === scenario.id ? 'is-active' : ''}" type="button" data-dag-scenario="${scenario.id}" aria-pressed="${ui.dagScenario === scenario.id}" ${ui.dagScenarioLoading ? 'disabled' : ''}>${escapeHtml(scenario.label)}</button>`,
+      ).join('')}
+    </div>
+    <button class="wb-restore-scenario" type="button" data-restore-dag-scenario ${ui.dagScenario ? '' : 'disabled'}>还原流程</button>
+  </div>`
+}
+
+function dagDiagnosticPanel() {
+  const diagnostics = ui.dagDiagnostics
+  if (!diagnostics) {
+    return `<aside class="wb-dag-diagnostic is-idle">
+      <span>诊断栏</span>
+      <b>选择现场场景</b>
+      <p>故障节点会先变红，下游节点沿依赖路径逐级阻断。这里会展示最小不可行子集、原文依据和先补哪项。</p>
+    </aside>`
+  }
+  const subset = diagnostics.infeasibleSubset || []
+  const paths = diagnostics.affectedPaths || []
+  const first = subset[0]
+  const faultNode = ui.currentCase.dag.nodes.find((node) => node.id === first?.node_id)
+  const source = faultNode?.source_ref?.quote || faultNode?.source || '报考点资格材料要求'
+  return `<aside class="wb-dag-diagnostic is-alert">
+    <div class="wb-diagnostic-head"><span>诊断栏 · ${escapeHtml(diagnostics.scenario?.label || '现场场景')}</span><b>${escapeHtml(diagnostics.explanation || '当前场景会阻断后续流程')}</b></div>
+    <div class="wb-diagnostic-block">
+      <span>最小不可行子集</span>
+      <div class="wb-diagnostic-subset">
+        ${subset.map((item) => `<button type="button" data-node="${escapeHtml(item.node_id)}">${escapeHtml(item.title)}</button>`).join('') || '<i>无</i>'}
+      </div>
+      ${first ? `<p>${escapeHtml(first.reason)}</p>` : ''}
+    </div>
+    <div class="wb-diagnostic-block">
+      <span>级联路径</span>
+      <div class="wb-diagnostic-paths">
+        ${paths.slice(0, 5).map((path) => `<button type="button" data-node="${escapeHtml(path.to)}">${path.titles.map((title) => escapeHtml(title)).join(' → ')}</button>`).join('') || '<i>没有下游节点</i>'}
+      </div>
+    </div>
+    <div class="wb-diagnostic-block">
+      <span>原文依据</span>
+      <blockquote>${escapeHtml(source)}</blockquote>
+    </div>
+    <div class="wb-diagnostic-next"><span>先补哪项</span><b>${escapeHtml(first?.title || '报考点资格材料')}</b><button type="button" data-center-tab-jump="materials">去补材料</button></div>
+  </aside>`
+}
+
+function renderPetriNet(data) {
+  if (ui.dagPetriLoading) {
+    return '<div class="wb-petri-loading" role="status"><span class="wb-spinner"></span><b>正在映射 Petri 状态机</b><p>把流程节点转换为变迁、库所与托肯。</p></div>'
+  }
+  if (!data) {
+    return '<div class="wb-petri-loading"><b>Petri 视图尚未生成</b><p>点击“Petri 视图”后从后端加载。</p></div>'
+  }
+  const nodes = ui.currentCase.dag?.nodes || []
+  const edges = ui.currentCase.dag?.edges || []
+  const layout = layoutDagNodes(nodes, edges)
+  const nodePositions = Object.fromEntries(
+    Object.entries(layout.positions).map(([id, pos]) => [id, { x: pos.x, y: pos.y + 46 }]),
+  )
+  const placePositions = {
+    p_start: { x: 18, y: 18 },
+  }
+  for (const node of nodes) {
+    const pos = nodePositions[node.id]
+    if (pos) placePositions[`p_${node.id}_done`] = { x: pos.x + 64, y: pos.y + 82 }
+  }
+  const transitionPositions = Object.fromEntries(
+    nodes
+      .filter((node) => nodePositions[node.id])
+      .map((node) => [
+        `t_${node.id}`,
+        { x: nodePositions[node.id].x + 64, y: nodePositions[node.id].y + 30 },
+      ]),
+  )
+  const arcs = (data.arcs || [])
+    .map((arc) => {
+      const from =
+        placePositions[arc.from] ||
+        transitionPositions[arc.from] ||
+        null
+      const to =
+        placePositions[arc.to] ||
+        transitionPositions[arc.to] ||
+        null
+      if (!from || !to) return ''
+      const className =
+        arc.from.startsWith('p_') && placePositions[arc.from]?.x === 18
+          ? 'is-start'
+          : ui.dagScenarioAffectedIds.some((id) => arc.from.includes(id) || arc.to.includes(id))
+            ? 'is-danger'
+            : ''
+      return `<line class="wb-petri-arc ${className}" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" marker-end="url(#wbPetriArrow)"></line>`
+    })
+    .join('')
+  const transitionEls = (data.transitions || [])
+    .map((transition) => {
+      const position = transitionPositions[transition.id]
+      if (!position) return ''
+      const status =
+        transition.status === 'done'
+          ? 'is-done'
+          : transition.status === 'ready'
+            ? 'is-ready'
+            : 'is-blocked'
+      return `<g class="wb-petri-transition ${status}" data-node="${escapeHtml(transition.id.replace(/^t_/, ''))}" tabindex="0" role="button">
+        <rect x="${position.x - 64}" y="${position.y - 30}" width="128" height="60" rx="8"></rect>
+        <text x="${position.x}" y="${position.y - 5}" text-anchor="middle">${escapeHtml(transition.label.length > 11 ? `${transition.label.slice(0, 10)}…` : transition.label)}</text>
+        <text class="wb-petri-state" x="${position.x}" y="${position.y + 13}" text-anchor="middle">${status === 'is-done' ? '已取火' : status === 'is-ready' ? '可执行' : '被阻断'}</text>
+      </g>`
+    })
+    .join('')
+  const placeEls = (data.places || [])
+    .map((place) => {
+      const position = placePositions[place.id.replace(/^p_start$/, 'p_start')]
+      if (!position) return ''
+      return `<g class="wb-petri-place ${place.tokens ? 'has-token' : ''}">
+        <circle cx="${position.x}" cy="${position.y}" r="15"></circle>
+        <circle class="wb-petri-token" cx="${position.x}" cy="${position.y}" r="${place.tokens ? 5 : 0}"></circle>
+        <text x="${position.x}" y="${position.y + 3}" text-anchor="middle">${place.tokens}</text>
+      </g>`
+    })
+    .join('')
+  return `<div class="wb-petri-wrap">
+    <div class="wb-petri-legend"><span><i class="place"></i>库所 / 状态</span><span><i class="transition"></i>变迁 / 任务</span><span><i class="token"></i>托肯 / marking</span></div>
+    <div class="wb-dag-scroll">
+      <svg class="wb-petri" viewBox="0 0 ${Math.max(560, layout.width)} ${layout.height + 150}" role="img" aria-label="Petri 状态机视图">
+        <defs><marker id="wbPetriArrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 z"></path></marker></defs>
+        ${arcs}${transitionEls}${placeEls}
+      </svg>
+    </div>
+  </div>`
+}
+
 function dagSvg() {
   const nodes = ui.currentCase.dag?.nodes || []
   if (ui.dagLoading) {
@@ -692,7 +1084,9 @@ function dagSvg() {
       const x2 = end.x
       const y2 = end.y + 30
       const mid = (x1 + x2) / 2
-      return `<path d="M ${x1} ${y1} H ${mid} V ${y2} H ${x2}" class="wb-dag-edge ${nodeById[to]?.status === 'blocked' ? 'is-blocked' : ''}" marker-end="url(#wbArrow)"/>`
+      const cascadeIndex = ui.dagScenarioAffectedIds.indexOf(to)
+      const isScenarioEdge = ui.dagScenario && cascadeIndex >= 0
+      return `<path d="M ${x1} ${y1} H ${mid} V ${y2} H ${x2}" class="wb-dag-edge ${nodeById[to]?.status === 'blocked' ? 'is-blocked' : ''} ${isScenarioEdge ? 'is-scenario-flow' : ''}" style="animation-delay:${isScenarioEdge ? cascadeIndex * 0.16 : 0}s" marker-end="url(#wbArrow)"/>`
     })
     .join('')
   const nodeEls = nodes
@@ -700,10 +1094,13 @@ function dagSvg() {
       const pos = positions[node.id]
       const active = node.id === ui.selectedNode
       const title = node.title.length > 11 ? `${node.title.slice(0, 10)}…` : node.title
-      return `<g class="wb-dag-node ${dagStatusClass(node.status)} ${active ? 'is-selected' : ''}" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
+      const cascadeIndex = ui.dagScenarioAffectedIds.indexOf(node.id)
+      const isScenarioNode = ui.dagScenario && cascadeIndex >= 0
+      const statusClass = node.scenarioState === 'blocked' ? 'wb-status-missing' : dagStatusClass(node.status)
+      return `<g class="wb-dag-node ${statusClass} ${active ? 'is-selected' : ''} ${isScenarioNode ? 'is-cascade' : ''}" style="animation-delay:${isScenarioNode ? cascadeIndex * 0.16 : 0}s" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
       <rect x="${pos.x}" y="${pos.y}" width="128" height="60" rx="8"></rect>
         <text x="${pos.x + 14}" y="${pos.y + 24}" class="wb-dag-title">${escapeHtml(title)}</text>
-      <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${normalizeDagStatus(node.status) === 'active' ? '建议先做' : normalizeDagStatus(node.status) === 'done' ? '已完成' : normalizeDagStatus(node.status) === 'blocked' ? '被阻塞' : '缺失'}</text>
+      <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${node.scenarioState === 'blocked' ? '场景阻断' : normalizeDagStatus(node.status) === 'active' ? '建议先做' : normalizeDagStatus(node.status) === 'done' ? '已完成' : normalizeDagStatus(node.status) === 'blocked' ? '被阻塞' : '缺失'}</text>
     </g>`
     })
     .join('')
@@ -743,7 +1140,8 @@ function dagSvg() {
     }),
   ]
   return `<section class="wb-dag-panel">
-    <div class="wb-panel-title"><div><span>依赖与校验工作台</span><small>节点覆盖 · 依赖闭包 · 时序约束，点击节点查看卡点和原文</small></div><div class="wb-panel-actions"><button class="wb-btn wb-btn-ghost wb-btn-sm" type="button" data-simulate-gap>${ui.simulateGap ? '还原流程' : '模拟漏掉“网上确认”'}</button><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div></div>
+    <div class="wb-panel-title"><div><span>依赖与校验工作台</span><small>节点覆盖 · 依赖闭包 · 时序约束，点击节点查看卡点和原文</small></div><div class="wb-panel-actions"><div class="wb-dag-view-switch"><button type="button" class="${ui.dagView === 'dag' ? 'is-active' : ''}" data-dag-view="dag">依赖图</button><button type="button" class="${ui.dagView === 'petri' ? 'is-active' : ''}" data-dag-view="petri">Petri 视图</button></div><button class="wb-btn wb-btn-ghost wb-btn-sm" type="button" data-simulate-gap>${ui.simulateGap ? '还原流程' : '模拟漏掉“网上确认”'}</button><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div></div>
+    ${scenarioToolbar()}
     <div class="wb-dag-explainer">这张图检查三件事：必办节点是否完成、有没有跳过前置、有没有错过等待期或截止时间。</div>
     <div class="wb-dag-rules">
       <div class="wb-rule-card ${rules.uncovered.length ? 'is-warn' : 'is-ok'}"><span>节点覆盖</span><b>${rules.covered} / ${rules.requiredTotal}</b><small>${rules.uncovered.length ? '缺少必办节点' : '必办节点齐全'}</small></div>
@@ -751,11 +1149,17 @@ function dagSvg() {
       <div class="wb-rule-card ${rules.temporal.length ? 'is-warn' : 'is-ok'}"><span>时序约束</span><b>${rules.temporal.length} 个</b><small>${rules.temporal.length ? '存在逾期' : '时序满足'}</small></div>
     </div>
     ${ui.dagNotice ? `<div class="wb-inline-notice" role="status">${escapeHtml(ui.dagNotice)}</div>` : ''}
-    <div class="wb-dag-scroll">
-      <svg class="wb-dag" viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="考研报名依赖图">
-        <defs><marker id="wbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"></path></marker></defs>
-        ${edgeLines}${nodeEls}
-      </svg>
+    <div class="wb-dag-workspace">
+      <div class="wb-dag-stage ${ui.dagScenarioLoading ? 'is-loading' : ''}">
+        ${ui.dagScenarioLoading ? '<div class="wb-dag-scenario-loading"><span class="wb-spinner"></span><b>正在计算场景阻断与隐性依赖</b></div>' : ''}
+        ${ui.dagView === 'petri' ? renderPetriNet(ui.dagPetriData) : `<div class="wb-dag-scroll">
+          <svg class="wb-dag" viewBox="0 0 ${layout.width} ${layout.height}" role="img" aria-label="考研报名依赖图">
+            <defs><marker id="wbArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z"></path></marker></defs>
+            ${edgeLines}${nodeEls}
+          </svg>
+        </div>`}
+      </div>
+      ${dagDiagnosticPanel()}
     </div>
     <div class="wb-rule-list">
       ${ruleItems.length ? ruleItems.map((item) => `<button class="wb-rule-item" type="button" data-node="${item.node.id}">
@@ -796,17 +1200,18 @@ function dagDetail() {
     rules.closure.some((item) => item.id === node.id) ? '依赖闭包：前置步骤未完成' : '',
     temporalLabel,
   ].filter(Boolean)
+  const scenarioBlocked = Boolean(ui.dagScenario && ui.dagScenarioAffectedIds.includes(node.id))
   return `<aside class="wb-node-detail">
-    <div class="wb-node-detail-head"><span class="wb-node-icon">${normalizeDagStatus(node.status) === 'active' ? '→' : normalizeDagStatus(node.status) === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${normalizeDagStatus(node.status) === 'active' ? '当前推荐' : normalizeDagStatus(node.status) === 'blocked' ? '需要先解除前置' : normalizeDagStatus(node.status) === 'done' ? '已完成' : '尚未开始'}</b></div></div>
+    <div class="wb-node-detail-head"><span class="wb-node-icon">${scenarioBlocked ? '×' : normalizeDagStatus(node.status) === 'active' ? '→' : normalizeDagStatus(node.status) === 'done' ? '✓' : '!'}</span><div><span>${escapeHtml(node.title)}</span><b>${scenarioBlocked ? '场景阻断' : normalizeDagStatus(node.status) === 'active' ? '当前推荐' : normalizeDagStatus(node.status) === 'blocked' ? '需要先解除前置' : normalizeDagStatus(node.status) === 'done' ? '已完成' : '尚未开始'}</b></div></div>
     <p>${escapeHtml(node.detail)}</p>
-    ${node.blockedReason ? `<div class="wb-blocked-reason"><b>卡点</b><span>${escapeHtml(node.blockedReason)}</span></div>` : ''}
+    ${node.blockedReason || node.scenarioReason ? `<div class="wb-blocked-reason"><b>卡点</b><span>${escapeHtml(node.scenarioReason || node.blockedReason)}</span></div>` : ''}
     ${hitKinds.length ? `<div class="wb-rule-hits"><b>命中规则</b><span>${hitKinds.map((kind) => `<i>${escapeHtml(kind)}</i>`).join('')}</span></div>` : ''}
     <div class="wb-node-links">
       <div><b>前置</b><span>${escapeHtml(prerequisites.join('、') || '无前置步骤')}</span></div>
       <div><b>完成后解锁</b><span>${escapeHtml(following.join('、') || '当前流程末端')}</span></div>
     </div>
-    <button class="wb-node-done-action" type="button" data-toggle-node-done="${node.id}">
-      ${normalizeDagStatus(node.status) === 'done' ? '撤销完成' : '标记该步骤完成'}
+    <button class="wb-node-done-action" type="button" data-toggle-node-done="${node.id}" ${scenarioBlocked ? 'disabled' : ''}>
+      ${scenarioBlocked ? '还原流程后可修改状态' : normalizeDagStatus(node.status) === 'done' ? '撤销完成' : '标记该步骤完成'}
     </button>
     <button class="wb-source-pill" type="button" data-source="${escapeHtml(node.source)}">${escapeHtml(node.source)} <span>查看原文</span></button>
   </aside>`
@@ -1309,6 +1714,18 @@ function bind() {
   })
   rootRef.querySelectorAll('[data-simulate-gap]').forEach((button) => {
     button.onclick = () => toggleSimulateGap()
+  })
+  rootRef.querySelectorAll('[data-dag-scenario]').forEach((button) => {
+    button.onclick = () => activateDagScenario(button.dataset.dagScenario)
+  })
+  rootRef.querySelectorAll('[data-restore-dag-scenario]').forEach((button) => {
+    button.onclick = () => restoreDagScenario()
+  })
+  rootRef.querySelectorAll('[data-dag-view]').forEach((button) => {
+    button.onclick = () => switchDagView(button.dataset.dagView)
+  })
+  rootRef.querySelectorAll('[data-center-tab-jump]').forEach((button) => {
+    button.onclick = () => jumpTo(button.dataset.centerTabJump)
   })
   rootRef.querySelectorAll('[data-download]').forEach((button) => {
     button.onclick = () => downloadTemplate(button.dataset.download)
@@ -1831,6 +2248,7 @@ async function runFileAnalysis(file) {
 }
 
 async function applyMatterResult(result) {
+  resetDagScenarioState()
   ui.currentMatter = result.matter
   const preparedCase = applyPreparedOverrides(result.caseData)
   ui.currentCase = preparedCase
@@ -1960,7 +2378,84 @@ async function transcribeRecordedVoice() {
   }
 }
 
+async function activateDagScenario(scenarioId) {
+  if (ui.dagScenarioLoading || ui.dagScenario === scenarioId) return
+  const spec = DAG_SCENARIOS.find((item) => item.id === scenarioId)
+  if (!spec) return
+  ui.dagScenarioBaseNodes = (ui.currentCase.dag?.nodes || []).map((node) => ({
+    ...node,
+    dependencies: [...(node.dependencies || [])],
+  }))
+  ui.dagScenarioBaseEdges = (ui.currentCase.dag?.edges || []).map((edge) => [...edge])
+  ui.dagScenario = scenarioId
+  ui.dagScenarioLoading = true
+  ui.dagDiagnostics = null
+  ui.dagScenarioAffectedIds = []
+  ui.dagPetriData = null
+  ui.dagView = 'dag'
+  ui.simulateGap = false
+  ui.gapSnapshot = {}
+  ui.dagNotice = ''
+  render()
+  let dag = null
+  try {
+    dag = await loadDagScenario(ui.currentMatter, ui.doneNodeIds, scenarioId)
+  } catch {
+    dag = buildLocalScenarioResult(scenarioId)
+    ui.dagNotice = '后端场景接口暂不可用，当前展示同结构本地计算。'
+  }
+  if (dag?.uiNodes?.length) {
+    applyScenarioSnapshot(dag)
+    showToast(`${spec.label}已运行，故障沿依赖链逐级传播`, 'success')
+  } else {
+    resetDagScenarioState()
+    ui.dagNotice = `当前 Matter 没有找到“${spec.label}”需要核验的节点。`
+    showToast('当前流程无法运行该场景', 'error')
+  }
+  ui.dagScenarioLoading = false
+  render()
+}
+
+async function restoreDagScenario() {
+  if (!ui.dagScenario || ui.dagScenarioLoading) return
+  ui.dagScenarioLoading = true
+  render()
+  try {
+    const dag = await loadDag(ui.currentMatter, ui.doneNodeIds)
+    if (dag.uiNodes?.length) applyDagSnapshot(dag)
+    else applyLocalDoneNodeState()
+  } catch {
+    applyLocalDoneNodeState()
+    ui.dagNotice = '常规 DAG 接口暂不可用，当前使用本地完成状态重新计算。'
+  }
+  resetDagScenarioState()
+  ui.dagScenarioLoading = false
+  render()
+  showToast('流程已还原，红黄绿状态重新计算', 'success')
+}
+
+async function switchDagView(view) {
+  if (!['dag', 'petri'].includes(view) || ui.dagView === view) return
+  ui.dagView = view
+  if (view !== 'petri') {
+    render()
+    return
+  }
+  ui.dagPetriLoading = true
+  render()
+  try {
+    ui.dagPetriData = await loadDagPetri(ui.currentMatter, ui.doneNodeIds, ui.dagScenario)
+  } catch {
+    ui.dagPetriData = buildLocalPetriData()
+    ui.dagNotice = 'Petri 接口暂不可用，当前展示根据同一 DAG 生成的本地映射。'
+  } finally {
+    ui.dagPetriLoading = false
+    render()
+  }
+}
+
 function toggleSimulateGap() {
+  if (ui.dagScenario) resetDagScenarioState()
   const nodes = ui.currentCase.dag?.nodes || []
   const target =
     nodes.find((node) => node.title.includes('网上确认')) ||
@@ -2013,6 +2508,10 @@ function applyLocalDoneNodeState() {
 }
 
 async function toggleNodeDone(id) {
+  if (ui.dagScenario) {
+    showToast('请先还原现场场景，再修改节点完成状态', 'error')
+    return
+  }
   const node = ui.currentCase.dag?.nodes?.find((item) => item.id === id)
   if (!node) return
   const done = new Set(ui.doneNodeIds)

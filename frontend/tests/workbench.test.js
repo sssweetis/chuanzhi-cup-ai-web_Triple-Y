@@ -10,6 +10,8 @@ vi.mock('../src/adapters/nationalApi.js', () => ({
   loadTextMatter: vi.fn(),
   loadLocalMatter: vi.fn(),
   loadDag: vi.fn(),
+  loadDagScenario: vi.fn(),
+  loadDagPetri: vi.fn(),
   loadAssistant: vi.fn(),
   loadAsr: vi.fn(),
   loadAttachmentBlob: vi.fn(),
@@ -47,6 +49,8 @@ async function mountWorkbench() {
     uiNodes: adaptNationalMatter(kaoyanMatterMock).dag.nodes,
     uiEdges: adaptNationalMatter(kaoyanMatterMock).dag.edges,
   })
+  api.loadDagScenario.mockRejectedValue(new Error('not configured'))
+  api.loadDagPetri.mockRejectedValue(new Error('not configured'))
   const { renderWorkbench } = await import('../src/components/Workbench.js')
   const host = document.createElement('div')
   document.body.append(host)
@@ -258,6 +262,8 @@ describe('national workbench', () => {
   })
 
   it('simulates a missing required node and restores it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T10:00:00+08:00'))
     const { host } = await mountWorkbench()
     host.querySelector('[data-center-tab="dag"]')?.click()
     await tick()
@@ -275,6 +281,131 @@ describe('national workbench', () => {
     host.querySelector('[data-simulate-gap]')?.click()
     await tick()
     expect(host.querySelector('[data-simulate-gap]')?.textContent.trim()).toContain('模拟漏掉')
+  })
+
+  it('runs a scenario, shows the diagnostic MIS, and restores the DAG', async () => {
+    const { host, api } = await mountWorkbench()
+    const base = adaptNationalMatter(kaoyanMatterMock).dag
+    const affected = new Set(['n5', 'n4', 'n6', 'n7', 'n8'])
+    const uiNodes = base.nodes.map((node) =>
+      affected.has(node.id)
+        ? {
+            ...node,
+            status: 'blocked',
+            rawStatus: 'blocked',
+            scenarioState: 'blocked',
+            scenarioReason: node.id === 'n5' ? '居住证年限不足' : '上游资格材料被阻断',
+          }
+        : node,
+    )
+    api.loadDagScenario.mockResolvedValue({
+      is_valid: false,
+      nodes: [],
+      edges: [],
+      violations: [],
+      next_action: { node_id: 'n5', title: '先补齐居住证', reason: '居住证年限不足' },
+      uiNodes,
+      uiEdges: [...base.edges, ['n5', 'n4']],
+      infeasible_subset: [
+        { node_id: 'n5', title: '居住证/工作证明/社保记录', kind: 'blocked', reason: '居住证年限不足' },
+      ],
+      affected_paths: [
+        {
+          from: 'n5',
+          to: 'n4',
+          path: ['n5', 'n4'],
+          titles: ['居住证/工作证明/社保记录', '网上确认'],
+          rule: 'dependency_closure',
+        },
+        {
+          from: 'n5',
+          to: 'n6',
+          path: ['n5', 'n4', 'n6'],
+          titles: ['居住证/工作证明/社保记录', '网上确认', '下载准考证'],
+          rule: 'dependency_closure',
+        },
+        {
+          from: 'n5',
+          to: 'n7',
+          path: ['n5', 'n4', 'n6', 'n7'],
+          titles: ['居住证/工作证明/社保记录', '网上确认', '下载准考证', '复试政审表盖章'],
+          rule: 'dependency_closure',
+        },
+        {
+          from: 'n5',
+          to: 'n8',
+          path: ['n5', 'n4', 'n6', 'n7', 'n8'],
+          titles: [
+            '居住证/工作证明/社保记录',
+            '网上确认',
+            '下载准考证',
+            '复试政审表盖章',
+            '档案转递',
+          ],
+          rule: 'dependency_closure',
+        },
+      ],
+      explanation: '居住证年限不足导致网上确认与后续节点不可行。',
+      scenario: {
+        id: 'residence_permit',
+        label: '居住证年限不足',
+        fault_id: 'n5',
+      },
+    })
+
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+    host.querySelector('[data-dag-scenario="residence_permit"]')?.click()
+    await tick(30)
+
+    expect(api.loadDagScenario).toHaveBeenCalledWith(
+      kaoyanMatterMock,
+      expect.any(Array),
+      'residence_permit',
+    )
+    expect(host.querySelectorAll('.wb-dag-node.is-cascade').length).toBeGreaterThanOrEqual(5)
+    expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('最小不可行子集')
+    expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('居住证年限不足')
+    expect(host.querySelector('[data-restore-dag-scenario]')?.disabled).toBe(false)
+
+    host.querySelector('[data-restore-dag-scenario]')?.click()
+    await tick(30)
+    expect(api.loadDag).toHaveBeenCalled()
+    expect(host.querySelectorAll('.wb-dag-node.is-cascade').length).toBe(0)
+  })
+
+  it('switches to the Petri status-machine view', async () => {
+    const { host, api } = await mountWorkbench()
+    api.loadDagPetri.mockResolvedValue({
+      places: [
+        { id: 'p_start', label: '开始', tokens: 1 },
+        { id: 'p_n1_done', label: '确定报考点 已完成', tokens: 1 },
+      ],
+      transitions: [
+        {
+          id: 't_n1',
+          label: '确定报考点',
+          inputs: ['p_start'],
+          outputs: ['p_n1_done'],
+          required: true,
+          status: 'done',
+        },
+      ],
+      arcs: [
+        { from: 'p_start', to: 't_n1' },
+        { from: 't_n1', to: 'p_n1_done' },
+      ],
+      marking: { p_start: 1, p_n1_done: 1 },
+    })
+
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+    host.querySelector('[data-dag-view="petri"]')?.click()
+    await tick(30)
+
+    expect(api.loadDagPetri).toHaveBeenCalledWith(kaoyanMatterMock, expect.any(Array), '')
+    expect(host.querySelector('.wb-petri')).toBeTruthy()
+    expect(host.querySelector('.wb-petri-transition')?.textContent).toContain('确定报考点')
   })
 
   it('downloads fixed demo attachments through the real attachment API', async () => {

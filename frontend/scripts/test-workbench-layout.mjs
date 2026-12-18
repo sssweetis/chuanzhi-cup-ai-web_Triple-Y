@@ -200,6 +200,65 @@ for (const [width, height] of viewports) {
     }
   })()`)
   metrics.calendar = calendarMetrics
+  await evaluate(`document.querySelector('[data-nav="home"]')?.click()`)
+  await sleep(160)
+  await evaluate(`document.querySelector('[data-center-tab="dag"]')?.click()`)
+  await sleep(160)
+  await evaluate(`document.querySelector('[data-dag-scenario="residence_permit"]')?.click()`)
+  await sleep(300)
+  const scenarioMetrics = await evaluate(`(() => {
+    const diagnostic = document.querySelector('.wb-dag-diagnostic')
+    return {
+      scenarioButtonCount: document.querySelectorAll('[data-dag-scenario]').length,
+      cascadeCount: document.querySelectorAll('.wb-dag-node.is-cascade').length,
+      diagnosticVisible: Boolean(
+        diagnostic &&
+        diagnostic.classList.contains('is-alert') &&
+        diagnostic.textContent.includes('最小不可行子集')
+      ),
+      restoreEnabled: !document.querySelector('[data-restore-dag-scenario]')?.disabled,
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+    }
+  })()`)
+  await evaluate(`document.querySelector('[data-dag-view="petri"]')?.click()`)
+  await sleep(300)
+  const petriMetrics = await evaluate(`(() => ({
+    svgVisible: Boolean(document.querySelector('.wb-petri')),
+    transitionCount: document.querySelectorAll('.wb-petri-transition').length,
+    tokenCount: document.querySelectorAll('.wb-petri-place.has-token').length,
+    overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  }))()`)
+  await evaluate(`document.querySelector('[data-restore-dag-scenario]')?.click()`)
+  await sleep(240)
+  scenarioMetrics.restoredCascadeCount = await evaluate(
+    `document.querySelectorAll('.wb-dag-node.is-cascade').length`,
+  )
+  scenarioMetrics.extraScenarios = []
+  if (width === 1920) {
+    for (const scenarioId of ['social_security', 'work_proof']) {
+      await evaluate(
+        `document.querySelector('[data-dag-scenario="${scenarioId}"]')?.click()`,
+      )
+      await sleep(260)
+      scenarioMetrics.extraScenarios.push(
+        await evaluate(`(() => ({
+          id: '${scenarioId}',
+          cascadeCount: document.querySelectorAll('.wb-dag-node.is-cascade').length,
+          diagnosticVisible: Boolean(
+            document
+              .querySelector('.wb-dag-diagnostic')
+              ?.textContent.includes('最小不可行子集')
+          )
+        }))()`),
+      )
+      await evaluate(
+        `document.querySelector('[data-restore-dag-scenario]')?.click()`,
+      )
+      await sleep(220)
+    }
+  }
+  metrics.scenario = scenarioMetrics
+  metrics.petri = petriMetrics
   results.push(metrics)
 }
 
@@ -217,7 +276,22 @@ const failed = results.some(
     item.calendar.agentEntryVisible ||
     item.calendar.overflowX !== 0 ||
     item.calendar.dayCount < 28 ||
-    item.calendar.calendarWidth < item.calendar.mainWidth * 0.9,
+    item.calendar.calendarWidth < item.calendar.mainWidth * 0.9 ||
+    item.scenario.scenarioButtonCount !== 3 ||
+    item.scenario.cascadeCount < 1 ||
+    !item.scenario.diagnosticVisible ||
+    !item.scenario.restoreEnabled ||
+    item.scenario.overflowX !== 0 ||
+    item.scenario.restoredCascadeCount !== 0 ||
+    (item.width === 1920 &&
+      (item.scenario.extraScenarios.length !== 2 ||
+        item.scenario.extraScenarios.some(
+          (scenario) => scenario.cascadeCount < 1 || !scenario.diagnosticVisible,
+        ))) ||
+    !item.petri.svgVisible ||
+    item.petri.transitionCount < 8 ||
+    item.petri.tokenCount < 1 ||
+    item.petri.overflowX !== 0,
 )
 
 console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))

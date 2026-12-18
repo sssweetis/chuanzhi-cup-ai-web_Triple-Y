@@ -1,6 +1,6 @@
 # B 修改说明
 
-> 当前状态（2026-12-04 返工）：已基于 `origin/feat/national-integration da72792` 完成 7 个 P0、2 个 P1 的前端离线返工。尚未完成真实后端端到端联调；截图仍是 UI/mock 验收截图，不等同于真实联调成功截图。ASR 当前是 `ASR_MOCK_TRANSCRIPT`。
+> 当前状态（2026-12-18 更新）：已完成工作台返工、独立日历专注视图、DAG 三场景级联、最小不可行子集诊断和 Petri 状态机视图。自动化测试用模拟网络响应验证接口契约；未连接真实热点后端时仍使用同结构本地降级。
 
 ## 修改目标
 
@@ -11,11 +11,14 @@
 - `frontend/index.html`：更新标题、主题色和页面描述。
 - `frontend/src/main.js`：切换为国赛工作台入口，开屏缩短到 420ms。
 - `frontend/src/components/Workbench.js`：新增三栏工作台、交互和状态管理。
+- `frontend/src/api2.ts`、`frontend/src/types.ts`：补齐 DAG 场景校验和 Petri 映射接口契约。
 - `frontend/src/adapters/nationalApi.js`：按契约封装 URL、Matter、DAG、附件、Copilot 和 ASR 的请求与兜底。
 - `frontend/src/adapters/nationalMatter.js`：后端 Matter 到工作台字段的适配。
 - `frontend/src/adapters/dagLayout.js`：按节点数动态计算 DAG 布局。
 - `frontend/src/guosaiMock.js`：新增考研报名主案例、DAG、材料、附件、Agent、Copilot 数据。
 - `frontend/src/workbench.css`：新增工作台视觉、状态、响应式和可访问性样式。
+- `frontend/scripts/test-workbench-layout.mjs`：覆盖工作台、日历专注页、三场景级联、还原和 Petri 七档浏览器验收。
+- `frontend/tests/setup.js`、`frontend/vitest.config.js`：兼容 Node 26 下 jsdom 未初始化全局存储的问题。
 - `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
 - `frontend/docs/guosai/screenshots/`：19 张桌面、移动端、多风格和日夜模式截图，可由 `npm run capture:workbench` 重新生成。
 
@@ -36,6 +39,11 @@
 - 独立白天/夜间模式，支持与页面风格任意组合并持久化。
 - 当前 DAG 节点、Agent 状态、下一步箭头和页面切换加入轻量动态。
 - 顶部四个模块均为独立页面：工作台、我的任务、材料库、日历。
+- 点击顶部“日历”进入独立专注视图：左右栏、浮动 Agent 和近期安排侧块隐藏，月历占满主区域。
+- DAG 增加“居住证年限不足 / 本地社保不满一年 / 工作证明缺失”三个现场场景，调用 `/api/dag/check` 的 `scenario` 字段。
+- 场景故障节点先变红，下游沿 `affected_paths` 级联阻断，边使用流动虚线；接口不可用时按相同字段生成本地降级结果。
+- 诊断栏展示 `infeasible_subset`、级联路径、原文依据、先补哪项和 `explanation`。
+- 新增依赖图 / Petri 视图切换；Petri 使用 `/api/dag/petri` 的 places、transitions、arcs、marking，离线时按当前 DAG 生成同结构映射。
 - 已按 C 侧契约补齐 URL 预览、URL 分析、附件、DAG、ASR、Copilot API 类型与请求函数。
 - URL 预览和 Copilot 优先调用真实接口，接口不可用时自动回退本地 mock。
 - 材料状态兼容 `prepared / pending / need_confirm / blocked`，DAG 状态兼容 `done / ready / blocked`。
@@ -60,8 +68,8 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：67/67 通过，包含 Workbench、A 侧 Matter adapter、动态 DAG 和 C 侧 URL、附件、DAG、Copilot、ASR 契约测试。
-- `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动，首屏下一步可见，移动端 Agent 入口可见。
+- `npm run test`：73/73 通过，新增 DAG 场景接口、诊断字段、Petri 映射、场景还原与视图切换测试。
+- `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动；同时验证日历专注模式、三场景级联、MIS 诊断、还原和 Petri 视图。
 - `npm run build`：通过。
 - `npm run capture:workbench`：19 张截图重新生成，尺寸与文件名已核对。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。

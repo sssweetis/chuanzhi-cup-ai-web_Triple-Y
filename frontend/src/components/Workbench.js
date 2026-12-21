@@ -439,6 +439,7 @@ function applyScenarioSnapshot(dag) {
   const diagnostics = {
     infeasibleSubset: dag.infeasible_subset || [],
     affectedPaths: dag.affected_paths || [],
+    violations: dag.violations || [],
     explanation: dag.explanation || '',
     scenario: dag.scenario || {},
   }
@@ -948,8 +949,25 @@ function dagDiagnosticPanel() {
   const first = subset[0]
   const faultNode = ui.currentCase.dag.nodes.find((node) => node.id === first?.node_id)
   const source = faultNode?.source_ref?.quote || faultNode?.source || '报考点资格材料要求'
+  const ruleLabels = [
+    ...new Set(
+      paths
+        .map((path) => path.rule)
+        .filter(Boolean)
+        .map((rule) =>
+          rule === 'node_coverage'
+            ? '节点覆盖'
+            : rule === 'dependency_closure'
+              ? '依赖闭包'
+              : rule === 'temporal_constraint'
+                ? '时序约束'
+                : rule,
+        ),
+    ),
+  ]
   return `<aside class="wb-dag-diagnostic is-alert">
     <div class="wb-diagnostic-head"><span>诊断栏 · ${escapeHtml(diagnostics.scenario?.label || '现场场景')}</span><b>${escapeHtml(diagnostics.explanation || '当前场景会阻断后续流程')}</b></div>
+    <div class="wb-diagnostic-rule"><span>命中规则</span><b>${escapeHtml(ruleLabels.join('、') || '依赖闭包')}</b></div>
     <div class="wb-diagnostic-block">
       <span>最小不可行子集</span>
       <div class="wb-diagnostic-subset">
@@ -1086,7 +1104,8 @@ function dagSvg() {
       const mid = (x1 + x2) / 2
       const cascadeIndex = ui.dagScenarioAffectedIds.indexOf(to)
       const isScenarioEdge = ui.dagScenario && cascadeIndex >= 0
-      return `<path d="M ${x1} ${y1} H ${mid} V ${y2} H ${x2}" class="wb-dag-edge ${nodeById[to]?.status === 'blocked' ? 'is-blocked' : ''} ${isScenarioEdge ? 'is-scenario-flow' : ''}" style="animation-delay:${isScenarioEdge ? cascadeIndex * 0.16 : 0}s" marker-end="url(#wbArrow)"/>`
+      const isScenarioMuted = ui.dagScenario && !isScenarioEdge
+      return `<path d="M ${x1} ${y1} H ${mid} V ${y2} H ${x2}" class="wb-dag-edge ${nodeById[to]?.status === 'blocked' ? 'is-blocked' : ''} ${isScenarioEdge ? 'is-scenario-flow' : ''} ${isScenarioMuted ? 'is-scenario-muted' : ''}" style="animation-delay:${isScenarioEdge ? cascadeIndex * 0.16 : 0}s" marker-end="url(#wbArrow)"/>`
     })
     .join('')
   const nodeEls = nodes
@@ -1096,8 +1115,9 @@ function dagSvg() {
       const title = node.title.length > 11 ? `${node.title.slice(0, 10)}…` : node.title
       const cascadeIndex = ui.dagScenarioAffectedIds.indexOf(node.id)
       const isScenarioNode = ui.dagScenario && cascadeIndex >= 0
+      const isScenarioMuted = ui.dagScenario && !isScenarioNode
       const statusClass = node.scenarioState === 'blocked' ? 'wb-status-missing' : dagStatusClass(node.status)
-      return `<g class="wb-dag-node ${statusClass} ${active ? 'is-selected' : ''} ${isScenarioNode ? 'is-cascade' : ''}" style="animation-delay:${isScenarioNode ? cascadeIndex * 0.16 : 0}s" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
+      return `<g class="wb-dag-node ${statusClass} ${active ? 'is-selected' : ''} ${isScenarioNode ? 'is-cascade' : ''} ${isScenarioMuted ? 'is-scenario-muted' : ''}" style="animation-delay:${isScenarioNode ? cascadeIndex * 0.16 : 0}s" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
       <rect x="${pos.x}" y="${pos.y}" width="128" height="60" rx="8"></rect>
         <text x="${pos.x + 14}" y="${pos.y + 24}" class="wb-dag-title">${escapeHtml(title)}</text>
       <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${node.scenarioState === 'blocked' ? '场景阻断' : normalizeDagStatus(node.status) === 'active' ? '建议先做' : normalizeDagStatus(node.status) === 'done' ? '已完成' : normalizeDagStatus(node.status) === 'blocked' ? '被阻塞' : '缺失'}</text>

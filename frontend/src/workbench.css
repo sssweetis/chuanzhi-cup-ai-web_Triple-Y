@@ -1910,6 +1910,10 @@ body {
   animation: wbDagEdgeFlow 0.9s linear infinite;
 }
 
+.wb-dag-edge.is-scenario-muted {
+  opacity: 0.28;
+}
+
 .wb-dag-node rect {
   fill: #fff;
   stroke: #d8d4e4;
@@ -1938,8 +1942,8 @@ body {
 }
 
 .wb-dag-node.wb-status-active rect {
-  fill: var(--wb-blue-soft);
-  stroke: var(--wb-blue);
+  fill: var(--wb-green-soft);
+  stroke: var(--wb-green);
   stroke-width: 2;
 }
 
@@ -1963,6 +1967,10 @@ body {
   animation: wbDagCascade 0.62s ease both;
   transform-box: fill-box;
   transform-origin: center;
+}
+
+.wb-dag-node.is-scenario-muted {
+  opacity: 0.48;
 }
 
 .wb-dag-legend {
@@ -1992,7 +2000,7 @@ body {
 }
 
 .wb-dag-legend .is-active {
-  color: var(--wb-blue);
+  color: var(--wb-green);
 }
 
 .wb-dag-legend .is-blocked {
@@ -2180,6 +2188,27 @@ body {
 .wb-diagnostic-head b {
   font-size: 10px;
   line-height: 1.55;
+}
+
+.wb-diagnostic-rule {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0 0;
+}
+
+.wb-diagnostic-rule span {
+  color: var(--wb-muted);
+  font-size: 8px;
+  font-weight: 800;
+}
+
+.wb-diagnostic-rule b {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--wb-amber-soft);
+  color: var(--wb-amber);
+  font-size: 8px;
 }
 
 .wb-diagnostic-block {
@@ -2375,8 +2404,8 @@ body {
 }
 
 .wb-petri-transition.is-ready rect {
-  fill: var(--wb-blue-soft);
-  stroke: var(--wb-blue);
+  fill: var(--wb-green-soft);
+  stroke: var(--wb-green);
 }
 
 .wb-petri-transition.is-blocked rect {

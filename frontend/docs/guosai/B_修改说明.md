@@ -20,7 +20,7 @@
 - `frontend/scripts/test-workbench-layout.mjs`：覆盖工作台、日历专注页、三场景级联、还原和 Petri 七档浏览器验收。
 - `frontend/tests/setup.js`、`frontend/vitest.config.js`：兼容 Node 26 下 jsdom 未初始化全局存储的问题。
 - `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
-- `frontend/docs/guosai/screenshots/`：19 张桌面、移动端、多风格和日夜模式截图，可由 `npm run capture:workbench` 重新生成。
+- `frontend/docs/guosai/screenshots/`：21 张桌面、移动端、场景、Petri、多风格和日夜模式截图，可由 `npm run capture:workbench` 重新生成。
 
 原有 `InputPanel`、`Calendar`、`TaskList`、`CheckForm`、`ModeCard` 等组件未删除，保留后端联调后的复用入口。
 
@@ -42,6 +42,7 @@
 - 点击顶部“日历”进入独立专注视图：左右栏、浮动 Agent 和近期安排侧块隐藏，月历占满主区域。
 - DAG 增加“居住证年限不足 / 本地社保不满一年 / 工作证明缺失”三个现场场景，调用 `/api/dag/check` 的 `scenario` 字段。
 - 场景故障节点先变红，下游沿 `affected_paths` 级联阻断，边使用流动虚线；接口不可用时按相同字段生成本地降级结果。
+- DAG / Petri 交通灯统一为“绿色=已完成或可做、黄色=普通阻塞、红色=场景阻断”，场景外节点与边降透明度。
 - 诊断栏展示 `infeasible_subset`、级联路径、原文依据、先补哪项和 `explanation`。
 - 新增依赖图 / Petri 视图切换；Petri 使用 `/api/dag/petri` 的 places、transitions、arcs、marking，离线时按当前 DAG 生成同结构映射。
 - 已按 C 侧契约补齐 URL 预览、URL 分析、附件、DAG、ASR、Copilot API 类型与请求函数。
@@ -71,7 +72,7 @@
 - `npm run test`：73/73 通过，新增 DAG 场景接口、诊断字段、Petri 映射、场景还原与视图切换测试。
 - `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动；同时验证日历专注模式、三场景级联、MIS 诊断、还原和 Petri 视图。
 - `npm run build`：通过。
-- `npm run capture:workbench`：19 张截图重新生成，尺寸与文件名已核对。
+- `npm run capture:workbench`：21 张截图重新生成，包含 DAG 场景级联诊断与 Petri 状态机视图。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
 - 页面运行期间 Console 错误为 0（本地 mock 演示环境）。
 - 交互检查（本地 mock 演示环境走查结论，不等同真实后端联调通过）：

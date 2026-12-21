@@ -366,6 +366,8 @@ describe('national workbench', () => {
     expect(host.querySelectorAll('.wb-dag-node.is-cascade').length).toBeGreaterThanOrEqual(5)
     expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('最小不可行子集')
     expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('居住证年限不足')
+    expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('依赖闭包')
+    expect(host.querySelectorAll('.wb-dag-node.is-scenario-muted').length).toBeGreaterThan(0)
     expect(host.querySelector('[data-restore-dag-scenario]')?.disabled).toBe(false)
 
     host.querySelector('[data-restore-dag-scenario]')?.click()

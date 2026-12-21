@@ -216,6 +216,10 @@ for (const [width, height] of viewports) {
         diagnostic.classList.contains('is-alert') &&
         diagnostic.textContent.includes('最小不可行子集')
       ),
+      ruleVisible: Boolean(
+        diagnostic?.querySelector('.wb-diagnostic-rule')?.textContent.includes('依赖闭包')
+      ),
+      mutedNodeCount: document.querySelectorAll('.wb-dag-node.is-scenario-muted').length,
       restoreEnabled: !document.querySelector('[data-restore-dag-scenario]')?.disabled,
       overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
     }
@@ -280,6 +284,8 @@ const failed = results.some(
     item.scenario.scenarioButtonCount !== 3 ||
     item.scenario.cascadeCount < 1 ||
     !item.scenario.diagnosticVisible ||
+    !item.scenario.ruleVisible ||
+    item.scenario.mutedNodeCount < 1 ||
     !item.scenario.restoreEnabled ||
     item.scenario.overflowX !== 0 ||
     item.scenario.restoredCascadeCount !== 0 ||

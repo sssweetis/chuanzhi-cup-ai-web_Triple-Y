@@ -125,6 +125,7 @@ function adaptDagResponse(data) {
         detail: node.detail || node.blocked_reason || node.blockedReason || violation?.message || '等待更多上下文',
         scenarioState: node.scenario_state || '',
         scenarioReason: node.scenario_reason || '',
+        scenarioFault: Boolean(node.scenario_fault),
       }
     }),
     uiEdges: (data.edges || [])

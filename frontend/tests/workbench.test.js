@@ -294,6 +294,7 @@ describe('national workbench', () => {
             status: 'blocked',
             rawStatus: 'blocked',
             scenarioState: 'blocked',
+            scenarioFault: node.id === 'n5',
             scenarioReason: node.id === 'n5' ? '居住证年限不足' : '上游资格材料被阻断',
           }
         : node,
@@ -364,6 +365,11 @@ describe('national workbench', () => {
       'residence_permit',
     )
     expect(host.querySelectorAll('.wb-dag-node.is-cascade').length).toBeGreaterThanOrEqual(5)
+    expect(host.querySelector('[data-node="n5"]')?.classList.contains('wb-status-missing')).toBe(true)
+    expect(host.querySelector('[data-node="n5"]')?.textContent).toContain('场景阻断')
+    expect(host.querySelector('[data-node="n4"]')?.classList.contains('wb-status-missing')).toBe(true)
+    expect(host.querySelector('[data-node="n4"]')?.classList.contains('wb-status-blocked')).toBe(false)
+    expect(host.querySelector('[data-node="n4"]')?.textContent).toContain('级联阻断')
     expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('最小不可行子集')
     expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('居住证年限不足')
     expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('依赖闭包')
@@ -374,6 +380,70 @@ describe('national workbench', () => {
     await tick(30)
     expect(api.loadDag).toHaveBeenCalled()
     expect(host.querySelectorAll('.wb-dag-node.is-cascade').length).toBe(0)
+  })
+
+  it('does not misapply a live-case scenario when qualification nodes are absent', async () => {
+    const { host, api } = await mountWorkbench()
+    const nodeTitles = ['确认报考点', '网上报名', '提交材料', '网上确认', '复试安排']
+    const realMatter = {
+      ...kaoyanMatterMock,
+      id: 'real-five-node-matter',
+      title: '真实五节点通知',
+      materials: [],
+      attachments: [],
+      step_list: [],
+      todo_list: [],
+      sources: [],
+      dag: {
+        nodes: nodeTitles.map((title, index) => ({
+          node_id: `node_${index + 1}`,
+          title,
+          status: index === 0 ? 'done' : 'blocked',
+          required: true,
+          dependencies: index ? [{ node_id: `node_${index}` }] : [],
+        })),
+        edges: Array.from({ length: 4 }, (_, index) => ({
+          from: `node_${index + 1}`,
+          to: `node_${index + 2}`,
+        })),
+      },
+    }
+    const realCase = adaptNationalMatter(realMatter)
+    api.loadUrlMatter.mockResolvedValue({
+      matter: realMatter,
+      raw: realMatter,
+      caseData: realCase,
+    })
+    api.loadDag.mockResolvedValue({
+      is_valid: false,
+      nodes: [],
+      edges: [],
+      violations: [],
+      next_action: null,
+      uiNodes: realCase.dag.nodes,
+      uiEdges: realCase.dag.edges,
+    })
+    const input = host.querySelector('#wbInput')
+    input.value = 'https://example.com/real-five'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await tick(380)
+    host.querySelector('[data-read-url]')?.click()
+    await tick(40)
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+
+    const scenarioButton = host.querySelector('[data-dag-scenario="residence_permit"]')
+    expect(scenarioButton?.getAttribute('aria-disabled')).toBe('true')
+    expect(host.querySelector('.wb-scenario-toolbar')?.textContent).toContain(
+      '现场场景仅用于考研主案例',
+    )
+
+    scenarioButton?.click()
+    await tick(20)
+    expect(api.loadDagScenario).not.toHaveBeenCalled()
+    expect(host.querySelector('.wb-inline-notice')?.textContent).toContain('现场场景适用于考研主案例')
+    expect(host.querySelectorAll('.wb-dag-node.is-cascade').length).toBe(0)
+    expect(host.querySelectorAll('.wb-dag-edge').length).toBe(4)
   })
 
   it('switches to the Petri status-machine view', async () => {

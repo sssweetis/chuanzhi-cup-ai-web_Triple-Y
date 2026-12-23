@@ -138,6 +138,7 @@ export interface DagNodeWire {
   source_ref?: SourceRef
   scenario_state?: 'blocked' | 'removed' | ''
   scenario_reason?: string
+  scenario_fault?: boolean
   removed?: boolean
 }
 

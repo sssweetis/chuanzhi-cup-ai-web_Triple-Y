@@ -42,7 +42,9 @@
 - 点击顶部“日历”进入独立专注视图：左右栏、浮动 Agent 和近期安排侧块隐藏，月历占满主区域。
 - DAG 增加“居住证年限不足 / 本地社保不满一年 / 工作证明缺失”三个现场场景，调用 `/api/dag/check` 的 `scenario` 字段。
 - 场景故障节点先变红，下游沿 `affected_paths` 级联阻断，边使用流动虚线；接口不可用时按相同字段生成本地降级结果。
+- 故障源和所有下游节点都使用 `scenario_state=blocked`，并区分 `scenario_fault=true` 的“场景阻断”与下游“级联阻断”；本地降级与 A 的 `de304a4` 保持同一字段口径。
 - DAG / Petri 交通灯统一为“绿色=已完成或可做、黄色=普通阻塞、红色=场景阻断”，场景外节点与边降透明度。
+- 非考研主案例缺少“居住证 / 社保 / 工作证明”节点时，场景入口标记为不适用并给出明确提示，不调用场景兜底、不误标节点、不补反向边。
 - 诊断栏展示 `infeasible_subset`、级联路径、原文依据、先补哪项和 `explanation`。
 - 新增依赖图 / Petri 视图切换；Petri 使用 `/api/dag/petri` 的 places、transitions、arcs、marking，离线时按当前 DAG 生成同结构映射。
 - 已按 C 侧契约补齐 URL 预览、URL 分析、附件、DAG、ASR、Copilot API 类型与请求函数。
@@ -69,7 +71,7 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：73/73 通过，新增 DAG 场景接口、诊断字段、Petri 映射、场景还原与视图切换测试。
+- `npm run test`：74/74 通过，新增下游红色断言、真实 5 节点案例防误用、DAG 场景接口、诊断字段、Petri 映射、场景还原与视图切换测试。
 - `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动；同时验证日历专注模式、三场景级联、MIS 诊断、还原和 Petri 视图。
 - `npm run build`：通过。
 - `npm run capture:workbench`：21 张截图重新生成，包含 DAG 场景级联诊断与 Petri 状态机视图。

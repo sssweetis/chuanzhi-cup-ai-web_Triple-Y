@@ -462,10 +462,7 @@ function buildLocalScenarioResult(scenarioId) {
   if (!spec || !baseNodes.length) return null
   const nodes = baseNodes.map((node) => ({ ...node }))
   const edges = baseEdges.map((edge) => [...edge])
-  const fault =
-    nodes.find((node) => spec.keywords.some((keyword) => node.title.includes(keyword))) ||
-    nodes.find((node) => node.id === 'n5') ||
-    nodes[3]
+  const fault = nodes.find((node) => spec.keywords.some((keyword) => node.title.includes(keyword)))
   const target =
     nodes.find((node) => node.title.includes('网上确认')) ||
     nodes.find((node) => node.id === 'n4')
@@ -502,6 +499,7 @@ function buildLocalScenarioResult(scenarioId) {
         blockedReason: spec.reason,
         scenarioState: 'blocked',
         scenarioReason: spec.reason,
+        scenarioFault: true,
       }
     }
     if (affected.has(node.id)) {
@@ -510,8 +508,9 @@ function buildLocalScenarioResult(scenarioId) {
         status: 'blocked',
         rawStatus: 'blocked',
         blockedReason: '上游报考资格材料不可行，当前节点被级联阻断',
-        scenarioState: '',
-        scenarioReason: '',
+        scenarioState: 'blocked',
+        scenarioReason: spec.reason,
+        scenarioFault: false,
       }
     }
     return node
@@ -924,11 +923,19 @@ function materialsPanel() {
 }
 
 function scenarioToolbar() {
+  const supportsScenario = (scenario) =>
+    (ui.currentCase.dag?.nodes || []).some((node) =>
+      scenario.keywords.some((keyword) => node.title.includes(keyword)),
+    )
+  const unsupported = DAG_SCENARIOS.every((scenario) => !supportsScenario(scenario))
   return `<div class="wb-scenario-toolbar">
-    <div class="wb-scenario-heading"><span>现场场景</span><small>点击后由后端确定性计算阻断与隐性依赖</small></div>
+    <div class="wb-scenario-heading"><span>现场场景</span><small>${unsupported ? '当前事项不适用，现场场景仅用于考研主案例' : '点击后由后端确定性计算阻断与隐性依赖'}</small></div>
     <div class="wb-scenario-buttons">
       ${DAG_SCENARIOS.map(
-        (scenario) => `<button class="wb-scenario-button ${ui.dagScenario === scenario.id ? 'is-active' : ''}" type="button" data-dag-scenario="${scenario.id}" aria-pressed="${ui.dagScenario === scenario.id}" ${ui.dagScenarioLoading ? 'disabled' : ''}>${escapeHtml(scenario.label)}</button>`,
+        (scenario) => {
+          const supported = supportsScenario(scenario)
+          return `<button class="wb-scenario-button ${ui.dagScenario === scenario.id ? 'is-active' : ''} ${supported ? '' : 'is-unsupported'}" type="button" data-dag-scenario="${scenario.id}" aria-pressed="${ui.dagScenario === scenario.id}" aria-disabled="${!supported}" title="${supported ? '点击运行现场场景' : '当前事项没有对应资格材料节点'}" ${ui.dagScenarioLoading ? 'disabled' : ''}>${escapeHtml(scenario.label)}</button>`
+        },
       ).join('')}
     </div>
     <button class="wb-restore-scenario" type="button" data-restore-dag-scenario ${ui.dagScenario ? '' : 'disabled'}>还原流程</button>
@@ -1120,7 +1127,7 @@ function dagSvg() {
       return `<g class="wb-dag-node ${statusClass} ${active ? 'is-selected' : ''} ${isScenarioNode ? 'is-cascade' : ''} ${isScenarioMuted ? 'is-scenario-muted' : ''}" style="animation-delay:${isScenarioNode ? cascadeIndex * 0.16 : 0}s" data-node="${node.id}" tabindex="0" role="button" aria-label="${escapeHtml(node.title)}，${escapeHtml(node.status)}">
       <rect x="${pos.x}" y="${pos.y}" width="128" height="60" rx="8"></rect>
         <text x="${pos.x + 14}" y="${pos.y + 24}" class="wb-dag-title">${escapeHtml(title)}</text>
-      <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${node.scenarioState === 'blocked' ? '场景阻断' : normalizeDagStatus(node.status) === 'active' ? '建议先做' : normalizeDagStatus(node.status) === 'done' ? '已完成' : normalizeDagStatus(node.status) === 'blocked' ? '被阻塞' : '缺失'}</text>
+      <text x="${pos.x + 14}" y="${pos.y + 43}" class="wb-dag-state">${node.scenarioState === 'blocked' ? (node.scenarioFault ? '场景阻断' : '级联阻断') : normalizeDagStatus(node.status) === 'active' ? '建议先做' : normalizeDagStatus(node.status) === 'done' ? '已完成' : normalizeDagStatus(node.status) === 'blocked' ? '被阻塞' : '缺失'}</text>
     </g>`
     })
     .join('')
@@ -1160,7 +1167,7 @@ function dagSvg() {
     }),
   ]
   return `<section class="wb-dag-panel">
-    <div class="wb-panel-title"><div><span>依赖与校验工作台</span><small>节点覆盖 · 依赖闭包 · 时序约束，点击节点查看卡点和原文</small></div><div class="wb-panel-actions"><div class="wb-dag-view-switch"><button type="button" class="${ui.dagView === 'dag' ? 'is-active' : ''}" data-dag-view="dag">依赖图</button><button type="button" class="${ui.dagView === 'petri' ? 'is-active' : ''}" data-dag-view="petri">Petri 视图</button></div><button class="wb-btn wb-btn-ghost wb-btn-sm" type="button" data-simulate-gap>${ui.simulateGap ? '还原流程' : '模拟漏掉“网上确认”'}</button><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">缺失</span></div></div></div>
+    <div class="wb-panel-title"><div><span>依赖与校验工作台</span><small>节点覆盖 · 依赖闭包 · 时序约束，点击节点查看卡点和原文</small></div><div class="wb-panel-actions"><div class="wb-dag-view-switch"><button type="button" class="${ui.dagView === 'dag' ? 'is-active' : ''}" data-dag-view="dag">依赖图</button><button type="button" class="${ui.dagView === 'petri' ? 'is-active' : ''}" data-dag-view="petri">Petri 视图</button></div><button class="wb-btn wb-btn-ghost wb-btn-sm" type="button" data-simulate-gap>${ui.simulateGap ? '还原流程' : '模拟漏掉“网上确认”'}</button><div class="wb-dag-legend"><span class="is-done">已完成</span><span class="is-active">可做</span><span class="is-blocked">被阻塞</span><span class="is-missing">场景阻断 / 不可行</span></div></div></div>
     ${scenarioToolbar()}
     <div class="wb-dag-explainer">这张图检查三件事：必办节点是否完成、有没有跳过前置、有没有错过等待期或截止时间。</div>
     <div class="wb-dag-rules">
@@ -2402,6 +2409,15 @@ async function activateDagScenario(scenarioId) {
   if (ui.dagScenarioLoading || ui.dagScenario === scenarioId) return
   const spec = DAG_SCENARIOS.find((item) => item.id === scenarioId)
   if (!spec) return
+  const faultNode = (ui.currentCase.dag?.nodes || []).find((node) =>
+    spec.keywords.some((keyword) => node.title.includes(keyword)),
+  )
+  if (!faultNode) {
+    ui.dagNotice = '当前事项没有“居住证/社保/工作证明”节点，现场场景适用于考研主案例。'
+    showToast('当前事项不适用现场场景', 'error')
+    render()
+    return
+  }
   ui.dagScenarioBaseNodes = (ui.currentCase.dag?.nodes || []).map((node) => ({
     ...node,
     dependencies: [...(node.dependencies || [])],
@@ -2420,7 +2436,23 @@ async function activateDagScenario(scenarioId) {
   let dag = null
   try {
     dag = await loadDagScenario(ui.currentMatter, ui.doneNodeIds, scenarioId)
-  } catch {
+  } catch (error) {
+    const errorDetails = [
+      error?.code,
+      error?.backendMessage,
+      error?.message,
+      error?.cause?.errorCode,
+      error?.cause?.backendMessage,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    if (/DAG_SCENARIO_NOT_FOUND|当前\s*Matter\s*没有找到.*对应|没有找到.*对应.*节点/i.test(errorDetails)) {
+      resetDagScenarioState()
+      ui.dagNotice = '当前事项没有该现场场景所需的资格材料节点，现场场景适用于考研主案例。'
+      showToast('当前事项不适用该现场场景', 'error')
+      render()
+      return
+    }
     dag = buildLocalScenarioResult(scenarioId)
     ui.dagNotice = '后端场景接口暂不可用，当前展示同结构本地计算。'
   }

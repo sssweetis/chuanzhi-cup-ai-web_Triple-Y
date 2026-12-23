@@ -1796,12 +1796,19 @@ body {
     transform 0.18s ease;
 }
 
-.wb-scenario-button:hover:not(:disabled),
-.wb-scenario-button.is-active {
+.wb-scenario-button:hover:not(:disabled):not(.is-unsupported),
+.wb-scenario-button.is-active:not(.is-unsupported) {
   transform: translateY(-1px);
   border-color: var(--wb-red);
   background: var(--wb-red);
   color: #fff;
+}
+
+.wb-scenario-button.is-unsupported {
+  border-color: var(--wb-line);
+  background: #f3f2f5;
+  color: #9b98a6;
+  cursor: not-allowed;
 }
 
 .wb-restore-scenario {
@@ -4138,11 +4145,17 @@ body {
   color: #f1b8bf;
 }
 
-.wb-appearance-night .wb-scenario-button:hover:not(:disabled),
-.wb-appearance-night .wb-scenario-button.is-active {
+.wb-appearance-night .wb-scenario-button:hover:not(:disabled):not(.is-unsupported),
+.wb-appearance-night .wb-scenario-button.is-active:not(.is-unsupported) {
   border-color: var(--wb-red);
   background: #a94852;
   color: #fff;
+}
+
+.wb-appearance-night .wb-scenario-button.is-unsupported {
+  border-color: #343b4b;
+  background: #202633;
+  color: #6f788b;
 }
 
 .wb-appearance-night .wb-dag-diagnostic.is-alert {

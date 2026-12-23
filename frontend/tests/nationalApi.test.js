@@ -76,6 +76,7 @@ describe('national API adapter', () => {
           status: 'blocked',
           scenario_state: 'blocked',
           scenario_reason: '居住证年限不足',
+          scenario_fault: true,
         },
       ],
       edges: [],
@@ -103,6 +104,7 @@ describe('national API adapter', () => {
       expect.objectContaining({
         scenarioState: 'blocked',
         scenarioReason: '居住证年限不足',
+        scenarioFault: true,
       }),
     )
   })

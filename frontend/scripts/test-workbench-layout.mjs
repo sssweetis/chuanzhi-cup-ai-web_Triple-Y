@@ -211,6 +211,11 @@ for (const [width, height] of viewports) {
     return {
       scenarioButtonCount: document.querySelectorAll('[data-dag-scenario]').length,
       cascadeCount: document.querySelectorAll('.wb-dag-node.is-cascade').length,
+      redCascadeCount: document.querySelectorAll(
+        '.wb-dag-node.is-cascade.wb-status-missing'
+      ).length,
+      faultLabel: document.querySelector('[data-node="n5"]')?.textContent || '',
+      downstreamLabel: document.querySelector('[data-node="n4"]')?.textContent || '',
       diagnosticVisible: Boolean(
         diagnostic &&
         diagnostic.classList.contains('is-alert') &&
@@ -283,6 +288,9 @@ const failed = results.some(
     item.calendar.calendarWidth < item.calendar.mainWidth * 0.9 ||
     item.scenario.scenarioButtonCount !== 3 ||
     item.scenario.cascadeCount < 1 ||
+    item.scenario.redCascadeCount !== item.scenario.cascadeCount ||
+    !item.scenario.faultLabel.includes('场景阻断') ||
+    !item.scenario.downstreamLabel.includes('级联阻断') ||
     !item.scenario.diagnosticVisible ||
     !item.scenario.ruleVisible ||
     item.scenario.mutedNodeCount < 1 ||

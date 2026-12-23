@@ -471,8 +471,12 @@ def check_dag(matter: dict, done_node_ids: Iterable[str], now: Optional[datetime
         out["blocked_reason"] = reason
         out["id"] = nid
         out["blockedReason"] = reason
-        out["scenario_state"] = "removed" if nid in removed else ("blocked" if nid in blocked else "")
-        out["scenario_reason"] = reasons.get(nid, "")
+        # 场景影响范围包含“故障源 + 下游级联节点”：
+        # 下游也要标成 scenario_state=blocked，前端才能把整条级联路径标红。
+        in_fault_scope = nid in fault_roots
+        out["scenario_state"] = "removed" if nid in removed else ("blocked" if in_fault_scope else "")
+        out["scenario_reason"] = fault_roots.get(nid, "")
+        out["scenario_fault"] = nid in removed or nid in blocked
         out["removed"] = nid in removed
         out_nodes.append(out)
         for dep in node.get("dependencies", []):

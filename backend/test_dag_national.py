@@ -26,7 +26,7 @@ def all_required_ids(matter):
 class DagRuleTests(unittest.TestCase):
     def test_fixture_all_done_is_valid(self):
         m = load_matter()
-        result = check_dag(m, all_required_ids(m), now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        result = check_dag(m, all_required_ids(m), now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         self.assertTrue(result["is_valid"], result["violations"])
         self.assertGreaterEqual(len(result["nodes"]), 8)
         self.assertGreaterEqual(len(result["edges"]), 6)
@@ -34,7 +34,7 @@ class DagRuleTests(unittest.TestCase):
 
     def test_required_node_present_but_not_done(self):
         m = load_matter()
-        result = check_dag(m, ["n1", "n2", "n3", "n4", "n5", "n6", "n7"], now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        result = check_dag(m, ["n1", "n2", "n3", "n4", "n5", "n6", "n7"], now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         rules = [v["rule"] for v in result["violations"]]
         self.assertIn("node_coverage", rules)
         self.assertFalse(result["is_valid"])
@@ -42,13 +42,13 @@ class DagRuleTests(unittest.TestCase):
     def test_missing_required_node_in_graph(self):
         m = load_matter()
         m["dag"]["required_node_ids"].append("n_missing")
-        result = check_dag(m, all_required_ids(m), now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        result = check_dag(m, all_required_ids(m), now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         self.assertIn("node_coverage", [v["rule"] for v in result["violations"]])
 
     def test_dependency_closure(self):
         m = load_matter()
         # n4 需要 n2/n3；只完成 n2，不完成 n3
-        result = check_dag(m, ["n1", "n2", "n4"], now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        result = check_dag(m, ["n1", "n2", "n4"], now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         self.assertIn("dependency_closure", [v["rule"] for v in result["violations"]])
 
     def test_cycle_dependency(self):
@@ -61,12 +61,12 @@ class DagRuleTests(unittest.TestCase):
                 ],
             }
         }
-        result = check_dag(m, ["a", "b"], now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        result = check_dag(m, ["a", "b"], now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         self.assertIn("dependency_closure", [v["rule"] for v in result["violations"]])
 
     def test_not_before(self):
         m = load_matter()
-        result = check_dag(m, ["n5"], now=datetime(2026, 10, 1, tzinfo=timezone.utc))
+        result = check_dag(m, ["n5"], now=datetime(2027, 10, 1, tzinfo=timezone.utc))
         self.assertIn("temporal_constraint", [v["rule"] for v in result["violations"]])
 
     def test_due_at_overdue(self):
@@ -106,7 +106,7 @@ class DagRuleTests(unittest.TestCase):
                 {"step_id": "s2", "title": "提交材料", "order": 2, "status": "pending", "dependencies": ["s1"]},
             ]
         }
-        result = check_dag(m, ["s1", "s2"], now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        result = check_dag(m, ["s1", "s2"], now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         self.assertTrue(result["is_valid"])
         self.assertEqual(result["next_action"], None)
 
@@ -121,11 +121,11 @@ class DagRuleTests(unittest.TestCase):
                 nodes.append({"node_id": f"n{i}", "title": f"节点{i}", "dependencies": deps})
             m = {"dag": {"required_node_ids": [f"n{i}" for i in range(n)], "nodes": nodes}}
             done = [f"n{i}" for i in range(n)]
-            result = check_dag(m, done, now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+            result = check_dag(m, done, now=datetime(2027, 12, 1, tzinfo=timezone.utc))
             self.assertTrue(result["is_valid"], result["violations"])
             if n > 1:
                 missing = done[:-1]
-                result2 = check_dag(m, missing, now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+                result2 = check_dag(m, missing, now=datetime(2027, 12, 1, tzinfo=timezone.utc))
                 self.assertFalse(result2["is_valid"])
 
     def test_matter_dag_roundtrip(self):
@@ -145,7 +145,7 @@ class DagRuleTests(unittest.TestCase):
         # 注入漏项：删掉“网上确认”，模拟模型漏抽
         m2 = copy.deepcopy(m)
         m2["dag"]["nodes"] = [n for n in m2["dag"]["nodes"] if n["node_id"] != "n4"]
-        result = check_dag(m2, all_required_ids(m), now=datetime(2026, 12, 1, tzinfo=timezone.utc))
+        result = check_dag(m2, all_required_ids(m), now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         self.assertIn("node_coverage", [v["rule"] for v in result["violations"]])
 
 

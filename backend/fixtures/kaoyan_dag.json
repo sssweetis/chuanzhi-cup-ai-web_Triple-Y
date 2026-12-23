@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "mode": "complex",
-  "title": "2027年硕士研究生招生考试报名资格与报考点材料核对",
+  "title": "2028年硕士研究生招生考试报名资格与报考点材料核对",
   "dag": {
     "required_node_ids": ["n1", "n2", "n3", "n4", "n5", "n6", "n7", "n8"],
     "nodes": [
@@ -11,8 +11,8 @@
         "order": 1,
         "required": true,
         "dependencies": [],
-        "not_before": "2026-09-01T00:00:00+08:00",
-        "due_at": "2026-10-25T22:00:00+08:00",
+        "not_before": "2027-09-01T00:00:00+08:00",
+        "due_at": "2027-10-25T22:00:00+08:00",
         "source_ref": {"quote": "确定报考点：户籍地，或工作地。"}
       },
       {
@@ -21,7 +21,7 @@
         "order": 2,
         "required": true,
         "dependencies": ["n1"],
-        "due_at": "2026-10-25T22:00:00+08:00",
+        "due_at": "2027-10-25T22:00:00+08:00",
         "source_ref": {"quote": "网上报名逾期不补。"}
       },
       {
@@ -30,7 +30,7 @@
         "order": 2,
         "required": true,
         "dependencies": [],
-        "due_at": "2026-12-08T17:00:00+08:00",
+        "due_at": "2027-12-08T17:00:00+08:00",
         "source_ref": {"quote": "学籍学历校验：学信网账号可登录；应届生学生证注册章齐全。"}
       },
       {
@@ -39,7 +39,7 @@
         "order": 3,
         "required": true,
         "dependencies": ["n2", "n3"],
-        "due_at": "2026-12-08T17:00:00+08:00",
+        "due_at": "2027-12-08T17:00:00+08:00",
         "source_ref": {"quote": "网上确认未通过即报名无效。"}
       },
       {
@@ -48,7 +48,7 @@
         "order": 3,
         "required": true,
         "dependencies": [],
-        "not_before": "2026-11-01T00:00:00+08:00",
+        "not_before": "2027-11-01T00:00:00+08:00",
         "source_ref": {"quote": "选工作地须有居住证/工作证明/连续社保记录。"}
       },
       {
@@ -57,7 +57,7 @@
         "order": 4,
         "required": true,
         "dependencies": ["n4"],
-        "due_at": "2026-12-15T23:59:00+08:00",
+        "due_at": "2027-12-15T23:59:00+08:00",
         "source_ref": {"quote": "准考证下载。"}
       },
       {

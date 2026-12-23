@@ -69,7 +69,7 @@ NOW = {{NOW}}
       "order": 1,
       "dependencies": [],
       "not_before": null,
-      "due_at": "2026-10-25T22:00:00+08:00",
+      "due_at": "2027-10-25T22:00:00+08:00",
       "source_ref": {"quote": "原文依据"}
     }
   ],

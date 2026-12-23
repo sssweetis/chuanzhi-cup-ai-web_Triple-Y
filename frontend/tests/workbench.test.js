@@ -215,12 +215,12 @@ describe('national workbench', () => {
     const { host } = await mountWorkbench()
     host.querySelector('[data-right-tab="calendar"]')?.click()
     await tick()
-    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2026年10月')
+    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2027年10月')
     expect(host.querySelectorAll('.wb-calendar-grid .has-event').length).toBeGreaterThan(0)
 
     host.querySelector('[data-calendar-shift="1"]')?.click()
     await tick()
-    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2026年11月')
+    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2027年11月')
   })
 
   it('shows screenshot/PDF fallback when URL preview fails', async () => {
@@ -263,7 +263,7 @@ describe('national workbench', () => {
 
   it('simulates a missing required node and restores it', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-12-01T10:00:00+08:00'))
+    vi.setSystemTime(new Date('2027-12-01T10:00:00+08:00'))
     const { host } = await mountWorkbench()
     host.querySelector('[data-center-tab="dag"]')?.click()
     await tick()

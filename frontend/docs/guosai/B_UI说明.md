@@ -1,6 +1,6 @@
 # 国赛版工作台 UI 说明
 
-> 当前状态（2026-12-18 更新）：已完成独立日历专注页、DAG 三场景级联、诊断栏与 Petri 状态机视图。接口契约和浏览器降级均通过自动化验收；当前环境不能连接热点后端时仍使用同结构本地结果。
+> 当前状态（2026-12-23 更新）：已完成独立日历专注页、DAG 三场景级联、诊断栏与 Petri 状态机视图。已通过本地前端代理连接 C 的 cpolar 真实后端，完成 `/api/dag/check`、`/api/dag/petri` 和三轮九次现场场景彩排。
 
 ## 设计方向
 
@@ -40,7 +40,8 @@
 
 演示统一收窄到“2027 考研报名与报考点材料核对”，页面数字、截止时间和日历均跟随当前 Matter：
 
-- 截止时间：以 A 最终 fixture 的 `deadline.due_at` 为准，当前为 2026-11-05 17:00
+- 主案例标题：2028年硕士研究生招生考试报名资格与报考点材料核对
+- 截止时间：以 A 最终 fixture 的 `deadline.due_at` 为准，当前为 2027-12-08 17:00
 - 当前卡点：网上报名未完成
 - 当前下一步：下载并填写考研报名表
 - 后续依赖：证件照上传、网上确认、缴费、打印准考证
@@ -133,10 +134,10 @@
 20. ![DAG 场景级联与诊断](screenshots/20-dag-scenario-1920.png)
 21. ![Petri 状态机视图](screenshots/21-petri-view-1920.png)
 
-以上截图由 `npm run build && npm run capture:workbench` 于 2026-12-21 重新生成。语音截图展示浏览器真实录音中的界面状态；当前本机无法连接 AC 的局域网页面时，场景与 Petri 截图使用同结构本地降级结果，不声明为真实后端联调截图。
+前 19 张截图由 `npm run build && npm run capture:workbench` 于 2026-12-23 重新生成；20/21 由 `npm run verify:live` 通过 cpolar 真实后端重拍，无本地降级横幅。三轮彩排记录和 1920×1080、约 3 分 46 秒的视频见 `B_真实联调报告.json` 与 `videos/B-三次真实彩排.mp4`。
 
 演示顺序、讲解边界和通过标准见 `B_演示走查.md`。
 
 ## 接口与 Mock 边界
 
-工作台优先使用 `src/adapters/nationalApi.js` 调用真实接口。`src/guosaiMock.js` 和 A 的考研 Matter fixture 只作为后端不可达时的降级展示。截图包含当前集成 UI，不声明为真实后端成功联调截图。
+工作台优先使用 `src/adapters/nationalApi.js` 调用真实接口。`src/guosaiMock.js` 和 A 的考研 Matter fixture 只作为后端不可达时的降级展示。20/21 截图和三份彩排轮次均使用真实 cpolar 接口成功结果。

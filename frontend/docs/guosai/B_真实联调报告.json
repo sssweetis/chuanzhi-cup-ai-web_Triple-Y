@@ -1,0 +1,151 @@
+{
+  "started_at": "2026-12-23T15:16:10.152Z",
+  "frontend_url": "http://127.0.0.1:5173",
+  "api_via_frontend_proxy": true,
+  "matter": {
+    "title": "2028年硕士研究生招生考试报名资格与报考点材料核对",
+    "deadline": "2027-12-08T17:00:00+08:00"
+  },
+  "api": {
+    "scenario": "residence_permit",
+    "cascade_nodes": [
+      {
+        "id": "n4",
+        "scenario_state": "blocked",
+        "scenario_fault": false
+      },
+      {
+        "id": "n5",
+        "scenario_state": "blocked",
+        "scenario_fault": true
+      },
+      {
+        "id": "n6",
+        "scenario_state": "blocked",
+        "scenario_fault": false
+      },
+      {
+        "id": "n7",
+        "scenario_state": "blocked",
+        "scenario_fault": false
+      },
+      {
+        "id": "n8",
+        "scenario_state": "blocked",
+        "scenario_fault": false
+      }
+    ],
+    "petri_transitions": 8,
+    "petri_places": 9,
+    "petri_arcs": 18
+  },
+  "rehearsals": [
+    {
+      "round": 1,
+      "scenario": "residence_permit",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 1,
+      "scenario": "social_security",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 1,
+      "scenario": "work_proof",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 2,
+      "scenario": "residence_permit",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 2,
+      "scenario": "social_security",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 2,
+      "scenario": "work_proof",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 3,
+      "scenario": "residence_permit",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 3,
+      "scenario": "social_security",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    },
+    {
+      "round": 3,
+      "scenario": "work_proof",
+      "cascade": 5,
+      "red": 5,
+      "fault": true,
+      "downstream": true,
+      "fallback": false,
+      "diagnostic": true,
+      "overflow": 0
+    }
+  ],
+  "screenshots": [
+    "20-dag-scenario-1920.png",
+    "21-petri-view-1920.png"
+  ],
+  "console_errors": [],
+  "video": "videos/B-三次真实彩排.mp4",
+  "completed_at": "2026-12-23T15:17:19.000Z",
+  "status": "passed"
+}

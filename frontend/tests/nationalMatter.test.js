@@ -61,7 +61,7 @@ describe('national matter adapter', () => {
     expect(adapted.schedule[0]).toMatchObject({
       id: 'n1',
       title: '确定报考点',
-      due_at: '2026-10-25T22:00:00+08:00',
+      due_at: '2027-10-25T22:00:00+08:00',
     })
     expect(adapted.schedule.every((item) => !Number.isNaN(new Date(item.due_at).getTime()))).toBe(true)
     expect(adapted.schedule.some((item) => item.title.includes('居住证'))).toBe(false)

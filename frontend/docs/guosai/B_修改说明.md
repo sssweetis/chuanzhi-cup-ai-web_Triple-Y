@@ -1,6 +1,6 @@
 # B 修改说明
 
-> 当前状态（2026-12-18 更新）：已完成工作台返工、独立日历专注视图、DAG 三场景级联、最小不可行子集诊断和 Petri 状态机视图。自动化测试用模拟网络响应验证接口契约；未连接真实热点后端时仍使用同结构本地降级。
+> 当前状态（2026-12-23 更新）：已完成工作台返工、独立日历专注视图、DAG 三场景级联、最小不可行子集诊断和 Petri 状态机视图。已通过 cpolar 真实后端完成三轮九次彩排、真实截图和 3 分 46 秒备份视频。
 
 ## 修改目标
 
@@ -64,6 +64,8 @@
 - 材料标记已准备后会重算下一步；可映射到 DAG 时同步节点状态。
 - 初始 mock 的 10-25 历史节点置为已完成，避免默认出现“时序约束 2 个”。
 - 工作台默认案例已切换为 A 提供的 `kaoyanMatterMock`，保留原手写 mock 作为兜底。
+- 主案例已与 A 的 `7f3f50c` 统一为“2028年硕士研究生招生考试报名资格与报考点材料核对”，主截止 `2027-12-08 17:00`，节点日期同步到 2027-10-25、2027-11-01、2027-12-08、2027-12-15。
+- Vite proxy 支持 `VITE_PROXY_TARGET` 临时覆盖，默认目标仍为 C 的局域网站点。
 - URL 预览兼容 C 契约的 POST 和 A 分支当前的 GET 两种方法。
 - 384px 单列布局和三档桌面布局。
 
@@ -76,7 +78,7 @@
 - `npm run build`：通过。
 - `npm run capture:workbench`：21 张截图重新生成，包含 DAG 场景级联诊断与 Petri 状态机视图。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
-- 页面运行期间 Console 错误为 0（本地 mock 演示环境）。
+- 页面运行期间 Console 错误为 0。
 - 交互检查（本地 mock 演示环境走查结论，不等同真实后端联调通过）：
   - 下一步 → 材料表 → 高亮考研报名表：通过。
   - Copilot 下载报名表 → 附件 Tab → 高亮附件：通过。
@@ -84,14 +86,18 @@
   - URL 输入 → 网页预览 → 读取按钮：通过。
   - 按住语音 → 松开转写 → 插入输入框：通过。
   - 待确认处理：2 项降为 1 项：通过。
+- `npm run verify:live`：通过，经 `http://127.0.0.1:5173` → cpolar 真实后端验证。
+  - `/api/dag/check`：n4/n5/n6/n7/n8 均为 `scenario_state=blocked`；n5 `scenario_fault=true`，n4/n6/n7/n8 为 `false`。
+  - `/api/dag/petri`：9 places、8 transitions、18 arcs。
+  - 三轮彩排、每轮三个场景：9/9 通过。
+  - 每次均 5 个级联节点为红色、诊断栏可见、无本地降级横幅、无横向溢出。
+  - 真实截图：`screenshots/20-dag-scenario-1920.png`、`screenshots/21-petri-view-1920.png`。
+  - 备份视频：`videos/B-三次真实彩排.mp4`，1920×1080、H.264、约 3 分 46 秒。
 
-## 联调待办
+## 真实联调结果与边界
 
-- 前端适配层已接入 `/api/url/preview`、`/api/analyze-url`、`/api/dag/check`、附件下载与解析、`/api/assistant` 和 `/api/asr`；自动化测试使用模拟网络响应，不等同于真实后端端到端通过。
+- 前端适配层已接入 `/api/url/preview`、`/api/analyze-url`、`/api/dag/check`、附件下载与解析、`/api/assistant` 和 `/api/asr`。
 - 工作台解析请求等待期间只显示连续加载状态，不再用定时器伪造阶段完成；ASR、附件下载和 Copilot 均调用对应接口。
 - `/api/url/preview` 已按 C 的最终契约固定为 POST，前端不再自动回退 GET。
-- A 的 `feat/national-ai` 当前为 `2ef92ed`；考研 Matter fixture 继续以 `cc61072` 的最终字段版本为准。
-- 2026-12-02 已切换到 `origin/feat/national-integration fadc180`，该基线包含前端 `main 39aef86`，且没有回退 B 的工作台；B 的 8008 proxy 配置已提交到集成分支。
-- C 当前 integration 临时联调地址为 `10.182.145.251:8008`，备用 `26.91.154.199:8008`。2026-12-02 从 B 的工作机访问两处 `/health` 均超时，因此尚未完成真实 URL → Matter → DAG → 附件 → Copilot → ASR 的端到端联调。
 - `health=real` 只代表主大模型配置为 real；当前 `/api/asr` 使用 `ASR_MOCK_TRANSCRIPT`，截图、报告和答辩中不得写成“真实语音识别”。
-- 热点或 Radmin 路由恢复、`/health` 返回 `status=ok` 后，再实际执行 `scripts/smoke_national_api.py`、前端工作台流程和真实联调截图。
+- 真实 DAG 场景与 Petri 链路已通过；其他材料、附件、Copilot 链路继续使用既有自动化契约测试和现场走查，不把 DAG 联调结果扩大成所有接口都已人工验收。

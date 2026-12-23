@@ -122,7 +122,10 @@ def main():
         "scenario": "residence_permit",
     })
     scenario_data = (scenario_check or {}).get("data") or {}
-    scenario_status = {node.get("node_id"): node.get("status") for node in scenario_data.get("nodes") or []}
+    scenario_nodes = {node.get("node_id"): node for node in scenario_data.get("nodes") or []}
+    scenario_status = {node_id: node.get("status") for node_id, node in scenario_nodes.items()}
+    scenario_states = {node_id: node.get("scenario_state") for node_id, node in scenario_nodes.items()}
+    scenario_faults = {node_id: node.get("scenario_fault") for node_id, node in scenario_nodes.items()}
     mis_ids = [item.get("node_id") for item in scenario_data.get("infeasible_subset") or []]
     results.append(check(
         "scenario residence_permit",
@@ -132,6 +135,15 @@ def main():
         and scenario_status.get("n7") == "blocked"
         and mis_ids == ["n5"],
         {"statuses": scenario_status, "mis": mis_ids},
+    ))
+
+    results.append(check(
+        "scenario cascade states",
+        all(scenario_states.get(node_id) == "blocked" for node_id in ("n4", "n5", "n6", "n7", "n8"))
+        and scenario_faults.get("n5") is True
+        and scenario_faults.get("n4") is False
+        and scenario_faults.get("n6") is False,
+        {"states": scenario_states, "faults": scenario_faults},
     ))
 
     status, petri, _ = call("POST", base, "/api/dag/petri", {

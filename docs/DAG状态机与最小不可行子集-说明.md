@@ -224,13 +224,17 @@ POST /api/dag/check
   "node_id": "n5",
   "status": "blocked",
   "scenario_state": "blocked",
+  "scenario_fault": true,
   "scenario_reason": "居住证年限不足...",
   "blocked_reason": "场景阻断：居住证年限不足...",
   "removed": false
 }
 ```
 
-B 用 `scenario_state === 'blocked' | 'removed'` 做红色/移除动画；
+**重要**：`scenario_state = "blocked"` 会覆盖**故障源 + 所有下游级联节点**；
+`scenario_fault = true` 只标记故障源（n5），下游是 `false`。
+B 只要按 `scenario_state === 'blocked' | 'removed'` 上红色，整条级联路径就会一起变红；
+`scenario_fault` 可用于区分“故障源”和“级联阻断”的文案。
 普通 `blocked` 用黄色。
 
 ---

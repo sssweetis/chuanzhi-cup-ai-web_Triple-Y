@@ -34,8 +34,14 @@ class DagScenarioTests(unittest.TestCase):
             reasons=self.scenario["reasons"],
         )
         status = {node["node_id"]: node["status"] for node in result["nodes"]}
+        nodes_by_id = {node["node_id"]: node for node in result["nodes"]}
         for node_id in ("n4", "n5", "n6", "n7", "n8"):
             self.assertEqual(status[node_id], "blocked", node_id)
+            self.assertEqual(nodes_by_id[node_id]["scenario_state"], "blocked", node_id)
+        # 故障源与下游级联节点都要标红；只有故障源 scenario_fault=true
+        self.assertTrue(nodes_by_id["n5"]["scenario_fault"])
+        for node_id in ("n4", "n6", "n7", "n8"):
+            self.assertFalse(nodes_by_id[node_id]["scenario_fault"], node_id)
         self.assertEqual(result["infeasible_subset"][0]["node_id"], "n5")
         self.assertTrue(result["affected_paths"])
         self.assertTrue(any(path["to"] == "n7" for path in result["affected_paths"]))

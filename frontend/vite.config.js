@@ -8,6 +8,14 @@ export default defineConfig({
     port: 5173,
     host: true,
     allowedHosts: true,
+    watch: {
+      ignored: [
+        '**/.layout-check-*',
+        '**/.layout-check-*/**',
+        '**/.screenshot-profile-*',
+        '**/.screenshot-profile-*/**',
+      ],
+    },
     // 前端与后端同机：target 使用 http://127.0.0.1:8008
     // 当前 B/C 热点联调默认使用 C 的局域网地址；临时联调可设置 VITE_PROXY_TARGET。
     proxy: {

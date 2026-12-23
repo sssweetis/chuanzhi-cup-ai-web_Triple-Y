@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, rm } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 
 const frontendRoot = process.cwd()
@@ -313,4 +313,13 @@ console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))
 socket.close()
 chrome.kill()
 server.close()
+await Promise.race([
+  new Promise((resolve) => chrome.once('exit', resolve)),
+  sleep(1200),
+])
+try {
+  await rm(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+} catch {
+  // Chromium may release its profile cache shortly after exit.
+}
 process.exitCode = failed || consoleErrors.length ? 1 : 0

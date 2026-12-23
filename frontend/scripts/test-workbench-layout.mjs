@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:http'
-import { access, readFile } from 'node:fs/promises'
+import { access, readFile, rm } from 'node:fs/promises'
 import { extname, join } from 'node:path'
 
 const frontendRoot = process.cwd()
@@ -179,6 +179,95 @@ for (const [width, height] of viewports) {
       textLength: document.body.innerText.length
     }
   })()`)
+  await evaluate(`document.querySelector('[data-nav="calendar"]')?.click()`)
+  await sleep(160)
+  const calendarMetrics = await evaluate(`(() => {
+    const layout = document.querySelector('.wb-layout')
+    const main = document.querySelector('.wb-main')?.getBoundingClientRect()
+    const calendar = document.querySelector('.wb-big-calendar')?.getBoundingClientRect()
+    const agentButton = document.querySelector('[data-agent-jump]')
+    return {
+      focusClass: layout?.classList.contains('is-calendar-focus') || false,
+      leftRailCount: document.querySelectorAll('.wb-left-rail').length,
+      rightRailCount: document.querySelectorAll('.wb-right-rail').length,
+      agentEntryVisible: agentButton
+        ? getComputedStyle(agentButton).display !== 'none'
+        : false,
+      mainWidth: main ? Math.round(main.width) : 0,
+      calendarWidth: calendar ? Math.round(calendar.width) : 0,
+      dayCount: document.querySelectorAll('.wb-big-calendar-day').length,
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+    }
+  })()`)
+  metrics.calendar = calendarMetrics
+  await evaluate(`document.querySelector('[data-nav="home"]')?.click()`)
+  await sleep(160)
+  await evaluate(`document.querySelector('[data-center-tab="dag"]')?.click()`)
+  await sleep(160)
+  await evaluate(`document.querySelector('[data-dag-scenario="residence_permit"]')?.click()`)
+  await sleep(300)
+  const scenarioMetrics = await evaluate(`(() => {
+    const diagnostic = document.querySelector('.wb-dag-diagnostic')
+    return {
+      scenarioButtonCount: document.querySelectorAll('[data-dag-scenario]').length,
+      cascadeCount: document.querySelectorAll('.wb-dag-node.is-cascade').length,
+      redCascadeCount: document.querySelectorAll(
+        '.wb-dag-node.is-cascade.wb-status-missing'
+      ).length,
+      faultLabel: document.querySelector('[data-node="n5"]')?.textContent || '',
+      downstreamLabel: document.querySelector('[data-node="n4"]')?.textContent || '',
+      diagnosticVisible: Boolean(
+        diagnostic &&
+        diagnostic.classList.contains('is-alert') &&
+        diagnostic.textContent.includes('最小不可行子集')
+      ),
+      ruleVisible: Boolean(
+        diagnostic?.querySelector('.wb-diagnostic-rule')?.textContent.includes('依赖闭包')
+      ),
+      mutedNodeCount: document.querySelectorAll('.wb-dag-node.is-scenario-muted').length,
+      restoreEnabled: !document.querySelector('[data-restore-dag-scenario]')?.disabled,
+      overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+    }
+  })()`)
+  await evaluate(`document.querySelector('[data-dag-view="petri"]')?.click()`)
+  await sleep(300)
+  const petriMetrics = await evaluate(`(() => ({
+    svgVisible: Boolean(document.querySelector('.wb-petri')),
+    transitionCount: document.querySelectorAll('.wb-petri-transition').length,
+    tokenCount: document.querySelectorAll('.wb-petri-place.has-token').length,
+    overflowX: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  }))()`)
+  await evaluate(`document.querySelector('[data-restore-dag-scenario]')?.click()`)
+  await sleep(240)
+  scenarioMetrics.restoredCascadeCount = await evaluate(
+    `document.querySelectorAll('.wb-dag-node.is-cascade').length`,
+  )
+  scenarioMetrics.extraScenarios = []
+  if (width === 1920) {
+    for (const scenarioId of ['social_security', 'work_proof']) {
+      await evaluate(
+        `document.querySelector('[data-dag-scenario="${scenarioId}"]')?.click()`,
+      )
+      await sleep(260)
+      scenarioMetrics.extraScenarios.push(
+        await evaluate(`(() => ({
+          id: '${scenarioId}',
+          cascadeCount: document.querySelectorAll('.wb-dag-node.is-cascade').length,
+          diagnosticVisible: Boolean(
+            document
+              .querySelector('.wb-dag-diagnostic')
+              ?.textContent.includes('最小不可行子集')
+          )
+        }))()`),
+      )
+      await evaluate(
+        `document.querySelector('[data-restore-dag-scenario]')?.click()`,
+      )
+      await sleep(220)
+    }
+  }
+  metrics.scenario = scenarioMetrics
+  metrics.petri = petriMetrics
   results.push(metrics)
 }
 
@@ -189,7 +278,34 @@ const failed = results.some(
     item.textLength < 300 ||
     item.primaryWrapped ||
     (item.width <= 980 && !item.agentEntryVisible) ||
-    (item.width >= 1083 && item.width <= 1180 && (!item.leftRailHidden || item.mainWidth < 700)),
+    (item.width >= 1083 && item.width <= 1180 && (!item.leftRailHidden || item.mainWidth < 700)) ||
+    !item.calendar.focusClass ||
+    item.calendar.leftRailCount !== 0 ||
+    item.calendar.rightRailCount !== 0 ||
+    item.calendar.agentEntryVisible ||
+    item.calendar.overflowX !== 0 ||
+    item.calendar.dayCount < 28 ||
+    item.calendar.calendarWidth < item.calendar.mainWidth * 0.9 ||
+    item.scenario.scenarioButtonCount !== 3 ||
+    item.scenario.cascadeCount < 1 ||
+    item.scenario.redCascadeCount !== item.scenario.cascadeCount ||
+    !item.scenario.faultLabel.includes('场景阻断') ||
+    !item.scenario.downstreamLabel.includes('级联阻断') ||
+    !item.scenario.diagnosticVisible ||
+    !item.scenario.ruleVisible ||
+    item.scenario.mutedNodeCount < 1 ||
+    !item.scenario.restoreEnabled ||
+    item.scenario.overflowX !== 0 ||
+    item.scenario.restoredCascadeCount !== 0 ||
+    (item.width === 1920 &&
+      (item.scenario.extraScenarios.length !== 2 ||
+        item.scenario.extraScenarios.some(
+          (scenario) => scenario.cascadeCount < 1 || !scenario.diagnosticVisible,
+        ))) ||
+    !item.petri.svgVisible ||
+    item.petri.transitionCount < 8 ||
+    item.petri.tokenCount < 1 ||
+    item.petri.overflowX !== 0,
 )
 
 console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))
@@ -197,4 +313,13 @@ console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))
 socket.close()
 chrome.kill()
 server.close()
+await Promise.race([
+  new Promise((resolve) => chrome.once('exit', resolve)),
+  sleep(1200),
+])
+try {
+  await rm(profile, { recursive: true, force: true, maxRetries: 3, retryDelay: 200 })
+} catch {
+  // Chromium may release its profile cache shortly after exit.
+}
 process.exitCode = failed || consoleErrors.length ? 1 : 0

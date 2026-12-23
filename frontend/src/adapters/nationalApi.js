@@ -6,8 +6,10 @@ import {
   askAssistant,
   attachmentDownloadUrl,
   checkDag,
+  checkDagScenario,
   downloadAttachment,
   getAttachment,
+  loadDagPetriNet,
   parseAttachment,
   previewUrl,
   transcribeAudio,
@@ -85,6 +87,19 @@ export function loadAttachmentParse(attachmentId) {
 
 export async function loadDag(matter, doneNodeIds = [], options) {
   const data = await checkDag(matter, doneNodeIds, options)
+  return adaptDagResponse(data)
+}
+
+export async function loadDagScenario(matter, doneNodeIds = [], scenario, options) {
+  const data = await checkDagScenario(matter, doneNodeIds, scenario, options)
+  return adaptDagResponse(data)
+}
+
+export function loadDagPetri(matter, doneNodeIds = [], scenario = '', options) {
+  return loadDagPetriNet(matter, doneNodeIds, scenario, options)
+}
+
+function adaptDagResponse(data) {
   const violations = new Map((data.violations || []).map((violation) => [violation.node_id || violation.id, violation]))
   return {
     ...data,
@@ -108,6 +123,9 @@ export async function loadDag(matter, doneNodeIds = [], options) {
         source: node.source_ref?.quote || '原文未标注',
         source_ref: node.source_ref || null,
         detail: node.detail || node.blocked_reason || node.blockedReason || violation?.message || '等待更多上下文',
+        scenarioState: node.scenario_state || '',
+        scenarioReason: node.scenario_reason || '',
+        scenarioFault: Boolean(node.scenario_fault),
       }
     }),
     uiEdges: (data.edges || [])

@@ -1,8 +1,8 @@
 export const KAOYAN_CASE = {
-  id: 'kaoyan-2027',
-  title: '2027 考研报名与报考点材料核对',
+  id: 'kaoyan-2028',
+  title: '2028年硕士研究生招生考试报名通知',
   source: '陕西省教育考试院 · 报考点公告',
-  deadline: '2026-12-08T17:00:00+08:00',
+  deadline: '2027-12-08T17:00:00+08:00',
   priority: 'urgent',
   status: '进行中',
   summary: '网上报名尚未提交，报名表、证件照和学籍验证材料仍未齐全。完成报名后才能进入网上确认和缴费。',
@@ -204,7 +204,7 @@ export const KAOYAN_CASE = {
       title: '日期与报考点核对',
       status: 'done',
       duration: '1.1s',
-      detail: '最终截止时间 2026-12-08 17:00，报考点与户籍地一致。',
+      detail: '最终截止时间 2027-12-08 17:00，报考点与户籍地一致。',
     },
     {
       title: '等待材料确认',
@@ -248,11 +248,11 @@ export const KAOYAN_CASE = {
 
 export const URL_PREVIEW = {
   url: 'http://10.182.145.251:8008/demo/notice/%E8%80%83%E7%A0%94%E6%8A%A5%E5%90%8D',
-  title: '2027 年全国硕士研究生招生考试报考点公告',
+  title: '2028年硕士研究生招生考试报名通知',
   site: '报考点公告',
   domain: '报考点公告',
-  fetched_at: '2026-11-28T18:40:00+08:00',
-  updated_at: '2026-11-28T18:40:00+08:00',
+  fetched_at: '2027-11-28T18:40:00+08:00',
+  updated_at: '2027-11-28T18:40:00+08:00',
   attachment_count: 3,
   requires_login: false,
   attachments: [

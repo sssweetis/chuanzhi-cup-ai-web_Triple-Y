@@ -184,6 +184,17 @@ try {
   await click('[data-center-tab="dag"]')
   await capture('03-dag-1920.png')
 
+  await click('[data-dag-scenario="residence_permit"]')
+  await sleep(520)
+  await capture('20-dag-scenario-1920.png')
+
+  await click('[data-dag-view="petri"]')
+  await sleep(520)
+  await capture('21-petri-view-1920.png')
+  await click('[data-dag-view="dag"]')
+  await click('[data-restore-dag-scenario]')
+  await sleep(360)
+
   await click('[data-center-tab="attachments"]')
   await capture('04-attachments-1920.png')
 

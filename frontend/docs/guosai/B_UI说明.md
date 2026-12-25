@@ -1,6 +1,6 @@
 # 国赛版工作台 UI 说明
 
-> 当前状态（2026-12-23 更新）：已完成独立日历专注页、DAG 三场景级联、诊断栏与 Petri 状态机视图。已通过本地前端代理连接 C 的 cpolar 真实后端，完成 `/api/dag/check`、`/api/dag/petri` 和三轮九次现场场景彩排；C 也已在正式 5173（`9fc9811`）完成三场景与 Petri 复核，无降级横幅、无控制台错误。
+> 当前状态（2026-12-25 更新）：已在 C 的正式公网页面完成真实 `/api/analyze-url` → 点击“试用考研案例”恢复默认案例 → 三场景 → Petri 的最终 E2E。恢复后为 6 项材料、8 个流程节点，随后三轮九次彩排全部通过；无降级横幅、无控制台错误。
 
 ## 设计方向
 
@@ -134,8 +134,10 @@
 19. ![白天清晰专业](screenshots/19-day-clear-1920.png)
 20. ![DAG 场景级联与诊断](screenshots/20-dag-scenario-1920.png)
 21. ![Petri 状态机视图](screenshots/21-petri-view-1920.png)
+22. ![1083 DAG 场景级联与诊断](screenshots/22-dag-scenario-1083.png)
+23. ![1083 Petri 状态机视图](screenshots/23-petri-view-1083.png)
 
-前 19 张截图由 `npm run build && npm run capture:workbench` 于 2026-12-23 重新生成；20/21 由 `npm run verify:live` 通过 cpolar 真实后端重拍，无本地降级横幅。三轮彩排记录和 1920×1080、约 3 分 46 秒的视频见 `B_真实联调报告.json` 与 `videos/B-三次真实彩排.mp4`。
+前 19 张截图由 `npm run build && npm run capture:workbench` 生成；20–23 由 `npm run verify:live` 在 C 的正式公网页面上重拍，无本地降级横幅。真实 URL 恢复记录、三轮彩排和 1920×1080、约 3 分 52 秒的视频见 `B_真实联调报告.json` 与 `videos/B-三次真实彩排.mp4`。
 
 演示顺序、讲解边界和通过标准见 `B_演示走查.md`。
 

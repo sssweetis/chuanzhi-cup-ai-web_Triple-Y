@@ -1,6 +1,6 @@
 # B 修改说明
 
-> 当前状态（2026-12-23 更新）：已完成工作台返工、独立日历专注视图、DAG 三场景级联、最小不可行子集诊断和 Petri 状态机视图。已通过 cpolar 真实后端完成三轮九次彩排、真实截图和 3 分 46 秒备份视频。
+> 当前状态（2026-12-25 更新）：已完成工作台返工、独立日历专注视图、DAG 三场景级联、最小不可行子集诊断和 Petri 状态机视图。已在 C 的正式公网页面完成真实 URL → 恢复主案例 → 三场景 → Petri 的最终 E2E，并生成 1083/1920 真实截图和 3 分 52 秒备份视频。
 
 ## 修改目标
 
@@ -20,7 +20,7 @@
 - `frontend/scripts/test-workbench-layout.mjs`：覆盖工作台、日历专注页、三场景级联、还原和 Petri 七档浏览器验收。
 - `frontend/tests/setup.js`、`frontend/vitest.config.js`：兼容 Node 26 下 jsdom 未初始化全局存储的问题。
 - `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
-- `frontend/docs/guosai/screenshots/`：21 张桌面、移动端、场景、Petri、多风格和日夜模式截图；常规页由 `npm run capture:workbench` 生成，真实场景图由 `npm run verify:live` 生成。
+- `frontend/docs/guosai/screenshots/`：23 张桌面、移动端、1083/1920 场景、Petri、多风格和日夜模式截图；常规页由 `npm run capture:workbench` 生成，真实场景图由 `npm run verify:live` 生成。
 
 原有 `InputPanel`、`Calendar`、`TaskList`、`CheckForm`、`ModeCard` 等组件未删除，保留后端联调后的复用入口。
 
@@ -77,7 +77,7 @@
 - `npm run test`：75/75 通过，覆盖真实 URL 结果返回主案例后无需刷新即可继续运行三场景和 Petri。
 - `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动；同时验证日历专注模式、三场景级联、MIS 诊断、还原和 Petri 视图。
 - `npm run build`：通过。
-- `npm run capture:workbench`：21 张截图重新生成，包含 DAG 场景级联诊断与 Petri 状态机视图。
+- `npm run capture:workbench`：21 张常规截图重新生成；真实联调另外生成 1083/1920 四张场景与 Petri 截图。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
 - 页面运行期间 Console 错误为 0。
 - 交互检查（本地 mock 演示环境走查结论，不等同真实后端联调通过）：
@@ -87,13 +87,15 @@
   - URL 输入 → 网页预览 → 读取按钮：通过。
   - 按住语音 → 松开转写 → 插入输入框：通过。
   - 待确认处理：2 项降为 1 项：通过。
-- `npm run verify:live`：通过，经 `http://127.0.0.1:5173` → cpolar 真实后端验证。
+- `npm run verify:live`：通过，在 C 的最新正式公网页面直接验证。
+  - 真实 `/api/analyze-url` 返回“2028年硕士研究生招生考试报名通知”、9 项材料和 7 个节点；材料表实际渲染 9 项，6 项核心材料全部存在。点击“试用考研案例”后无需刷新恢复 6 项材料、8 个 DAG 节点，真实接口与链接状态清除。
+  - 恢复后 8 个节点、三个现场场景均可用，选中节点恢复为 `n3`。
   - `/api/dag/check`：n4/n5/n6/n7/n8 均为 `scenario_state=blocked`；n5 `scenario_fault=true`，n4/n6/n7/n8 为 `false`。
   - `/api/dag/petri`：9 places、8 transitions、18 arcs。
   - 三轮彩排、每轮三个场景：9/9 通过。
   - 每次均 5 个级联节点为红色、诊断栏可见、无本地降级横幅、无横向溢出。
-  - 真实截图：`screenshots/20-dag-scenario-1920.png`、`screenshots/21-petri-view-1920.png`。
-  - 备份视频：`videos/B-三次真实彩排.mp4`，1920×1080、H.264、约 3 分 46 秒。
+  - 真实截图：`screenshots/20-dag-scenario-1920.png`、`screenshots/21-petri-view-1920.png`、`screenshots/22-dag-scenario-1083.png`、`screenshots/23-petri-view-1083.png`。
+  - 备份视频：`videos/B-三次真实彩排.mp4`，1920×1080、H.264、约 3 分 52 秒。
 - C 侧复核：正式 5173 已部署 `9fc9811`，8008 与 cpolar 正常；C 网络完成三场景和 Petri 走查，无降级横幅、控制台错误为 0。
 
 ## 真实联调结果与边界

@@ -458,6 +458,10 @@ def _attachment_fail(exc: AttachmentToolError) -> dict:
     return _fail(exc.message, code=exc.code, stage="attachment", retryable=exc.retryable)
 
 
+def _demo_thin_fallback_enabled() -> bool:
+    return (os.getenv("DEMO_ALLOW_THIN_FALLBACK") or "0").strip() == "1"
+
+
 def _is_acceptable_demo_matter(matter: dict) -> bool:
     """演示兜底：只要 Matter 是真实、非空、结构完整，就接受它。
 
@@ -567,7 +571,7 @@ def analyze_url(req: AnalyzeUrlRequest, request: Request):
             result = candidate_result
             break
 
-        if result is None and is_demo and best_mapped is not None and _is_acceptable_demo_matter(best_mapped):
+        if result is None and is_demo and _demo_thin_fallback_enabled() and best_mapped is not None and _is_acceptable_demo_matter(best_mapped):
             # 重试后仍达不到“丰富阈值”，但结果本身是真实、非空、结构完整的：
             # 接受它并写入缓存，避免现场演示被严格阈值卡死。
             matter = best_mapped

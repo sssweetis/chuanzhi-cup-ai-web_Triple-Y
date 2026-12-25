@@ -101,6 +101,35 @@ def main():
     results.append(check("analyze-url trace", bool(analyze_data.get("trace") or matter.get("workflow_trace"))))
     results.append(check("analyze-url dag", bool((matter.get("dag") or {}).get("nodes"))))
 
+    material_names = [
+        str(item.get("material_name") or item.get("name") or item.get("title") or "")
+        for item in (matter.get("materials") or [])
+        if isinstance(item, dict)
+    ]
+    material_text = " ".join(material_names)
+    required_materials = {
+        "registration_form": "\u8003\u7814\u62a5\u540d\u8868" in material_text,
+        "student_status_report": "\u5b66\u7c4d\u5728\u7ebf\u9a8c\u8bc1\u62a5\u544a" in material_text,
+        "id_front_back": "\u8eab\u4efd\u8bc1\u6b63\u53cd\u9762" in material_text,
+        "recent_photo": "\u8fd1\u671f" in material_text and "\u8bc1\u4ef6\u7167" in material_text,
+        "exam_site_confirmation_code": "\u62a5\u8003\u70b9\u786e\u8ba4\u7801" in material_text,
+        "integrity_commitment": "\u8003\u751f\u8bda\u4fe1\u627f\u8bfa\u4e66" in material_text,
+    }
+    demo_cache = (analyze_data.get("source_meta") or {}).get("demo_cache")
+    results.append(check(
+        "analyze-url material completeness",
+        len(material_names) >= 6 and all(required_materials.values()) and demo_cache != "thin_accepted",
+        {"count": len(material_names), "required": required_materials, "demo_cache": demo_cache},
+    ))
+
+    deadline = (matter.get("deadline") or {}).get("due_at")
+    title = str(matter.get("title") or "")
+    results.append(check(
+        "analyze-url demo date",
+        "2028" in title and deadline == "2027-12-08T17:00:00+08:00",
+        {"title": title, "due_at": deadline},
+    ))
+
     status, dag, _ = call("POST", base, "/api/dag/check",
                           {"matter": matter, "done_node_ids": []})
     dag_data = (dag or {}).get("data") or {}

@@ -64,6 +64,8 @@ const DAG_SCENARIOS = [
     reason: '工作证明缺失，无法证明工作地报考资格',
   },
 ]
+const DEFAULT_COPILOT_MESSAGE =
+  '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。'
 
 const MATERIAL_LABELS = {
   prepared: '已准备',
@@ -206,7 +208,7 @@ const ui = {
   calendarMonth: '',
   voiceState: 'idle',
   voiceNote: '',
-  copilotMessage: '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。',
+  copilotMessage: DEFAULT_COPILOT_MESSAGE,
   pending: new Set(BASE_CASE.pending.map((item) => item.id)),
   simulateGap: false,
   gapSnapshot: {},
@@ -412,6 +414,48 @@ function resetDagScenarioState() {
   ui.dagView = 'dag'
   ui.dagPetriData = null
   ui.dagPetriLoading = false
+}
+
+function loadKaoyanCase() {
+  clearTimeout(urlInputTimer)
+  ui.module = 'workspace'
+  ui.centerTab = 'overview'
+  ui.rightTab = 'trace'
+  ui.taskFilter = 'all'
+  ui.styleMenuOpen = false
+  ui.currentMatter = kaoyanMatterMock
+  ui.currentCase = applyPreparedOverrides(BASE_CASE)
+  ui.emptyResult = false
+  ui.userSelectedMaterialId = ''
+  ui.doneNodeIds = loadDoneNodeIds(kaoyanMatterMock.id, DEMO_DONE_NODE_IDS)
+  ui.selectedNode = BASE_CASE.nextAction.nodeId || BASE_CASE.dag.nodes[0]?.id || ''
+  ui.highlightedMaterial = ''
+  ui.highlightedAttachment = ''
+  ui.input = ''
+  ui.linkPreview = false
+  ui.urlPreviewData = null
+  ui.apiLive = false
+  ui.apiLoading = false
+  ui.apiError = ''
+  ui.analyzing = false
+  ui.analysisLabel = ''
+  ui.dagLoading = false
+  ui.dagNotice = ''
+  resetDagScenarioState()
+  ui.copilotLoading = false
+  ui.copilotMode = 'ready'
+  ui.copilotCitations = []
+  ui.copilotMessage = DEFAULT_COPILOT_MESSAGE
+  ui.pending = new Set(BASE_CASE.pending.map((item) => item.id))
+  ui.simulateGap = false
+  ui.gapSnapshot = {}
+  ui.calendarMonth = ''
+  ui.voiceState = 'idle'
+  ui.voiceNote = ''
+  applyLocalDoneNodeState()
+  ui.selectedNode = ui.currentCase.nextAction?.nodeId || BASE_CASE.nextAction.nodeId || ''
+  render()
+  showToast('已切换到考研主案例')
 }
 
 function scenarioAffectedIds(data = ui.dagDiagnostics) {
@@ -1810,12 +1854,7 @@ function bind() {
     }
   }
   rootRef.querySelectorAll('[data-load-case]').forEach((button) => {
-    button.onclick = () => {
-      ui.centerTab = 'overview'
-      ui.copilotMessage = '考研主案例已载入。当前建议先完成网上报名。'
-      render()
-      showToast('已切换到考研主案例')
-    }
+    button.onclick = loadKaoyanCase
   })
   rootRef.querySelectorAll('[data-demo-url]').forEach((button) => {
     button.onclick = () => {

@@ -12,6 +12,14 @@ const videoPath = join(videoRoot, 'B-三次真实彩排.mp4')
 const matterPath = join(process.cwd(), 'src/fixtures/kaoyanMatterMock.json')
 const debugPort = 9352
 const scenarios = ['residence_permit', 'social_security', 'work_proof']
+const coreMaterialNames = [
+  '考研报名表',
+  '学籍在线验证报告',
+  '身份证正反面',
+  '近期免冠证件照',
+  '报考点确认码',
+  '考生诚信承诺书',
+]
 const chromeCandidates = [
   process.env.CHROME_PATH,
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -188,6 +196,16 @@ async function click(selector) {
   if (!clicked) throw new Error(`Element not found: ${selector}`)
 }
 
+async function clickUntil(selector, expression, timeoutMs = 30_000) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    await click(selector)
+    await sleep(300)
+    if (await evaluate(`Boolean(${expression})`)) return
+  }
+  throw new Error(`Timed out clicking ${selector} until: ${expression}`)
+}
+
 async function waitFor(expression, timeoutMs = 30_000) {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
@@ -249,9 +267,116 @@ try {
   await sleep(900)
   await evaluate(`sessionStorage.setItem('triple-y-splash-seen','1')`)
   await send('Page.navigate', { url: `${frontendUrl}/` })
-  await sleep(850)
-  await click('[data-center-tab="dag"]')
-  await waitFor(`document.querySelector('[data-dag-scenario="residence_permit"]')`)
+  await waitFor(`document.querySelector('[data-demo-url]')`, 60_000)
+
+  await click('[data-demo-url]')
+  await waitFor(`document.querySelector('[data-read-url]')`, 30_000)
+  await sleep(1800)
+  await click('[data-read-url]')
+  try {
+    await waitFor(
+      `document.querySelector('.wb-case-title h2')?.textContent.includes('2028年硕士研究生招生考试报名通知') && document.querySelector('.wb-demo-label')?.textContent.includes('实时接口')`,
+      45_000,
+    )
+  } catch {
+    const debugState = await evaluate(`(() => ({
+      title: document.querySelector('.wb-case-title h2')?.textContent || '',
+      demoLabel: document.querySelector('.wb-demo-label')?.textContent || '',
+      apiError: document.querySelector('.wb-api-error')?.textContent || '',
+      analysis: document.querySelector('.wb-analysis-progress')?.textContent || '',
+      input: document.querySelector('#wbInput')?.value || '',
+      linkPreview: Boolean(document.querySelector('.wb-link-preview')),
+      readButton: Boolean(document.querySelector('[data-read-url]'))
+    }))()`)
+    await screenshot('debug-real-url-failed.png')
+    throw new Error(`Real URL page state did not settle: ${JSON.stringify(debugState)}`)
+  }
+  await click('[data-center-tab="materials"]')
+  await waitFor(`document.querySelectorAll('.wb-material-table tbody tr').length > 0`)
+  const realMaterialMetrics = await evaluate(`(() => {
+    const rows = [...document.querySelectorAll('.wb-material-table tbody tr')]
+    return {
+      materialRows: rows.length,
+      materialText: rows.map((row) => row.textContent || ''),
+      tabCount: document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() || ''
+    }
+  })()`)
+  const missingCoreMaterials = coreMaterialNames.filter(
+    (name) => !realMaterialMetrics.materialText.some((text) => text.includes(name)),
+  )
+  if (missingCoreMaterials.length) {
+    throw new Error(`Real URL material table is missing core materials: ${missingCoreMaterials.join('、')}`)
+  }
+  await clickUntil(
+    '[data-center-tab="dag"]',
+    `document.querySelector('[data-dag-scenario="residence_permit"]')`,
+  )
+  const realUrlMetrics = await evaluate(`(() => ({
+    title: document.querySelector('.wb-case-title h2')?.textContent || '',
+    materialCount: document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() || '',
+    dagNodeCount: document.querySelectorAll('.wb-dag-node').length,
+    unsupportedCount: document.querySelectorAll('.wb-dag-scenario.is-unsupported').length,
+    apiLive: document.querySelector('.wb-demo-label')?.textContent.includes('实时接口') || false,
+    materialRows: ${realMaterialMetrics.materialRows},
+    coreMaterialCount: ${coreMaterialNames.length}
+  }))()`)
+  if (
+    !realUrlMetrics.title.includes('2028年硕士研究生招生考试报名通知') ||
+    !realUrlMetrics.apiLive
+  ) {
+    throw new Error(`Real URL analysis did not produce the expected notice: ${JSON.stringify(realUrlMetrics)}`)
+  }
+
+  await click('.wb-composer [data-load-case]')
+  await waitFor(
+    `document.querySelector('.wb-case-title h2')?.textContent === '2028年硕士研究生招生考试报名资格与报考点材料核对' && document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() === '6'`,
+    30_000,
+  )
+  const resetMetrics = await evaluate(`(() => ({
+    title: document.querySelector('.wb-case-title h2')?.textContent || '',
+    materialCount: document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() || '',
+    input: document.querySelector('#wbInput')?.value || '',
+    linkPreview: Boolean(document.querySelector('.wb-link-preview')),
+    apiLive: document.querySelector('.wb-demo-label')?.textContent.includes('实时接口') || false,
+    rightTab: document.querySelector('[data-right-tab="trace"]')?.classList.contains('is-active') || false
+  }))()`)
+  if (
+    resetMetrics.title !== '2028年硕士研究生招生考试报名资格与报考点材料核对' ||
+    resetMetrics.materialCount !== '6' ||
+    resetMetrics.input !== '' ||
+    resetMetrics.linkPreview ||
+    resetMetrics.apiLive ||
+    !resetMetrics.rightTab
+  ) {
+    throw new Error(`Reset to Kaoyan case failed: ${JSON.stringify(resetMetrics)}`)
+  }
+
+  await clickUntil(
+    '[data-center-tab="dag"]',
+    `document.querySelector('[data-dag-scenario="residence_permit"]')`,
+  )
+  const defaultCaseMetrics = await evaluate(`(() => ({
+    dagNodeCount: document.querySelectorAll('.wb-dag-node').length,
+    unsupportedCount: document.querySelectorAll('.wb-dag-scenario.is-unsupported').length,
+    selectedNode: document.querySelector('.wb-dag-node.is-selected')?.dataset.node || ''
+  }))()`)
+  if (
+    defaultCaseMetrics.dagNodeCount !== 8 ||
+    defaultCaseMetrics.unsupportedCount !== 0 ||
+    defaultCaseMetrics.selectedNode !== 'n3'
+  ) {
+    throw new Error(`Default Kaoyan DAG was not restored: ${JSON.stringify(defaultCaseMetrics)}`)
+  }
+  report.url_reset = {
+    real_url: {
+      ...realUrlMetrics,
+      material_rows: realMaterialMetrics.materialRows,
+      tab_count: realMaterialMetrics.tabCount,
+      core_materials_present: coreMaterialNames,
+    },
+    restored_case: resetMetrics,
+    restored_dag: defaultCaseMetrics,
+  }
 
   for (let round = 1; round <= 3; round += 1) {
     for (const scenario of scenarios) {
@@ -308,6 +433,67 @@ try {
     }
   }
 
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1083,
+    height: 829,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  await sleep(250)
+  await click('[data-dag-scenario="residence_permit"]')
+  await waitFor(
+    `document.querySelector('.wb-dag-diagnostic.is-alert') && document.querySelectorAll('.wb-dag-node.is-cascade').length === 5`,
+  )
+  await sleep(1500)
+  const compactMetrics = await evaluate(`(() => ({
+    width: innerWidth,
+    height: innerHeight,
+    cascade: document.querySelectorAll('.wb-dag-node.is-cascade').length,
+    red: document.querySelectorAll('.wb-dag-node.is-cascade.wb-status-missing').length,
+    fallback: document.querySelector('.wb-inline-notice')?.textContent.includes('后端场景接口暂不可用') || false,
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  }))()`)
+  if (
+    compactMetrics.width !== 1083 ||
+    compactMetrics.cascade !== 5 ||
+    compactMetrics.red !== 5 ||
+    compactMetrics.fallback ||
+    compactMetrics.overflow !== 0
+  ) {
+    throw new Error(`1083 scenario check failed: ${JSON.stringify(compactMetrics)}`)
+  }
+  await screenshot('22-dag-scenario-1083.png')
+  report.screenshots.push('22-dag-scenario-1083.png')
+
+  await click('[data-dag-view="petri"]')
+  await waitFor(`document.querySelector('.wb-petri')`)
+  await sleep(1200)
+  const compactPetriMetrics = await evaluate(`(() => ({
+    width: innerWidth,
+    height: innerHeight,
+    transitions: document.querySelectorAll('.wb-petri-transition').length,
+    tokens: document.querySelectorAll('.wb-petri-place.has-token').length,
+    fallback: document.querySelector('.wb-inline-notice')?.textContent.includes('Petri 接口暂不可用') || false,
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  }))()`)
+  if (
+    compactPetriMetrics.transitions !== 8 ||
+    compactPetriMetrics.tokens < 1 ||
+    compactPetriMetrics.fallback ||
+    compactPetriMetrics.overflow !== 0
+  ) {
+    throw new Error(`1083 Petri check failed: ${JSON.stringify(compactPetriMetrics)}`)
+  }
+  await screenshot('23-petri-view-1083.png')
+  report.screenshots.push('23-petri-view-1083.png')
+  report.compact_view = {
+    scenario: compactMetrics,
+    petri: compactPetriMetrics,
+  }
+  await click('[data-dag-view="dag"]')
+  await click('[data-restore-dag-scenario]')
+  await waitFor(`document.querySelectorAll('.wb-dag-node.is-cascade').length === 0`)
+
   await send('Page.stopScreencast')
   await sleep(300)
   const frameRoot = await mkdtemp(join(tmpdir(), 'national-live-frames-'))
@@ -320,7 +506,7 @@ try {
       [
         '-y',
         '-framerate',
-        '5',
+        '4',
         '-i',
         join(frameRoot, 'frame-%05d.jpg'),
         '-c:v',

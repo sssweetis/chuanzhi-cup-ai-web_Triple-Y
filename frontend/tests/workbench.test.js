@@ -446,6 +446,207 @@ describe('national workbench', () => {
     expect(host.querySelectorAll('.wb-dag-edge').length).toBe(4)
   })
 
+  it('restores the default Kaoyan case after live URL analysis and keeps scenarios usable', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { host, api } = await mountWorkbench()
+    const realMatter = {
+      ...kaoyanMatterMock,
+      id: 'real-url-three-material-five-node',
+      title: '2028年硕士研究生招生考试报名通知',
+      materials: kaoyanMatterMock.materials.slice(0, 3),
+      attachments: [],
+      step_list: [],
+      todo_list: [],
+      sources: [],
+      dag: {
+        nodes: ['确认报考点', '网上报名', '提交材料', '网上确认', '复试安排'].map(
+          (title, index) => ({
+            node_id: `node_${index + 1}`,
+            title,
+            status: index === 0 ? 'done' : 'blocked',
+            required: true,
+            dependencies: index ? [{ node_id: `node_${index}` }] : [],
+          }),
+        ),
+        edges: Array.from({ length: 4 }, (_, index) => ({
+          from: `node_${index + 1}`,
+          to: `node_${index + 2}`,
+        })),
+      },
+    }
+    const realCase = adaptNationalMatter(realMatter)
+    api.loadUrlMatter.mockResolvedValue({
+      matter: realMatter,
+      raw: realMatter,
+      caseData: realCase,
+    })
+    api.loadDag.mockResolvedValue({
+      is_valid: false,
+      nodes: [],
+      edges: [],
+      violations: [],
+      next_action: null,
+      uiNodes: realCase.dag.nodes,
+      uiEdges: realCase.dag.edges,
+    })
+
+    const input = host.querySelector('#wbInput')
+    input.value = 'https://example.com/club-test'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await tick(380)
+    host.querySelector('[data-read-url]')?.click()
+    await tick(40)
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+
+    expect(host.querySelector('.wb-case-title h2')?.textContent).toContain(
+      '2028年硕士研究生招生考试报名通知',
+    )
+    expect(host.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim()).toBe(
+      '3',
+    )
+    expect(host.querySelectorAll('.wb-dag-node').length).toBe(5)
+    expect(host.querySelector('[data-dag-scenario="residence_permit"]')?.classList.contains('is-unsupported')).toBe(
+      true,
+    )
+
+    const base = adaptNationalMatter(kaoyanMatterMock).dag
+    const doneNodeIds = ['n1', 'n2', 'n3']
+    const affectedIds = ['n4', 'n5', 'n6', 'n7', 'n8']
+    api.loadDagScenario.mockResolvedValue({
+      is_valid: false,
+      nodes: [],
+      edges: [],
+      violations: [],
+      next_action: {
+        node_id: 'n5',
+        title: '先补齐居住证资格材料',
+        reason: '居住证年限不足',
+      },
+      uiNodes: base.nodes.map((node) => {
+        if (!affectedIds.includes(node.id)) return node
+        return {
+          ...node,
+          status: 'blocked',
+          rawStatus: 'blocked',
+          scenarioState: 'blocked',
+          scenarioFault: node.id === 'n5',
+          scenarioReason: node.id === 'n5' ? '居住证年限不足' : '上游资格材料被阻断',
+        }
+      }),
+      uiEdges: base.edges,
+      infeasible_subset: [
+        {
+          node_id: 'n5',
+          title: '居住证/工作证明/社保记录',
+          kind: 'blocked',
+          reason: '居住证年限不足',
+        },
+      ],
+      affected_paths: [
+        {
+          from: 'n5',
+          to: 'n4',
+          path: ['n5', 'n4'],
+          titles: ['居住证/工作证明/社保记录', '网上确认'],
+          rule: 'dependency_closure',
+        },
+        {
+          from: 'n5',
+          to: 'n8',
+          path: ['n5', 'n4', 'n6', 'n7', 'n8'],
+          titles: [
+            '居住证/工作证明/社保记录',
+            '网上确认',
+            '下载准考证',
+            '复试政审表盖章',
+            '档案转递',
+          ],
+          rule: 'dependency_closure',
+        },
+      ],
+      explanation: '居住证年限不足导致网上确认、准考证与后续节点不可行。',
+      scenario: {
+        id: 'residence_permit',
+        label: '居住证年限不足',
+        fault_id: 'n5',
+      },
+    })
+    api.loadDagPetri.mockResolvedValue({
+      places: [
+        { id: 'p_start', label: '开始', tokens: 1 },
+        ...base.nodes.map((node) => ({
+          id: `p_${node.id}_done`,
+          label: `${node.title} 已完成`,
+          tokens: doneNodeIds.includes(node.id) ? 1 : 0,
+        })),
+      ],
+      transitions: base.nodes.map((node) => ({
+        id: `t_${node.id}`,
+        label: node.title,
+        inputs: [],
+        outputs: [`p_${node.id}_done`],
+        required: node.required,
+        status: affectedIds.includes(node.id)
+          ? 'blocked'
+          : doneNodeIds.includes(node.id)
+            ? 'done'
+            : 'ready',
+      })),
+      arcs: [
+        { from: 'p_start', to: 't_n1' },
+        { from: 't_n1', to: 'p_n1_done' },
+      ],
+      marking: {
+        p_start: 1,
+        p_n1_done: 1,
+        p_n2_done: 1,
+        p_n3_done: 1,
+      },
+    })
+
+    host.querySelector('.wb-composer [data-load-case]')?.click()
+    await tick()
+
+    expect(host.querySelector('.wb-case-title h2')?.textContent).toBe(
+      '2028年硕士研究生招生考试报名资格与报考点材料核对',
+    )
+    expect(host.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim()).toBe(
+      '6',
+    )
+    expect(host.querySelector('.wb-summary-metrics b')?.textContent.trim()).toBe('2 / 6')
+    expect(host.querySelector('#wbInput')?.value).toBe('')
+    expect(host.querySelector('.wb-link-preview')).toBeNull()
+    expect(host.querySelector('.wb-demo-label')?.textContent).toContain('考研主案例')
+    expect(host.querySelector('.wb-demo-label')?.textContent).not.toContain('实时接口')
+    expect(host.querySelector('[data-right-tab="trace"]')?.classList.contains('is-active')).toBe(true)
+
+    host.querySelector('[data-center-tab="dag"]')?.click()
+    await tick()
+    expect(host.querySelectorAll('.wb-dag-node').length).toBe(8)
+    expect(host.querySelector('.wb-dag-node.is-selected')?.dataset.node).toBe('n3')
+    expect(host.querySelector('[data-dag-scenario="residence_permit"]')?.classList.contains('is-unsupported')).toBe(
+      false,
+    )
+
+    host.querySelector('[data-dag-scenario="residence_permit"]')?.click()
+    await tick(30)
+    expect(host.querySelectorAll('.wb-dag-node.is-cascade.wb-status-missing').length).toBe(5)
+    expect(host.querySelector('.wb-dag-diagnostic.is-alert')?.textContent).toContain('最小不可行子集')
+    expect(host.querySelector('.wb-inline-notice')?.textContent || '').not.toContain(
+      '后端场景接口暂不可用',
+    )
+
+    host.querySelector('[data-dag-view="petri"]')?.click()
+    await tick(30)
+    expect(host.querySelectorAll('.wb-petri-transition').length).toBe(8)
+    expect(host.querySelectorAll('.wb-petri-place.has-token').length).toBe(4)
+    expect(host.querySelector('.wb-inline-notice')?.textContent || '').not.toContain(
+      'Petri 接口暂不可用',
+    )
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+
   it('switches to the Petri status-machine view', async () => {
     const { host, api } = await mountWorkbench()
     api.loadDagPetri.mockResolvedValue({

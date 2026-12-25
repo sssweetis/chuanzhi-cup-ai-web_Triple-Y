@@ -20,7 +20,7 @@
 - `frontend/scripts/test-workbench-layout.mjs`：覆盖工作台、日历专注页、三场景级联、还原和 Petri 七档浏览器验收。
 - `frontend/tests/setup.js`、`frontend/vitest.config.js`：兼容 Node 26 下 jsdom 未初始化全局存储的问题。
 - `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
-- `frontend/docs/guosai/screenshots/`：21 张桌面、移动端、场景、Petri、多风格和日夜模式截图，可由 `npm run capture:workbench` 重新生成。
+- `frontend/docs/guosai/screenshots/`：21 张桌面、移动端、场景、Petri、多风格和日夜模式截图；常规页由 `npm run capture:workbench` 生成，真实场景图由 `npm run verify:live` 生成。
 
 原有 `InputPanel`、`Calendar`、`TaskList`、`CheckForm`、`ModeCard` 等组件未删除，保留后端联调后的复用入口。
 
@@ -65,6 +65,7 @@
 - 初始 mock 的 10-25 历史节点置为已完成，避免默认出现“时序约束 2 个”。
 - 工作台默认案例已切换为 A 提供的 `kaoyanMatterMock`，保留原手写 mock 作为兜底。
 - 主案例已与 A 的 `7f3f50c` 统一为“2028年硕士研究生招生考试报名资格与报考点材料核对”，主截止 `2027-12-08 17:00`，节点日期同步到 2027-10-25、2027-11-01、2027-12-08、2027-12-15。
+- “试用考研案例”与进行中事项卡片会完整恢复默认主案例：清除真实解析结果、链接预览、场景与 Petri 状态，恢复 6 项材料、8 个流程节点、2/6 已准备和默认 Copilot，同时保留按 matter id 记录的已准备/已完成状态。
 - Vite proxy 支持 `VITE_PROXY_TARGET` 临时覆盖，默认目标仍为 C 的局域网站点。
 - URL 预览兼容 C 契约的 POST 和 A 分支当前的 GET 两种方法。
 - 384px 单列布局和三档桌面布局。
@@ -73,7 +74,7 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：74/74 通过，新增下游红色断言、真实 5 节点案例防误用、DAG 场景接口、诊断字段、Petri 映射、场景还原与视图切换测试。
+- `npm run test`：75/75 通过，覆盖真实 URL 结果返回主案例后无需刷新即可继续运行三场景和 Petri。
 - `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动；同时验证日历专注模式、三场景级联、MIS 诊断、还原和 Petri 视图。
 - `npm run build`：通过。
 - `npm run capture:workbench`：21 张截图重新生成，包含 DAG 场景级联诊断与 Petri 状态机视图。

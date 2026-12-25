@@ -148,6 +148,16 @@ class DagRuleTests(unittest.TestCase):
         result = check_dag(m2, all_required_ids(m), now=datetime(2027, 12, 1, tzinfo=timezone.utc))
         self.assertIn("node_coverage", [v["rule"] for v in result["violations"]])
 
+    def test_demo_notice_keeps_full_kaoyan_materials(self):
+        """真实 /api/analyze-url 的源页必须列出完整主案例材料，避免缓存重新生成后退化成 3 项。"""
+        html = (HERE / "demo_notice_kaoyan.html").read_text(encoding="utf-8")
+        self.assertIn("2028年硕士研究生招生考试报名通知", html)
+        self.assertIn("2027年12月8日17:00", html)
+        for material in ("考研报名表", "学籍在线验证报告", "身份证正反面", "近期证件照", "报考点确认码", "考生诚信承诺书"):
+            self.assertIn(material, html)
+        for step in ("确定报考点", "网上报名", "学籍学历校验", "网上确认", "下载准考证", "复试政审表盖章", "档案转递"):
+            self.assertIn(step, html)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

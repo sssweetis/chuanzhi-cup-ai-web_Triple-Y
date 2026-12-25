@@ -308,6 +308,67 @@ try {
     }
   }
 
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1083,
+    height: 829,
+    deviceScaleFactor: 1,
+    mobile: false,
+  })
+  await sleep(250)
+  await click('[data-dag-scenario="residence_permit"]')
+  await waitFor(
+    `document.querySelector('.wb-dag-diagnostic.is-alert') && document.querySelectorAll('.wb-dag-node.is-cascade').length === 5`,
+  )
+  await sleep(1500)
+  const compactMetrics = await evaluate(`(() => ({
+    width: innerWidth,
+    height: innerHeight,
+    cascade: document.querySelectorAll('.wb-dag-node.is-cascade').length,
+    red: document.querySelectorAll('.wb-dag-node.is-cascade.wb-status-missing').length,
+    fallback: document.querySelector('.wb-inline-notice')?.textContent.includes('后端场景接口暂不可用') || false,
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  }))()`)
+  if (
+    compactMetrics.width !== 1083 ||
+    compactMetrics.cascade !== 5 ||
+    compactMetrics.red !== 5 ||
+    compactMetrics.fallback ||
+    compactMetrics.overflow !== 0
+  ) {
+    throw new Error(`1083 scenario check failed: ${JSON.stringify(compactMetrics)}`)
+  }
+  await screenshot('22-dag-scenario-1083.png')
+  report.screenshots.push('22-dag-scenario-1083.png')
+
+  await click('[data-dag-view="petri"]')
+  await waitFor(`document.querySelector('.wb-petri')`)
+  await sleep(1200)
+  const compactPetriMetrics = await evaluate(`(() => ({
+    width: innerWidth,
+    height: innerHeight,
+    transitions: document.querySelectorAll('.wb-petri-transition').length,
+    tokens: document.querySelectorAll('.wb-petri-place.has-token').length,
+    fallback: document.querySelector('.wb-inline-notice')?.textContent.includes('Petri 接口暂不可用') || false,
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth
+  }))()`)
+  if (
+    compactPetriMetrics.transitions !== 8 ||
+    compactPetriMetrics.tokens < 1 ||
+    compactPetriMetrics.fallback ||
+    compactPetriMetrics.overflow !== 0
+  ) {
+    throw new Error(`1083 Petri check failed: ${JSON.stringify(compactPetriMetrics)}`)
+  }
+  await screenshot('23-petri-view-1083.png')
+  report.screenshots.push('23-petri-view-1083.png')
+  report.compact_view = {
+    scenario: compactMetrics,
+    petri: compactPetriMetrics,
+  }
+  await click('[data-dag-view="dag"]')
+  await click('[data-restore-dag-scenario]')
+  await waitFor(`document.querySelectorAll('.wb-dag-node.is-cascade').length === 0`)
+
   await send('Page.stopScreencast')
   await sleep(300)
   const frameRoot = await mkdtemp(join(tmpdir(), 'national-live-frames-'))

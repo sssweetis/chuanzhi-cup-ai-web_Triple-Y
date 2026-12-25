@@ -1,6 +1,6 @@
 {
-  "started_at": "2026-12-23T15:16:10.152Z",
-  "frontend_url": "http://127.0.0.1:5173",
+  "started_at": "2026-12-25T14:36:11.970Z",
+  "frontend_url": "https://1732ff14.r22.cpolar.top",
   "api_via_frontend_proxy": true,
   "matter": {
     "title": "2028年硕士研究生招生考试报名资格与报考点材料核对",
@@ -142,10 +142,52 @@
   ],
   "screenshots": [
     "20-dag-scenario-1920.png",
-    "21-petri-view-1920.png"
+    "21-petri-view-1920.png",
+    "22-dag-scenario-1083.png",
+    "23-petri-view-1083.png"
   ],
   "console_errors": [],
+  "url_reset": {
+    "real_url": {
+      "title": "2028年硕士研究生招生考试报名通知",
+      "materialCount": "9",
+      "dagNodeCount": 7,
+      "unsupportedCount": 0,
+      "apiLive": true
+    },
+    "restored_case": {
+      "title": "2028年硕士研究生招生考试报名资格与报考点材料核对",
+      "materialCount": "6",
+      "input": "",
+      "linkPreview": false,
+      "apiLive": false,
+      "rightTab": true
+    },
+    "restored_dag": {
+      "dagNodeCount": 8,
+      "unsupportedCount": 0,
+      "selectedNode": "n3"
+    }
+  },
+  "compact_view": {
+    "scenario": {
+      "width": 1083,
+      "height": 829,
+      "cascade": 5,
+      "red": 5,
+      "fallback": false,
+      "overflow": 0
+    },
+    "petri": {
+      "width": 1083,
+      "height": 829,
+      "transitions": 8,
+      "tokens": 4,
+      "fallback": false,
+      "overflow": 0
+    }
+  },
   "video": "videos/B-三次真实彩排.mp4",
-  "completed_at": "2026-12-23T15:17:19.000Z",
+  "completed_at": "2026-12-25T14:37:53.729Z",
   "status": "passed"
 }

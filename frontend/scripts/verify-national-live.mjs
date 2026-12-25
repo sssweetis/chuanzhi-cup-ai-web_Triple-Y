@@ -188,6 +188,16 @@ async function click(selector) {
   if (!clicked) throw new Error(`Element not found: ${selector}`)
 }
 
+async function clickUntil(selector, expression, timeoutMs = 30_000) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    await click(selector)
+    await sleep(300)
+    if (await evaluate(`Boolean(${expression})`)) return
+  }
+  throw new Error(`Timed out clicking ${selector} until: ${expression}`)
+}
+
 async function waitFor(expression, timeoutMs = 30_000) {
   const started = Date.now()
   while (Date.now() - started < timeoutMs) {
@@ -249,9 +259,93 @@ try {
   await sleep(900)
   await evaluate(`sessionStorage.setItem('triple-y-splash-seen','1')`)
   await send('Page.navigate', { url: `${frontendUrl}/` })
-  await sleep(850)
-  await click('[data-center-tab="dag"]')
-  await waitFor(`document.querySelector('[data-dag-scenario="residence_permit"]')`)
+  await waitFor(`document.querySelector('[data-demo-url]')`, 60_000)
+
+  await click('[data-demo-url]')
+  await waitFor(`document.querySelector('[data-read-url]')`, 30_000)
+  await sleep(1800)
+  await click('[data-read-url]')
+  try {
+    await waitFor(
+      `document.querySelector('.wb-case-title h2')?.textContent.includes('2028年硕士研究生招生考试报名通知') && document.querySelector('.wb-demo-label')?.textContent.includes('实时接口')`,
+      45_000,
+    )
+  } catch {
+    const debugState = await evaluate(`(() => ({
+      title: document.querySelector('.wb-case-title h2')?.textContent || '',
+      demoLabel: document.querySelector('.wb-demo-label')?.textContent || '',
+      apiError: document.querySelector('.wb-api-error')?.textContent || '',
+      analysis: document.querySelector('.wb-analysis-progress')?.textContent || '',
+      input: document.querySelector('#wbInput')?.value || '',
+      linkPreview: Boolean(document.querySelector('.wb-link-preview')),
+      readButton: Boolean(document.querySelector('[data-read-url]'))
+    }))()`)
+    await screenshot('debug-real-url-failed.png')
+    throw new Error(`Real URL page state did not settle: ${JSON.stringify(debugState)}`)
+  }
+  await clickUntil(
+    '[data-center-tab="dag"]',
+    `document.querySelector('[data-dag-scenario="residence_permit"]')`,
+  )
+  const realUrlMetrics = await evaluate(`(() => ({
+    title: document.querySelector('.wb-case-title h2')?.textContent || '',
+    materialCount: document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() || '',
+    dagNodeCount: document.querySelectorAll('.wb-dag-node').length,
+    unsupportedCount: document.querySelectorAll('.wb-dag-scenario.is-unsupported').length,
+    apiLive: document.querySelector('.wb-demo-label')?.textContent.includes('实时接口') || false
+  }))()`)
+  if (
+    !realUrlMetrics.title.includes('2028年硕士研究生招生考试报名通知') ||
+    !realUrlMetrics.apiLive
+  ) {
+    throw new Error(`Real URL analysis did not produce the expected notice: ${JSON.stringify(realUrlMetrics)}`)
+  }
+
+  await click('.wb-composer [data-load-case]')
+  await waitFor(
+    `document.querySelector('.wb-case-title h2')?.textContent === '2028年硕士研究生招生考试报名资格与报考点材料核对' && document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() === '6'`,
+    30_000,
+  )
+  const resetMetrics = await evaluate(`(() => ({
+    title: document.querySelector('.wb-case-title h2')?.textContent || '',
+    materialCount: document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() || '',
+    input: document.querySelector('#wbInput')?.value || '',
+    linkPreview: Boolean(document.querySelector('.wb-link-preview')),
+    apiLive: document.querySelector('.wb-demo-label')?.textContent.includes('实时接口') || false,
+    rightTab: document.querySelector('[data-right-tab="trace"]')?.classList.contains('is-active') || false
+  }))()`)
+  if (
+    resetMetrics.title !== '2028年硕士研究生招生考试报名资格与报考点材料核对' ||
+    resetMetrics.materialCount !== '6' ||
+    resetMetrics.input !== '' ||
+    resetMetrics.linkPreview ||
+    resetMetrics.apiLive ||
+    !resetMetrics.rightTab
+  ) {
+    throw new Error(`Reset to Kaoyan case failed: ${JSON.stringify(resetMetrics)}`)
+  }
+
+  await clickUntil(
+    '[data-center-tab="dag"]',
+    `document.querySelector('[data-dag-scenario="residence_permit"]')`,
+  )
+  const defaultCaseMetrics = await evaluate(`(() => ({
+    dagNodeCount: document.querySelectorAll('.wb-dag-node').length,
+    unsupportedCount: document.querySelectorAll('.wb-dag-scenario.is-unsupported').length,
+    selectedNode: document.querySelector('.wb-dag-node.is-selected')?.dataset.node || ''
+  }))()`)
+  if (
+    defaultCaseMetrics.dagNodeCount !== 8 ||
+    defaultCaseMetrics.unsupportedCount !== 0 ||
+    defaultCaseMetrics.selectedNode !== 'n3'
+  ) {
+    throw new Error(`Default Kaoyan DAG was not restored: ${JSON.stringify(defaultCaseMetrics)}`)
+  }
+  report.url_reset = {
+    real_url: realUrlMetrics,
+    restored_case: resetMetrics,
+    restored_dag: defaultCaseMetrics,
+  }
 
   for (let round = 1; round <= 3; round += 1) {
     for (const scenario of scenarios) {
@@ -381,7 +475,7 @@ try {
       [
         '-y',
         '-framerate',
-        '5',
+        '4',
         '-i',
         join(frameRoot, 'frame-%05d.jpg'),
         '-c:v',

@@ -1,6 +1,6 @@
 # 国赛版工作台 UI 说明
 
-> 当前状态（2026-12-25 更新）：已在 C 的正式公网页面完成真实 `/api/analyze-url` → 点击“试用考研案例”恢复默认案例 → 三场景 → Petri 的最终 E2E。恢复后为 6 项材料、8 个流程节点，随后三轮九次彩排全部通过；无降级横幅、无控制台错误。
+> 当前状态（2026-12-25 更新）：国赛工作台与省赛高级工具已合流。顶部“高级工具”抽屉接入材料追问、通知对比、导出清单和日期核对，四组真实接口已在本地 5173 + cpolar 后端通过。
 
 ## 设计方向
 
@@ -136,8 +136,14 @@
 21. ![Petri 状态机视图](screenshots/21-petri-view-1920.png)
 22. ![1083 DAG 场景级联与诊断](screenshots/22-dag-scenario-1083.png)
 23. ![1083 Petri 状态机视图](screenshots/23-petri-view-1083.png)
+24. ![高级工具：材料追问](screenshots/24-advanced-ask-1920.png)
+25. ![高级工具：通知对比](screenshots/25-advanced-compare-1920.png)
+26. ![高级工具：导出清单](screenshots/26-advanced-export-1920.png)
+27. ![高级工具：日期核对](screenshots/27-advanced-date-1920.png)
 
 前 19 张截图由 `npm run build && npm run capture:workbench` 生成；20–23 由 `npm run verify:live` 在 C 的正式公网页面上重拍，无本地降级横幅。真实 URL 恢复记录、三轮彩排和 1920×1080、约 3 分 52 秒的视频见 `B_真实联调报告.json` 与 `videos/B-三次真实彩排.mp4`。
+
+24–27 由 `npm run verify:provincial` 使用真实上传、追问、对比、保存导出和日期核对接口生成，对应记录见 `B_省赛工具真实联调报告.json`。
 
 演示顺序、讲解边界和通过标准见 `B_演示走查.md`。
 

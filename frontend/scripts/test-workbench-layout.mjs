@@ -266,6 +266,48 @@ for (const [width, height] of viewports) {
       await sleep(220)
     }
   }
+  await evaluate(`document.querySelector('[data-open-tools]')?.click()`)
+  await sleep(420)
+  const toolTabs = []
+  for (const [tabId, contentSelector] of [
+    ['ask', '.wb-tool-form'],
+    ['compare', '.wb-compare-inputs'],
+    ['export', '.wb-export-actions'],
+    ['date', '.wb-date-form'],
+  ]) {
+    await evaluate(`document.querySelector('[data-tools-tab="${tabId}"]')?.click()`)
+    await sleep(100)
+    toolTabs.push(
+      await evaluate(`(() => {
+        const drawer = document.querySelector('.wb-tools-drawer')
+        return {
+          id: '${tabId}',
+          active: document.querySelector('[data-tools-tab="${tabId}"]')?.classList.contains('is-active') || false,
+          contentVisible: Boolean(document.querySelector('${contentSelector}')),
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          drawerOverflow: drawer ? drawer.scrollWidth - drawer.clientWidth : 999
+        }
+      })()`),
+    )
+  }
+  const toolDrawerMetrics = await evaluate(`(() => {
+    const drawer = document.querySelector('.wb-tools-drawer')?.getBoundingClientRect()
+    return {
+      tabCount: document.querySelectorAll('[data-tools-tab]').length,
+      left: drawer ? Math.round(drawer.left) : -1,
+      right: drawer ? Math.round(drawer.right) : 99999,
+      height: drawer ? Math.round(drawer.height) : 0,
+      viewportWidth: innerWidth,
+      viewportHeight: innerHeight
+    }
+  })()`)
+  await evaluate(
+    `document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+  )
+  await sleep(80)
+  toolDrawerMetrics.closed = await evaluate(`!document.querySelector('.wb-tools-drawer')`)
+  toolDrawerMetrics.tabs = toolTabs
+  metrics.tools = toolDrawerMetrics
   metrics.scenario = scenarioMetrics
   metrics.petri = petriMetrics
   results.push(metrics)
@@ -305,7 +347,15 @@ const failed = results.some(
     !item.petri.svgVisible ||
     item.petri.transitionCount < 8 ||
     item.petri.tokenCount < 1 ||
-    item.petri.overflowX !== 0,
+    item.petri.overflowX !== 0 ||
+    item.tools.tabCount !== 4 ||
+    item.tools.left < 0 ||
+    item.tools.right > item.tools.viewportWidth + 1 ||
+    item.tools.height !== item.tools.viewportHeight ||
+    !item.tools.closed ||
+    item.tools.tabs.some(
+      (tab) => !tab.active || !tab.contentVisible || tab.overflow !== 0 || tab.drawerOverflow !== 0,
+    ),
 )
 
 console.log(JSON.stringify({ results, consoleErrors, failed }, null, 2))

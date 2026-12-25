@@ -9,6 +9,10 @@ import type {
   DagCheckData,
   DagPetriData,
   DagScenario,
+  ProvincialAskResult,
+  ProvincialCompareResult,
+  ProvincialDateResult,
+  ProvincialUploadedFile,
   UrlPreviewData,
 } from './types.ts'
 
@@ -215,52 +219,96 @@ export function uploadFile<T = unknown>(file: File): Promise<T> {
   return requestForm('/api/files', 'file', file)
 }
 
-export async function listFiles<T = unknown[]>(): Promise<T[]> {
+export async function listFiles<T = ProvincialUploadedFile>(): Promise<T[]> {
   const path = '/api/files'
   try {
     const response = await fetch(BASE_URL + path, { headers: { 'X-Session-Id': SESSION_ID } })
-    const payload = (await response.json()) as ApiEnvelope<T[]>
+    const payload = (await response.json()) as ApiEnvelope<T[] | { items?: T[] }>
     if (!response.ok || !payload.success) throw responseError(response.status, payload, path)
-    return payload.data || []
+    if (Array.isArray(payload.data)) return payload.data
+    return Array.isArray(payload.data?.items) ? payload.data.items : []
   } catch (error) {
     throw error instanceof AppError ? error : transportError(error)
   }
+}
+
+export async function deleteFile(fileId: string): Promise<void> {
+  const path = `/api/files/${encodeURIComponent(fileId)}`
+  const response = await fetchWithWarning(
+    BASE_URL + path,
+    {
+      method: 'DELETE',
+      headers: { 'X-Session-Id': SESSION_ID },
+    },
+    {},
+  )
+  await readEnvelope<unknown>(response, path)
 }
 
 export function searchFiles<T = unknown[]>(query: string): Promise<T[]> {
   return requestJson('/api/files/search', { query })
 }
 
-export function askQuestion<
-  T = {
-    answer?: string
-    found_evidence?: boolean
-    evidence_chunks?: unknown[]
-    sources?: unknown[]
-  },
->(payload: unknown): Promise<T> {
+export function askQuestion<T = ProvincialAskResult>(payload: unknown): Promise<T> {
   return requestJson('/api/ask', payload)
 }
 
-export function compareNotifications<
-  T = {
-    diff?: unknown
-    left?: { matter?: AnalysisResult }
-    right?: { matter?: AnalysisResult }
-  },
->(payload: unknown): Promise<T> {
+export function compareNotifications<T = ProvincialCompareResult>(payload: unknown): Promise<T> {
   return requestJson('/api/compare', payload)
 }
 
-export function checkDate<
-  T = {
-    message?: string
-    suggestion?: string
-    suggested_finish_at?: string
-    recommended_date?: string
-  },
->(payload: unknown, options?: RequestOptions): Promise<T> {
+export function checkDate<T = ProvincialDateResult>(
+  payload: unknown,
+  options?: RequestOptions,
+): Promise<T> {
   return requestJson('/api/tools/check-date', payload, options)
+}
+
+async function requestDownload(
+  path: string,
+  options: RequestOptions = {},
+): Promise<{ blob: Blob; filename: string; contentType: string }> {
+  const response = await fetchWithWarning(
+    BASE_URL + path,
+    { headers: { 'X-Session-Id': SESSION_ID } },
+    options,
+  )
+  const contentType = (response.headers.get('content-type') || '').toLowerCase()
+  if (!response.ok || contentType.includes('application/json')) {
+    let payload: ApiErrorPayload = { error: { message: '导出失败' } }
+    try {
+      payload = (await response.json()) as ApiErrorPayload
+    } catch {
+      // Keep the generic download error when the failure body is not JSON.
+    }
+    throw responseError(response.status, payload, path)
+  }
+  const disposition = response.headers.get('content-disposition') || ''
+  const match = disposition.match(/filename\*?=(?:UTF-8''|")?([^";]+)/i)
+  const filename = match ? decodeURIComponent(match[1].replace(/"/g, '')) : ''
+  return {
+    blob: await response.blob(),
+    filename,
+    contentType: contentType.split(';')[0].trim(),
+  }
+}
+
+export function exportTasks(options?: RequestOptions): Promise<{
+  blob: Blob
+  filename: string
+  contentType: string
+}> {
+  return requestDownload('/api/export', options)
+}
+
+export function exportPrepareListMarkdown(
+  matterId: string,
+  options?: RequestOptions,
+): Promise<{ blob: Blob; filename: string; contentType: string }> {
+  return requestDownload(
+    `/api/prepare-list/${encodeURIComponent(matterId)}/export?format=md`,
+    options,
+  )
 }
 
 export function previewUrl(url: string, options?: RequestOptions): Promise<UrlPreviewData> {

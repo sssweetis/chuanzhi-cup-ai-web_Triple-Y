@@ -18,6 +18,17 @@ import {
 } from '../adapters/nationalApi.js'
 import { userErrorMessage } from '../errors.js'
 import { closeModal, escapeHtml, openModal, showToast } from '../util.js'
+import {
+  askQuestion,
+  checkDate,
+  compareNotifications,
+  deleteFile,
+  exportPrepareListMarkdown,
+  exportTasks,
+  listFiles,
+  savePrepareList,
+  uploadFile,
+} from '../api2.js'
 
 const RAW_BASE_CASE = adaptNationalMatter(kaoyanMatterMock, FALLBACK_CASE)
 const DEMO_DONE_NODE_IDS = ['n1', 'n2', 'n4']
@@ -66,6 +77,21 @@ const DAG_SCENARIOS = [
 ]
 const DEFAULT_COPILOT_MESSAGE =
   '这是考研报名主案例。你可以问材料在哪、为什么缺材料，或者直接问我下一步先做什么。'
+const ASK_SAMPLE_TEXT = `2028年硕士研究生招生考试报名通知
+网上确认截止时间为2027年12月8日17:00。
+考生需要准备身份证正反面、学籍在线验证报告、近期免冠证件照和考生诚信承诺书。`
+const COMPARE_SAMPLE_LEFT = `2028年硕士研究生招生考试报名通知
+网上确认截止时间为2027年12月8日17:00。
+考生需要准备身份证、学籍在线验证报告和近期免冠证件照。`
+const COMPARE_SAMPLE_RIGHT = `2028年硕士研究生招生考试报名补充通知
+网上确认截止时间调整为2027年12月10日17:00。
+在原材料基础上新增健康承诺书，请考生提前准备。`
+const ADVANCED_TOOL_TABS = [
+  ['ask', '材料追问'],
+  ['compare', '通知对比'],
+  ['export', '导出清单'],
+  ['date', '日期核对'],
+]
 
 const MATERIAL_LABELS = {
   prepared: '已准备',
@@ -212,6 +238,29 @@ const ui = {
   pending: new Set(BASE_CASE.pending.map((item) => item.id)),
   simulateGap: false,
   gapSnapshot: {},
+  advancedToolsOpen: false,
+  advancedToolsTab: 'ask',
+  advancedToolsLoading: false,
+  askFiles: [],
+  askFilesLoading: false,
+  askUploading: false,
+  askDeleting: '',
+  askQuestion: '',
+  askAsking: false,
+  askResult: null,
+  askError: '',
+  compareOld: '',
+  compareNew: '',
+  compareLoading: false,
+  compareResult: null,
+  compareError: '',
+  exportLoading: '',
+  exportError: '',
+  exportSaved: null,
+  dateValue: '',
+  dateLoading: false,
+  dateResult: null,
+  dateError: '',
 }
 
 let rootRef = null
@@ -418,6 +467,7 @@ function resetDagScenarioState() {
 
 function loadKaoyanCase() {
   clearTimeout(urlInputTimer)
+  ui.advancedToolsOpen = false
   ui.module = 'workspace'
   ui.centerTab = 'overview'
   ui.rightTab = 'trace'
@@ -1642,6 +1692,190 @@ function appearanceToggle() {
   </button>`
 }
 
+function currentDeadlineDate() {
+  const value =
+    ui.currentMatter?.deadline?.due_at ||
+    ui.currentCase?.deadline ||
+    ui.currentCase?.deadlineInfo?.due_at ||
+    ''
+  const match = String(value).match(/^(\d{4}-\d{2}-\d{2})/)
+  return match?.[1] || '2027-12-08'
+}
+
+function advancedToolsDrawer() {
+  return `<div class="wb-tools-layer" data-tools-backdrop>
+    <aside class="wb-tools-drawer" role="dialog" aria-modal="true" aria-labelledby="wbToolsTitle">
+      <header class="wb-tools-head">
+        <div><span>省赛能力回归</span><h2 id="wbToolsTitle">高级工具</h2><p>材料追问、通知对比、清单导出与日期核对均连接当前后端。</p></div>
+        <button type="button" data-close-tools aria-label="关闭高级工具">×</button>
+      </header>
+      <div class="wb-tools-tabs" role="tablist" aria-label="高级工具">
+        ${ADVANCED_TOOL_TABS.map(
+          ([id, label]) => `<button type="button" role="tab" aria-selected="${ui.advancedToolsTab === id}" class="${ui.advancedToolsTab === id ? 'is-active' : ''}" data-tools-tab="${id}">${label}</button>`,
+        ).join('')}
+      </div>
+      <div class="wb-tools-content">
+        ${ui.advancedToolsTab === 'compare' ? renderCompareTool() : ui.advancedToolsTab === 'export' ? renderExportTool() : ui.advancedToolsTab === 'date' ? renderDateTool() : renderAskTool()}
+      </div>
+    </aside>
+  </div>`
+}
+
+function renderAskTool() {
+  const files = ui.askFiles || []
+  const result = ui.askResult
+  const evidence = result
+    ? [...(result.sources || []), ...(result.evidence_chunks || [])].filter(Boolean)
+    : []
+  const seenEvidence = new Set()
+  const uniqueEvidence = evidence.filter((item) => {
+    const key = `${item.file_id || ''}:${item.chunk_id || ''}:${item.text || item.quote || item.content || ''}`
+    if (seenEvidence.has(key)) return false
+    seenEvidence.add(key)
+    return true
+  })
+  const rejected =
+    result &&
+    (result.found_evidence === false ||
+      /未找到|没有找到|无法回答|没有相关/.test(result.answer || ''))
+  return `<section class="wb-tool-pane" aria-labelledby="wbAskTitle">
+    <div class="wb-tool-intro"><span>材料追问</span><h3 id="wbAskTitle">让回答回到上传材料</h3><p>上传 TXT、Markdown 或 PDF，问题只基于当前会话里的材料回答。</p></div>
+    <div class="wb-tool-action-row">
+      <label class="wb-btn wb-btn-primary wb-file-button">${ui.askUploading ? '上传解析中…' : '上传材料'}<input type="file" accept=".txt,.md,.pdf" data-ask-file hidden ${ui.askUploading ? 'disabled' : ''}></label>
+      <button class="wb-btn wb-btn-ghost" type="button" data-ask-sample ${ui.askUploading ? 'disabled' : ''}>载入示例材料</button>
+    </div>
+    ${ui.askError ? `<div class="wb-tool-alert" role="alert">${escapeHtml(ui.askError)}</div>` : ''}
+    <div class="wb-uploaded-materials">
+      ${
+        ui.askFilesLoading
+          ? '<div class="wb-tool-empty"><span class="wb-spinner"></span><b>正在读取已上传材料</b></div>'
+          : files.length
+            ? files
+                .map(
+                  (file) => `<article class="wb-uploaded-file">
+                    <span>文</span>
+                    <div><b>${escapeHtml(file.filename || file.name || file.file_id)}</b><small>${Number(file.chunk_count || 0)} 个引用片段 · ${file.file_id}</small></div>
+                    <button type="button" data-delete-ask-file="${escapeHtml(file.file_id)}" ${ui.askDeleting === file.file_id ? 'disabled' : ''}>${ui.askDeleting === file.file_id ? '删除中' : '删除'}</button>
+                  </article>`,
+                )
+                .join('')
+            : '<div class="wb-tool-empty"><b>还没有上传材料</b><p>可以先载入示例材料，上传后在这里查看解析片段。</p></div>'
+      }
+    </div>
+    <form class="wb-tool-form" data-ask-form>
+      <label for="wbAskQuestion">向材料提问</label>
+      <textarea id="wbAskQuestion" rows="3" data-ask-question placeholder="例如：报名截止时间是什么时候？" ${ui.askAsking ? 'disabled' : ''}>${escapeHtml(ui.askQuestion)}</textarea>
+      <button class="wb-btn wb-btn-primary" type="submit" ${ui.askAsking || !files.length ? 'disabled' : ''}>${ui.askAsking ? '正在查找依据…' : '提交问题'}</button>
+    </form>
+    ${
+      ui.askAsking
+        ? '<div class="wb-tool-loading" role="status"><span class="wb-spinner"></span><b>正在检索材料并组织回答</b><p>回答会附上可追溯的文件片段。</p></div>'
+        : result
+          ? `<article class="wb-answer-card ${rejected ? 'is-rejected' : 'is-grounded'}">
+              <div class="wb-answer-head"><span>${rejected ? '未找到依据 / 拒答' : '基于材料回答'}</span><i>${escapeHtml(result.mode || 'retrieval')}</i></div>
+              <p class="wb-answer-text">${escapeHtml(result.answer || '没有得到明确回答。')}</p>
+              ${
+                uniqueEvidence.length
+                  ? `<div class="wb-answer-sources"><h4>引用来源</h4>${uniqueEvidence
+                      .map(
+                        (item, index) => `<blockquote><b>${escapeHtml(item.filename || item.file_name || item.file_id || `来源 ${index + 1}`)}</b><small>${escapeHtml(item.chunk_id || `片段 ${index + 1}`)}</small><p>${escapeHtml(item.text || item.quote || item.content || '')}</p></blockquote>`,
+                      )
+                      .join('')}</div>`
+                  : ''
+              }
+            </article>`
+          : ''
+    }
+  </section>`
+}
+
+function renderCompareTool() {
+  const result = ui.compareResult
+  const diff = result?.diff || {}
+  const changes = Array.isArray(diff.changes) ? diff.changes : []
+  const affected = Array.isArray(diff.affected_todos) ? diff.affected_todos : []
+  const changesText = (item) =>
+    typeof item === 'string'
+      ? item
+      : item?.text || item?.summary || item?.description || JSON.stringify(item)
+  const changeType = (item) =>
+    String(item?.type || item?.kind || item?.change_type || 'changed').toLowerCase()
+  const affectedText = (item) =>
+    typeof item === 'string' ? item : item?.title || item?.action || item?.text || JSON.stringify(item)
+  const confirmation =
+    typeof diff.confirmation_needed === 'string'
+      ? diff.confirmation_needed
+      : Array.isArray(diff.confirmation_needed)
+        ? diff.confirmation_needed.join('、')
+        : diff.confirmation_needed
+          ? '差异可能影响当前任务，请人工确认'
+          : ''
+  return `<section class="wb-tool-pane">
+    <div class="wb-tool-intro"><span>通知对比</span><h3>看清补充通知改了什么</h3><p>两版通知会生成差异项、受影响待办和需要确认的内容。</p></div>
+    <button class="wb-btn wb-btn-ghost wb-sample-button" type="button" data-compare-sample>填充示例</button>
+    <div class="wb-compare-inputs">
+      <label><span>原通知</span><textarea rows="7" data-compare-old placeholder="粘贴原通知…" ${ui.compareLoading ? 'disabled' : ''}>${escapeHtml(ui.compareOld)}</textarea></label>
+      <label><span>补充通知</span><textarea rows="7" data-compare-new placeholder="粘贴补充通知…" ${ui.compareLoading ? 'disabled' : ''}>${escapeHtml(ui.compareNew)}</textarea></label>
+    </div>
+    <button class="wb-btn wb-btn-primary wb-tool-submit" type="button" data-compare-submit ${ui.compareLoading ? 'disabled' : ''}>${ui.compareLoading ? '正在对比两版通知…' : '开始对比'}</button>
+    ${ui.compareError ? `<div class="wb-tool-alert" role="alert">${escapeHtml(ui.compareError)}</div>` : ''}
+    ${
+      result
+        ? diff.has_difference === false
+          ? '<div class="wb-tool-empty"><b>两份通知未发现明确差异</b><p>截止时间、材料和待办保持一致。</p></div>'
+          : `<div class="wb-diff-result">
+              <div class="wb-diff-summary"><b>发现 ${changes.length} 项变化</b><span>${affected.length} 项待办受影响</span></div>
+              <div class="wb-change-list">${changes.map((item) => `<div class="wb-change-item is-${escapeHtml(changeType(item))}"><i>${escapeHtml(changeType(item) === 'added' ? '新增' : changeType(item) === 'removed' ? '删除' : '变化')}</i><p>${escapeHtml(changesText(item))}</p></div>`).join('')}</div>
+              ${affected.length ? `<div class="wb-affected-list"><h4>受影响待办</h4>${affected.map((item) => `<div><span>!</span>${escapeHtml(affectedText(item))}</div>`).join('')}</div>` : ''}
+              ${confirmation ? `<div class="wb-confirm-note"><b>需要确认</b><span>${escapeHtml(confirmation)}</span></div>` : ''}
+            </div>`
+        : ''
+    }
+  </section>`
+}
+
+function renderExportTool() {
+  return `<section class="wb-tool-pane">
+    <div class="wb-tool-intro"><span>导出清单</span><h3>先保存，再下载当前清单</h3><p>导出前会先把国赛工作台里的待办与材料状态保存到当前会话。</p></div>
+    <article class="wb-export-summary"><span>当前清单</span><b>${escapeHtml(ui.currentCase.title)}</b><p>${ui.currentCase.materials.length} 项材料 · ${ui.currentCase.dag.nodes.length} 个流程节点</p></article>
+    <div class="wb-export-actions">
+      <button class="wb-btn wb-btn-primary" type="button" data-export-format="csv" ${ui.exportLoading ? 'disabled' : ''}>${ui.exportLoading === 'csv' ? '正在保存并导出…' : '保存并导出 CSV'}</button>
+      <button class="wb-btn wb-btn-ghost" type="button" data-export-format="md" ${ui.exportLoading ? 'disabled' : ''}>${ui.exportLoading === 'md' ? '正在保存并导出…' : '保存并导出 Markdown'}</button>
+    </div>
+    ${ui.exportSaved ? `<div class="wb-export-saved"><b>清单已保存</b><span>版本 ${escapeHtml(ui.exportSaved.version || '-')} · ${escapeHtml(ui.exportSaved.saved_at || '刚刚')}</span></div>` : ''}
+    ${ui.exportError ? `<div class="wb-tool-alert" role="alert">${escapeHtml(ui.exportError)}</div>` : ''}
+    <div class="wb-tool-note"><b>导出失败时不会下载错误文件</b><p>如果后端返回 JSON 错误，页面会保留提示并允许重试。</p></div>
+  </section>`
+}
+
+function renderDateTool() {
+  const result = ui.dateResult
+  const dateValue = ui.dateValue || currentDeadlineDate()
+  return `<section class="wb-tool-pane">
+    <div class="wb-tool-intro"><span>日期核对</span><h3>检查星期、节假日与建议提前日期</h3><p>默认读取当前 Matter 的截止日期，日期无法解析时会给出后端错误。</p></div>
+    <form class="wb-date-form" data-date-form>
+      <label><span>待核对日期</span><input type="date" data-date-input value="${escapeHtml(dateValue)}"></label>
+      <button class="wb-btn wb-btn-primary" type="submit" ${ui.dateLoading ? 'disabled' : ''}>${ui.dateLoading ? '正在核对…' : '核对日期'}</button>
+    </form>
+    ${ui.dateError ? `<div class="wb-tool-alert" role="alert">${escapeHtml(ui.dateError)}</div>` : ''}
+    ${
+      result
+        ? `<article class="wb-date-result">
+            <div class="wb-date-hero"><span>${escapeHtml(result.weekday || '')}</span><b>${escapeHtml(result.deadline_label || ui.dateValue)}</b><p>${escapeHtml(result.message || '')}</p></div>
+            <dl>
+              <div><dt>剩余天数</dt><dd>${result.days_left ?? '-'} 天</dd></div>
+              <div><dt>日期类型</dt><dd>${result.is_holiday ? `节假日 · ${escapeHtml(result.holiday_name || '')}` : result.is_weekend ? '周末' : '工作日'}</dd></div>
+              <div><dt>建议日期</dt><dd>${escapeHtml(result.recommended_date || result.suggested_finish_at || '-')}</dd></div>
+              <div><dt>人工确认</dt><dd>${result.needs_manual_confirmation ? '需要' : '不需要'}</dd></div>
+            </dl>
+            ${result.suggestion ? `<div class="wb-date-suggestion"><b>建议</b><p>${escapeHtml(result.suggestion)}</p></div>` : ''}
+            ${result.note ? `<p class="wb-date-note">${escapeHtml(result.note)}</p>` : ''}
+          </article>`
+        : ''
+    }
+  </section>`
+}
+
 function shiftCalendarMonth(delta) {
   const cursor = calendarCursor()
   ui.calendarMonth = monthKey(new Date(cursor.getFullYear(), cursor.getMonth() + delta, 1))
@@ -1667,6 +1901,204 @@ function openCalendarDay(day) {
   }
 }
 
+function openAdvancedTools(tab = 'ask') {
+  if (!ui.dateValue) ui.dateValue = currentDeadlineDate()
+  ui.advancedToolsOpen = true
+  ui.advancedToolsTab = tab
+  render()
+  window.setTimeout(() => rootRef?.querySelector('[data-close-tools]')?.focus(), 30)
+  if (tab === 'ask') refreshAskFiles()
+}
+
+function closeAdvancedTools() {
+  if (!ui.advancedToolsOpen) return
+  ui.advancedToolsOpen = false
+  render()
+  window.setTimeout(() => rootRef?.querySelector('[data-open-tools]')?.focus(), 30)
+}
+
+function switchAdvancedToolsTab(tab) {
+  if (!ADVANCED_TOOL_TABS.some(([id]) => id === tab)) return
+  ui.advancedToolsTab = tab
+  if (tab === 'date' && !ui.dateValue) ui.dateValue = currentDeadlineDate()
+  render()
+  window.setTimeout(() => rootRef?.querySelector(`[data-tools-tab="${tab}"]`)?.focus(), 30)
+  if (tab === 'ask' && !ui.askFilesLoading) refreshAskFiles()
+}
+
+async function refreshAskFiles() {
+  if (ui.askFilesLoading) return
+  ui.askFilesLoading = true
+  ui.askError = ''
+  render()
+  try {
+    ui.askFiles = await listFiles()
+  } catch (error) {
+    ui.askError = userErrorMessage(error, '暂时无法读取已上传材料，请重试。')
+  } finally {
+    ui.askFilesLoading = false
+    render()
+  }
+}
+
+async function uploadAskMaterial(file) {
+  if (!file || ui.askUploading) return
+  const allowed = /\.(txt|md|pdf)$/i.test(file.name)
+  if (!allowed) {
+    ui.askError = '仅支持 TXT、Markdown 或 PDF 材料。'
+    render()
+    return
+  }
+  ui.askUploading = true
+  ui.askError = ''
+  ui.askResult = null
+  render()
+  try {
+    await uploadFile(file)
+    ui.askFiles = await listFiles()
+    showToast(`材料“${file.name}”上传并解析完成`, 'success')
+  } catch (error) {
+    ui.askError = userErrorMessage(error, '材料上传失败，请检查文件后重试。')
+  } finally {
+    ui.askUploading = false
+    render()
+  }
+}
+
+async function deleteAskFile(fileId) {
+  if (!fileId || ui.askDeleting) return
+  ui.askDeleting = fileId
+  ui.askError = ''
+  render()
+  try {
+    await deleteFile(fileId)
+    ui.askFiles = await listFiles()
+    ui.askResult = null
+    showToast('材料已删除', 'success')
+  } catch (error) {
+    ui.askError = userErrorMessage(error, '删除材料失败，请重试。')
+  } finally {
+    ui.askDeleting = ''
+    render()
+  }
+}
+
+async function submitAskQuestion() {
+  if (ui.askAsking) return
+  const question = ui.askQuestion.trim()
+  if (!ui.askFiles.length) {
+    ui.askError = '请先上传至少一份材料，再提交问题。'
+    render()
+    return
+  }
+  if (!question) {
+    ui.askError = '请输入要追问的问题。'
+    render()
+    return
+  }
+  ui.askAsking = true
+  ui.askError = ''
+  ui.askResult = null
+  render()
+  try {
+    ui.askResult = await askQuestion({
+      question,
+      file_ids: ui.askFiles.map((file) => file.file_id).filter(Boolean),
+      top_k: 5,
+    })
+  } catch (error) {
+    ui.askError = userErrorMessage(error, '材料追问失败，请重试。')
+  } finally {
+    ui.askAsking = false
+    render()
+  }
+}
+
+async function runNotificationCompare() {
+  if (ui.compareLoading) return
+  const oldText = ui.compareOld.trim()
+  const newText = ui.compareNew.trim()
+  if (!oldText || !newText) {
+    ui.compareError = '请同时填写原通知和补充通知。'
+    render()
+    return
+  }
+  ui.compareLoading = true
+  ui.compareError = ''
+  ui.compareResult = null
+  render()
+  try {
+    ui.compareResult = await compareNotifications({
+      left: { filename: '原通知', text: oldText },
+      right: { filename: '补充通知', text: newText },
+    })
+  } catch (error) {
+    ui.compareError = userErrorMessage(error, '两版通知对比失败，请重试。')
+  } finally {
+    ui.compareLoading = false
+    render()
+  }
+}
+
+async function exportCurrentPrepareList(format) {
+  if (ui.exportLoading) return
+  const matterId = ui.currentCase.id || 'matter_current'
+  const payload = {
+    matter_id: matterId,
+    title: ui.currentCase.title,
+    todo_list: (ui.currentCase.dag?.nodes || []).map((node) => ({
+      todo_id: node.id,
+      action: node.title,
+      status: node.status,
+      source_ref: node.source_ref || null,
+    })),
+    checked_material_ids: (ui.currentCase.materials || [])
+      .filter((material) => material.status === 'prepared')
+      .map((material) => material.id),
+    confirmed: true,
+  }
+  ui.exportLoading = format
+  ui.exportError = ''
+  render()
+  try {
+    ui.exportSaved = await savePrepareList(payload)
+    const download =
+      format === 'md'
+        ? await exportPrepareListMarkdown(matterId)
+        : await exportTasks()
+    triggerBlobDownload(download.blob, format === 'md' ? 'tasks.md' : 'tasks.csv')
+    showToast(format === 'md' ? '已导出清单 Markdown' : '已导出清单 CSV', 'success')
+  } catch (error) {
+    ui.exportError =
+      error?.backendMessage || userErrorMessage(error, '保存或导出清单失败，请重试。')
+  } finally {
+    ui.exportLoading = ''
+    render()
+  }
+}
+
+async function runDateCheck() {
+  if (ui.dateLoading) return
+  const date = (ui.dateValue || '').trim()
+  if (!date) {
+    ui.dateError = '请选择要核对的日期。'
+    render()
+    return
+  }
+  ui.dateLoading = true
+  ui.dateError = ''
+  ui.dateResult = null
+  render()
+  try {
+    ui.dateResult = await checkDate({ date })
+  } catch (error) {
+    ui.dateError = userErrorMessage(error, '日期核对失败，请检查输入后重试。')
+  } finally {
+    ui.dateLoading = false
+    render()
+  }
+}
+
 function render() {
   if (!rootRef) return
   const isCalendarFocus = ui.module === 'calendar'
@@ -1683,6 +2115,7 @@ function render() {
         ${appearanceToggle()}
         ${stylePicker()}
         <span class="wb-demo-label ${ui.emptyResult ? 'is-empty' : ''}"><i></i>${ui.emptyResult ? '未解析出清单' : ui.apiLive ? '实时接口' : '考研主案例'}</span>
+        <button class="wb-btn wb-btn-ghost wb-tools-trigger" type="button" data-open-tools>高级工具</button>
         <button class="wb-btn wb-btn-ghost" type="button" data-nav="new">＋ 新建</button>
         <button class="wb-user-button" type="button" data-user aria-label="个人中心">TY</button>
       </div>
@@ -1702,6 +2135,7 @@ function render() {
       ${isCalendarFocus ? '' : rightRail()}
     </div>
     ${isCalendarFocus ? '' : `<button class="wb-mobile-agent-link" type="button" data-agent-jump>Agent 与 Copilot${ui.pending.size ? `<span>${ui.pending.size}</span>` : ''}</button>`}
+    ${ui.advancedToolsOpen ? advancedToolsDrawer() : ''}
     <input id="wbFallbackUpload" type="file" accept="image/jpeg,image/png,image/webp,.pdf" hidden>
   </div>`
   bind()
@@ -1742,6 +2176,92 @@ function bind() {
       }
       render()
       showToast(ui.appearance === 'night' ? '已切换到夜间模式' : '已切换到白天模式', 'success')
+    }
+  }
+  rootRef.querySelectorAll('[data-open-tools]').forEach((button) => {
+    button.onclick = () => openAdvancedTools('ask')
+  })
+  rootRef.querySelectorAll('[data-close-tools]').forEach((button) => {
+    button.onclick = closeAdvancedTools
+  })
+  const toolsBackdrop = rootRef.querySelector('[data-tools-backdrop]')
+  if (toolsBackdrop) {
+    toolsBackdrop.onclick = (event) => {
+      if (event.target === toolsBackdrop) closeAdvancedTools()
+    }
+  }
+  rootRef.querySelectorAll('[data-tools-tab]').forEach((button) => {
+    button.onclick = () => switchAdvancedToolsTab(button.dataset.toolsTab)
+  })
+  const askFileInput = rootRef.querySelector('[data-ask-file]')
+  if (askFileInput) {
+    askFileInput.onchange = () => {
+      const file = askFileInput.files?.[0]
+      if (file) uploadAskMaterial(file)
+      askFileInput.value = ''
+    }
+  }
+  rootRef.querySelectorAll('[data-ask-sample]').forEach((button) => {
+    button.onclick = () =>
+      uploadAskMaterial(
+        new File(
+          [`${ASK_SAMPLE_TEXT}\n报名截止时间：2027年12月8日17:00。`],
+          '研考报名材料-示例.txt',
+          { type: 'text/plain;charset=utf-8' },
+        ),
+      )
+  })
+  rootRef.querySelectorAll('[data-delete-ask-file]').forEach((button) => {
+    button.onclick = () => deleteAskFile(button.dataset.deleteAskFile)
+  })
+  const askQuestionInput = rootRef.querySelector('[data-ask-question]')
+  if (askQuestionInput) {
+    askQuestionInput.oninput = (event) => {
+      ui.askQuestion = event.target.value
+    }
+  }
+  const askForm = rootRef.querySelector('[data-ask-form]')
+  if (askForm) {
+    askForm.onsubmit = (event) => {
+      event.preventDefault()
+      submitAskQuestion()
+    }
+  }
+  rootRef.querySelectorAll('[data-compare-old]').forEach((input) => {
+    input.oninput = (event) => {
+      ui.compareOld = event.target.value
+    }
+  })
+  rootRef.querySelectorAll('[data-compare-new]').forEach((input) => {
+    input.oninput = (event) => {
+      ui.compareNew = event.target.value
+    }
+  })
+  rootRef.querySelectorAll('[data-compare-sample]').forEach((button) => {
+    button.onclick = () => {
+      ui.compareOld = COMPARE_SAMPLE_LEFT
+      ui.compareNew = COMPARE_SAMPLE_RIGHT
+      ui.compareResult = null
+      ui.compareError = ''
+      render()
+    }
+  })
+  rootRef.querySelectorAll('[data-compare-submit]').forEach((button) => {
+    button.onclick = runNotificationCompare
+  })
+  rootRef.querySelectorAll('[data-export-format]').forEach((button) => {
+    button.onclick = () => exportCurrentPrepareList(button.dataset.exportFormat)
+  })
+  rootRef.querySelectorAll('[data-date-input]').forEach((input) => {
+    input.oninput = (event) => {
+      ui.dateValue = event.target.value
+    }
+  })
+  const dateForm = rootRef.querySelector('[data-date-form]')
+  if (dateForm) {
+    dateForm.onsubmit = (event) => {
+      event.preventDefault()
+      runDateCheck()
     }
   }
   rootRef.querySelectorAll('[data-center-tab]').forEach((button) => {
@@ -2889,7 +3409,13 @@ export function renderWorkbench(mount) {
       render()
     })
     document.addEventListener('keydown', (event) => {
-      if (event.key !== 'Escape' || !ui.styleMenuOpen) return
+      if (event.key !== 'Escape') return
+      if (ui.advancedToolsOpen) {
+        event.preventDefault()
+        closeAdvancedTools()
+        return
+      }
+      if (!ui.styleMenuOpen) return
       ui.styleMenuOpen = false
       render()
     })

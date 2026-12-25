@@ -198,6 +198,61 @@ export interface DagPetriData {
   marking: Record<string, number>
 }
 
+export interface ProvincialUploadedFile {
+  file_id: string
+  filename?: string
+  name?: string
+  chunk_count?: number
+  size?: number
+}
+
+export interface ProvincialAskSource {
+  file_id?: string
+  filename?: string
+  file_name?: string
+  chunk_id?: string
+  text?: string
+  quote?: string
+  content?: string
+  score?: number
+}
+
+export interface ProvincialAskResult {
+  answer?: string
+  mode?: string
+  found_evidence?: boolean
+  sources?: ProvincialAskSource[]
+  evidence_chunks?: ProvincialAskSource[]
+}
+
+export interface ProvincialCompareResult {
+  diff?: {
+    has_difference?: boolean
+    changes?: Array<Record<string, unknown> & { type?: string; text?: string }>
+    affected_todos?: Array<Record<string, unknown> | string>
+    confirmation_needed?: boolean | string[] | string
+    deadline?: Record<string, unknown>
+    materials?: Record<string, unknown>
+  }
+  left?: { matter?: AnalysisResult }
+  right?: { matter?: AnalysisResult }
+}
+
+export interface ProvincialDateResult {
+  message?: string
+  weekday?: string
+  days_left?: number
+  deadline_label?: string
+  is_weekend?: boolean
+  is_holiday?: boolean
+  holiday_name?: string
+  suggestion?: string
+  recommended_date?: string
+  needs_manual_confirmation?: boolean
+  note?: string
+  suggested_finish_at?: string
+}
+
 export interface AssistantAction {
   type: 'open_panel' | 'highlight_field' | 'open_attachment'
   panel?: 'materials' | 'attachments' | 'dag' | 'tasks' | 'input'

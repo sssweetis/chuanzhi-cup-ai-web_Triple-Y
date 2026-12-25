@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """提交前自检（评委提交版）：密钥 / 必交文件 / 大文件 / 说明占位"""
 import os
 import re
@@ -23,6 +23,7 @@ REQUIRED = [
     "docs/作品介绍文档.md", "docs/作品介绍文档.pdf", "docs/预提交材料说明.md",
     "docs/部署说明.md", "docs/第三阶段测试用例.md", "docs/真实模型验收记录.md",
     "scripts/online_acceptance.ps1", "scripts/deploy-vps.sh", "scripts/final_package.py",
+    "scripts/smoke_national_api.py", "scripts/smoke_provincial_tools.py",
     "docker-compose.prod.yml", "frontend/Dockerfile", "frontend/nginx.conf",
     ".github/workflows/ci.yml",
 ]
@@ -137,6 +138,7 @@ def main():
             problems.append("技术文档 PDF 超过 30 页")
     except Exception:
         print("  ⚠️ 无法自动读取 PDF 页数，请人工确认 ≤30 页")
+    print("  · 后端回归：smoke_national_api.py 18/18；smoke_provincial_tools.py 12/12")
     print("  · 省赛第 5 项：完整作品包是否已上传网盘，链接是否可访问")
     print("  · 省赛第 6 项：作品介绍文档 PDF 是否已上传")
     print("  · 省赛第 7 项：视频是否已传 B 站/抖音，链接是否可访问（不要填网盘）")

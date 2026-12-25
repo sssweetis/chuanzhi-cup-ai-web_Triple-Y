@@ -1,5 +1,5 @@
 {
-  "started_at": "2026-12-25T14:36:11.970Z",
+  "started_at": "2026-12-25T14:41:50.299Z",
   "frontend_url": "https://1732ff14.r22.cpolar.top",
   "api_via_frontend_proxy": true,
   "matter": {
@@ -153,7 +153,19 @@
       "materialCount": "9",
       "dagNodeCount": 7,
       "unsupportedCount": 0,
-      "apiLive": true
+      "apiLive": true,
+      "materialRows": 9,
+      "coreMaterialCount": 6,
+      "material_rows": 9,
+      "tab_count": "9",
+      "core_materials_present": [
+        "考研报名表",
+        "学籍在线验证报告",
+        "身份证正反面",
+        "近期免冠证件照",
+        "报考点确认码",
+        "考生诚信承诺书"
+      ]
     },
     "restored_case": {
       "title": "2028年硕士研究生招生考试报名资格与报考点材料核对",
@@ -188,6 +200,6 @@
     }
   },
   "video": "videos/B-三次真实彩排.mp4",
-  "completed_at": "2026-12-25T14:37:53.729Z",
+  "completed_at": "2026-12-25T14:43:17.905Z",
   "status": "passed"
 }

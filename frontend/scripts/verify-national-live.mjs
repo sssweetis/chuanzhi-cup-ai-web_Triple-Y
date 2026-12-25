@@ -12,6 +12,14 @@ const videoPath = join(videoRoot, 'B-三次真实彩排.mp4')
 const matterPath = join(process.cwd(), 'src/fixtures/kaoyanMatterMock.json')
 const debugPort = 9352
 const scenarios = ['residence_permit', 'social_security', 'work_proof']
+const coreMaterialNames = [
+  '考研报名表',
+  '学籍在线验证报告',
+  '身份证正反面',
+  '近期免冠证件照',
+  '报考点确认码',
+  '考生诚信承诺书',
+]
 const chromeCandidates = [
   process.env.CHROME_PATH,
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
@@ -283,6 +291,22 @@ try {
     await screenshot('debug-real-url-failed.png')
     throw new Error(`Real URL page state did not settle: ${JSON.stringify(debugState)}`)
   }
+  await click('[data-center-tab="materials"]')
+  await waitFor(`document.querySelectorAll('.wb-material-table tbody tr').length > 0`)
+  const realMaterialMetrics = await evaluate(`(() => {
+    const rows = [...document.querySelectorAll('.wb-material-table tbody tr')]
+    return {
+      materialRows: rows.length,
+      materialText: rows.map((row) => row.textContent || ''),
+      tabCount: document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() || ''
+    }
+  })()`)
+  const missingCoreMaterials = coreMaterialNames.filter(
+    (name) => !realMaterialMetrics.materialText.some((text) => text.includes(name)),
+  )
+  if (missingCoreMaterials.length) {
+    throw new Error(`Real URL material table is missing core materials: ${missingCoreMaterials.join('、')}`)
+  }
   await clickUntil(
     '[data-center-tab="dag"]',
     `document.querySelector('[data-dag-scenario="residence_permit"]')`,
@@ -292,7 +316,9 @@ try {
     materialCount: document.querySelector('[data-center-tab="materials"] .wb-tab-count')?.textContent.trim() || '',
     dagNodeCount: document.querySelectorAll('.wb-dag-node').length,
     unsupportedCount: document.querySelectorAll('.wb-dag-scenario.is-unsupported').length,
-    apiLive: document.querySelector('.wb-demo-label')?.textContent.includes('实时接口') || false
+    apiLive: document.querySelector('.wb-demo-label')?.textContent.includes('实时接口') || false,
+    materialRows: ${realMaterialMetrics.materialRows},
+    coreMaterialCount: ${coreMaterialNames.length}
   }))()`)
   if (
     !realUrlMetrics.title.includes('2028年硕士研究生招生考试报名通知') ||
@@ -342,7 +368,12 @@ try {
     throw new Error(`Default Kaoyan DAG was not restored: ${JSON.stringify(defaultCaseMetrics)}`)
   }
   report.url_reset = {
-    real_url: realUrlMetrics,
+    real_url: {
+      ...realUrlMetrics,
+      material_rows: realMaterialMetrics.materialRows,
+      tab_count: realMaterialMetrics.tabCount,
+      core_materials_present: coreMaterialNames,
+    },
     restored_case: resetMetrics,
     restored_dag: defaultCaseMetrics,
   }

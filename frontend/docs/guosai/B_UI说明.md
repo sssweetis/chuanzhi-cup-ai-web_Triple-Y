@@ -137,7 +137,7 @@
 22. ![1083 DAG 场景级联与诊断](screenshots/22-dag-scenario-1083.png)
 23. ![1083 Petri 状态机视图](screenshots/23-petri-view-1083.png)
 
-前 19 张截图由 `npm run build && npm run capture:workbench` 生成；20–23 由 `npm run verify:live` 在 C 的正式公网页面上重拍，无本地降级横幅。真实 URL 恢复记录、三轮彩排和 1920×1080、约 4 分 13 秒的视频见 `B_真实联调报告.json` 与 `videos/B-三次真实彩排.mp4`。
+前 19 张截图由 `npm run build && npm run capture:workbench` 生成；20–23 由 `npm run verify:live` 在 C 的正式公网页面上重拍，无本地降级横幅。真实 URL 恢复记录、三轮彩排和 1920×1080、约 3 分 52 秒的视频见 `B_真实联调报告.json` 与 `videos/B-三次真实彩排.mp4`。
 
 演示顺序、讲解边界和通过标准见 `B_演示走查.md`。
 

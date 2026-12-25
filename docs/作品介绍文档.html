@@ -1,94 +1,107 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8">
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
 <title>不漏办 · 作品介绍文档（Triple Y）</title>
 <style>
-@page { size: A4; margin: 16mm 15mm; }
-body { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
-       font-size: 10pt; line-height: 1.65; color: #222; max-width: 182mm; margin: 0 auto; padding: 6mm 0; }
-h1 { font-size: 21pt; text-align: center; margin: 0 0 5mm; }
-h2 { font-size: 14pt; border-bottom: 1px solid #c9c9c9; padding-bottom: 1.5mm; margin-top: 7mm; page-break-after: avoid; }
-h3 { font-size: 12pt; margin-top: 5mm; page-break-after: avoid; }
-p { margin: 2mm 0; text-align: justify; }
-blockquote { border-left: 3px solid #999; margin: 3mm 0; padding: 1mm 0 1mm 4mm; color: #555; background: #fafafa; }
-table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 2.5mm 0; page-break-inside: avoid; }
-th, td { border: 1px solid #b9b9b9; padding: 1.6mm 2mm; vertical-align: top; }
-th { background: #f2f2f2; }
-img { max-width: 100%; max-height: 105mm; display: block; margin: 3mm auto 1mm; }
-ul, ol { padding-left: 6mm; }
-</style></head><body>
-<h1>不漏办 · 智能办事清单助手</h1>
+  @page { size: A4; margin: 16mm 15mm; }
+  body { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
+         font-size: 10pt; line-height: 1.65; color: #222; max-width: 182mm; margin: 0 auto; padding: 6mm 0; }
+  h1 { font-size: 21pt; text-align: center; margin: 0 0 5mm; }
+  h2 { font-size: 14pt; border-bottom: 1px solid #c9c9c9; padding-bottom: 1.5mm; margin-top: 7mm; page-break-after: avoid; }
+  h3 { font-size: 12pt; margin-top: 5mm; page-break-after: avoid; }
+  p { margin: 2mm 0; text-align: justify; }
+  blockquote { border-left: 3px solid #999; margin: 3mm 0; padding: 1mm 0 1mm 4mm; color: #555; background: #fafafa; }
+  table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 2.5mm 0; page-break-inside: avoid; }
+  th, td { border: 1px solid #b9b9b9; padding: 1.6mm 2mm; vertical-align: top; }
+  th { background: #f2f2f2; }
+  img { max-width: 100%; max-height: 105mm; display: block; margin: 3mm auto 1mm; }
+  pre { background: #f6f8fa; border: 1px solid #e1e4e8; padding: 3mm; font-size: 9pt;
+        white-space: pre-wrap; word-break: break-all; page-break-inside: avoid; }
+  code { background: #f2f4f7; padding: .2mm 1mm; border-radius: 2px; }
+  ul, ol { padding-left: 6mm; }
+</style>
+</head>
+<body>
+<h1>不漏办 · Triple Y 工作台</h1>
 <blockquote>
-<p>参赛作品介绍文档
+<p>参赛作品介绍文档 · 国赛最终版
 队伍：Triple Y（A 李丹阳 / B 敬柯盈 / C 方可圆）
 项目仓库：<a href="https://github.com/sssweetis/chuanzhi-cup-ai-web_Triple-Y">https://github.com/sssweetis/chuanzhi-cup-ai-web_Triple-Y</a>
-文档版本：2026-10-30</p>
+在线演示：<a href="https://1732ff14.r22.cpolar.top/">https://1732ff14.r22.cpolar.top/</a>
+文档版本：2026-12-25（国赛版，基线 <code>main @ 03d56db</code>）</p>
 </blockquote>
 <h2>1. 项目详情及使用方式</h2>
 <h3>1.1 项目是什么</h3>
-<p>「不漏办」是一款面向校园与职场办事场景的 AI Web 应用。用户粘贴一段通知文字、上传通知截图，或上传文字型 PDF，系统会把非结构化通知转换成一份结构化办事清单：</p>
+<p>「不漏办」是一款面向考研报名、奖助学金、入职材料、落户社保等书面通知场景的 AI Web 工作台。用户粘贴通知文字、导入网页链接，或上传截图/文字型 PDF 后，系统把非结构化通知转成一份<strong>可执行、可校验、可追溯</strong>的办事清单：</p>
 <ul>
-<li>截止时间与提醒；</li>
-<li>材料清单（必交 / 选填 / 条件材料）；</li>
-<li>办理步骤与先后依赖；</li>
-<li>可勾选的待办事项；</li>
-<li>每条要求的原文出处；</li>
-<li>补充通知的变化对比与用户确认；</li>
-<li>清单版本历史、CSV / Markdown 导出。</li>
+<li>截止时间与关键节点日期；</li>
+<li>材料清单（必交 / 选填 / 条件材料）及准备状态；</li>
+<li>办理步骤与前后依赖；</li>
+<li>DAG 三规则校验结果与下一步建议；</li>
+<li>现场场景级联诊断与最小不可行子集；</li>
+<li>Petri 状态机视图；</li>
+<li>附件下载、解析与原文依据；</li>
+<li>只读 Copilot 导航问答；</li>
+<li>语音输入入口（当前为 ASR mock 演示口径）。</li>
 </ul>
-<p>一句话：<strong>把“读完就忘”的通知，变成“可以照着做”的清单。</strong></p>
+<p>一句话：<strong>把“读完就忘”的通知，变成“下一步明确、材料不漏、结论可查”的办事清单。</strong></p>
 <h3>1.2 目标用户</h3>
 <ul>
-<li>在校学生：奖助学金、竞赛报名、证件办理、评优申报；</li>
-<li>社团 / 学院内勤：活动立项、场地申请、经费报销；</li>
-<li>职场人士：入职材料、资质办理、行政审批。</li>
+<li>在校学生：考研报名、奖助学金、竞赛报名、证件办理、评优申报；</li>
+<li>社团 / 学院内勤：活动立项、场地申请、材料汇总；</li>
+<li>职场新人：入职材料、资质办理、社保落户、项目申报。</li>
 </ul>
 <h3>1.3 使用方式</h3>
 <ol>
-<li>打开网页，在输入区粘贴通知文字，或上传截图 / 文字型 PDF；</li>
-<li>点击「AI 智能解析」，系统判断通知复杂度，输出极简 / 标准 / 完整流程三档结构；</li>
-<li>在「我们队的情况」勾选已准备材料、填写人数/视频等情况，点击「提交核对」；</li>
-<li>系统分三类告诉用户：已准备、缺少、需要确认；</li>
-<li>点击材料 / 步骤 / 待办后的「出处」，可以查看对应原文片段；</li>
-<li>把结果加入任务清单，可勾选、修改、保存、下载 CSV / Markdown；</li>
-<li>如果收到补充通知，使用「补充通知对比」，先预览差异，确认后再更新清单；</li>
-<li>日期工具会提示剩余天数、星期、周末/节假日和风险建议；</li>
-<li>材料库支持上传多份材料，并基于材料内容追问，回答附文件名与片段编号。</li>
+<li>打开工作台，在首屏输入通知文字，或点击“链接导入”填入公告链接，或上传截图/PDF，或按住说话（ASR mock）；</li>
+<li>查看首屏“下一步”卡片，点击打开材料表或对应 DAG 节点；</li>
+<li>在“材料”Tab 查看材料类型、条件、状态、模板附件与原文来源，标记已准备/撤销；</li>
+<li>在“流程 / DAG”Tab 查看节点覆盖、依赖闭包、时序约束三张规则卡与依赖图；</li>
+<li>点击“居住证年限不足 / 本地社保不满一年 / 工作证明缺失”体验场景级联变红、诊断栏最小不可行子集与级联路径；</li>
+<li>切换到“Petri 视图”查看库所/变迁/托肯；</li>
+<li>在“附件”Tab 下载/预览/解析附件；在“原文依据”Tab 查看引用；</li>
+<li>在右侧 Copilot 提问材料在哪、为什么缺材料、下一步做什么；</li>
+<li>在“我的任务 / 材料库 / 日历”查看任务、材料与日期安排，在右上角切换四套风格与夜间模式。</li>
 </ol>
+<blockquote>
+<p>口径说明：<code>/health</code> 的 <code>mode=real</code> 只代表主大模型使用真实 DeepSeek；当前 <code>/api/asr</code> 使用 <code>ASR_MOCK_TRANSCRIPT</code> 进行演示转写，不是真实语音识别。</p>
+</blockquote>
 <h2>2. 项目亮点</h2>
 <ol>
 <li>
-<p><strong>三档结构自适应</strong>
-   不是所有通知都给一堆字段。系统按复杂度输出 simple / standard / complex，简单通知只保留必要信息，复杂通知才展开审核、依赖、预警。</p>
+<p><strong>LLM + 确定性校验的神经符号式工作流</strong>
+   大模型负责从通知中抽取结构化 Matter；后端 DAG 规则引擎负责检查节点覆盖、依赖闭包、时序约束，输出可复现、可测试、可解释，不把“是否漏办”完全交给模型自由发挥。</p>
 </li>
 <li>
-<p><strong>每条要求可追溯</strong>
-   材料、步骤、待办、截止时间都可以带 <code>source_ref.quote</code>；没有原文依据的内容标为“系统建议”，不把 AI 补充伪装成原文。</p>
+<p><strong>现场场景级联与最小不可行子集</strong>
+   三个现场场景一键触发：故障节点先变红，下游沿依赖路径级联；诊断栏直接给出最小不可行子集、级联路径、原文依据、先补哪项和结论。</p>
 </li>
 <li>
-<p><strong>从“读通知”到“能执行”</strong>
-   输出不是一段总结，而是可勾选材料、可排序步骤、可保存待办、可导出清单。</p>
+<p><strong>DAG ↔ Petri 双视图</strong>
+   依赖图用于执行与诊断，Petri 视图用库所/变迁/托肯解释底层状态机（主案例 8 transitions / 4 tokens）；pflow 仅做离线可行性验证，不接主 UI。</p>
 </li>
 <li>
-<p><strong>补充通知有“预览—确认—留档”</strong>
-   改期、新增材料、删除材料先对比；没写“以此为准”时要求用户确认；确认后才更新并保留旧版本内容。</p>
+<p><strong>URL → Matter → DAG → 附件 → Copilot 全链路</strong>
+   链接预览发现 3 个附件，真实 <code>/api/analyze-url</code> 返回 9 项材料（6 项核心材料全部存在）/ 7 个节点，截止和标题统一为 2028 年考试 / 2027-12-08 17:00；demo 缓存带完整性校验，禁止薄结果污染。</p>
 </li>
 <li>
-<p><strong>多模态与降级</strong>
-   文字、截图、文字型 PDF 共用一套抽取管道；视觉模型不可用降级本地 OCR，无 Key 走离线 Mock，页面不白屏。</p>
+<p><strong>下一步优先的国赛工作台</strong>
+   首屏主动作固定为“下一步”；三栏布局 + 红黄绿交通灯 + 诊断栏 + 四套风格/夜间/390 移动端，把规则翻译成评委和用户一眼能懂的界面。</p>
 </li>
 <li>
-<p><strong>真实模型已落地</strong>
-   团队 Key 使用 DeepSeek Flash，真实文本 / 截图 / PDF / RAG / Function Calling 已完成首轮验收。</p>
+<p><strong>真实交付证据</strong>
+   smoke 18/18、DAG 回归 30/30、前端 75/75 单测、七档布局、真实彩排 9/9、23 张截图、联调报告与备份视频齐全。</p>
 </li>
 </ol>
 <h2>3. AI 技术落地与测试情况概述</h2>
 <h3>3.1 真实模型接入</h3>
 <ul>
-<li>文本与视觉模型：DeepSeek <code>deepseek-flash</code>；</li>
-<li>接口：OpenAI 兼容的 Chat Completions 调用格式；</li>
-<li>真实模式 <code>/health</code> 返回 <code>mode=real</code>。</li>
+<li>主模型：DeepSeek Flash（OpenAI-compatible Chat Completions）；</li>
+<li>真实模式 <code>/health</code> 返回 <code>mode=real</code>；</li>
+<li>结构化抽取 Prompt + JSON Schema + 代码规范化；<code>backend/fixtures/kaoyan_matter_mock.json</code> 与 demo 通知共同约束主案例。</li>
 </ul>
-<h3>3.2 已完成的真实测试</h3>
+<h3>3.2 国赛版核心测试</h3>
 <table>
 <thead>
 <tr>
@@ -98,49 +111,49 @@ ul, ol { padding-left: 6mm; }
 </thead>
 <tbody>
 <tr>
-<td><code>preflight.py</code> 演示前自检</td>
-<td>13/13</td>
+<td><code>scripts/smoke_national_api.py</code> 真实后端联调</td>
+<td><strong>18/18 PASS</strong>（连续两轮）</td>
 </tr>
 <tr>
-<td><code>smoke_test_hardening.py</code> 加固测试</td>
-<td>19/19</td>
+<td>DAG 回归</td>
+<td><strong>30/30 PASS</strong></td>
 </tr>
 <tr>
-<td><code>smoke_test_acceptance.py</code> 三档验收</td>
-<td>simple / standard / complex 3/3</td>
+<td>A 侧 DAG/场景单测</td>
+<td>13/13 + 6/6</td>
 </tr>
 <tr>
-<td>A 侧确定性测试</td>
-<td>95/95</td>
+<td>前端单测</td>
+<td><strong>75/75 PASS</strong></td>
 </tr>
 <tr>
-<td>真实文本样本</td>
-<td>3 条通过，单条约 20–42s</td>
+<td>前端 <code>npm run ci</code></td>
+<td>typecheck / lint / test / build 通过</td>
 </tr>
 <tr>
-<td>真实截图</td>
-<td>通过，约 9.6s，日期归一化为 ISO</td>
+<td>七档布局检查</td>
+<td>1920 / 1440 / 1083 / 1024 / 1000 / 760 / 390 全部通过</td>
 </tr>
 <tr>
-<td>真实 PDF</td>
-<td>通过，约 21.6s</td>
+<td>真实浏览器彩排</td>
+<td>三轮 × 三场景 <strong>9/9</strong>；5 个红色级联节点、诊断栏正常、Petri 8/4、无降级横幅、控制台 0 错</td>
 </tr>
 <tr>
-<td>RAG 追问</td>
-<td>材料内回答附出处；材料外明确拒答</td>
-</tr>
-<tr>
-<td>日期工具</td>
-<td>真实 Function Calling，<code>tool_trace</code> 可见</td>
+<td>CI</td>
+<td>GitHub Actions main #87 成功</td>
 </tr>
 </tbody>
 </table>
-<h3>3.3 测试方法与数据</h3>
-<ul>
-<li>演示数据：<code>docs/demo-kit/</code>，包含普通通知、完整流程、截图、文字型 PDF、补充通知对、标准答案；</li>
-<li>测试文档：<code>docs/AI侧测试用例与答案.md</code>、<code>docs/第三阶段测试用例.md</code>；</li>
-<li>内测计划：在完成公网/内网穿透部署后，邀请同学按“上传→解析→核对→保存→追问→对比”完整流程试用，记录卡点并修复；内测结果将在提交前补入本文件。</li>
-</ul>
+<h3>3.3 主案例实测数据</h3>
+<pre><code class="language-text">标题：2028年硕士研究生招生考试报名通知
+截止：2027-12-08T17:00:00+08:00
+材料：9 项（核心 6 项：考研报名表、学籍在线验证报告、身份证正反面、
+            近期证件照、报考点确认码、考生诚信承诺书）
+DAG：7 个节点
+附件：3 个
+场景：residence_permit → n4/n5/n6/n7/n8 blocked；仅 n5 scenario_fault=true
+Petri：8 transitions / 4 tokens（默认 8 节点主案例）
+</code></pre>
 <h2>4. 关键技术</h2>
 <table>
 <thead>
@@ -152,67 +165,75 @@ ul, ol { padding-left: 6mm; }
 <tbody>
 <tr>
 <td>结构化抽取</td>
-<td>Prompt + JSON Schema + 代码字段裁剪；三档模式；空字段修补</td>
+<td>Prompt + JSON Schema + 字段互斥裁剪 + 复杂度重算 + 空字段修补</td>
+</tr>
+<tr>
+<td>链接解析</td>
+<td><code>/api/url/preview</code> 安全抓取；<code>/api/analyze-url</code> 抽取；demo cache 完整性校验</td>
+</tr>
+<tr>
+<td>附件链路</td>
+<td>受控下载地址、元数据存储、正文解析、附件↔材料映射</td>
+</tr>
+<tr>
+<td>DAG 三规则</td>
+<td>节点覆盖、依赖闭包、时序约束；节点状态与下一步计算</td>
+</tr>
+<tr>
+<td>场景级联</td>
+<td><code>scenario_state</code> / <code>scenario_fault</code>、<code>affected_paths</code>、<code>infeasible_subset</code>、诊断解释</td>
+</tr>
+<tr>
+<td>Petri 映射</td>
+<td>任务→变迁、状态→库所、完成→托肯；前后端可视化</td>
 </tr>
 <tr>
 <td>防幻觉</td>
-<td><code>source_ref.quote</code>、<code>is_suggestion</code>、无依据拒答、外部材料库约束</td>
+<td><code>source_ref.quote</code>、<code>is_suggestion</code>、原文依据 Tab、RAG 材料外拒答（后端保留）</td>
 </tr>
 <tr>
-<td>RAG</td>
-<td>文本切片、片段编号、中文二元组 / LCS 检索、Top-K 上下文、附出处回答</td>
+<td>Copilot</td>
+<td><code>/api/assistant</code> 只读导航问答，按问题返回答案与面板动作，不修改 Matter</td>
 </tr>
 <tr>
 <td>多模态</td>
-<td>截图视觉模型、RapidOCR 兜底、文字型 PDF pypdf/pymupdf</td>
-</tr>
-<tr>
-<td>Agent / 工具调用</td>
-<td><code>check_date</code> Function Calling、工具轨迹、失败兜底</td>
-</tr>
-<tr>
-<td>通知变化</td>
-<td>两份 Matter 差异、增量合并、受影响待办、用户确认、<code>change_log</code></td>
+<td>截图视觉模型 + RapidOCR 兜底；文字型 PDF 解析；ASR 当前 mock</td>
 </tr>
 <tr>
 <td>工程化</td>
-<td>FastAPI、Vite、本地 JSON 原子写、Docker、Render/VPS 部署配置、会话隔离、限流</td>
+<td>FastAPI + Vite + 原生 JS/TS 适配层；Vitest 75；CDP 布局检查；Docker/Nginx；CI；会话隔离与限流</td>
 </tr>
 <tr>
-<td>可测试性</td>
-<td>9 套后端自测、A 侧 95 项确定性检查、preflight 一键自检</td>
+<td>可选工具</td>
+<td><code>src/mcp_server.py</code> 最小 MCP stdio Server 与 Function Calling 测试（后端保留）</td>
 </tr>
 </tbody>
 </table>
 <h2>5. 项目相关图片</h2>
-<p>以下均为当前系统真实界面截图，使用虚构演示数据。</p>
-<p><img alt="页面概览" src="assets/screenshot-overview.png" /></p>
-<p><em>图 1：页面概览——左侧日历、右侧通知输入与任务清单。</em></p>
-<p><img alt="AI 解析结果卡" src="assets/screenshot-ai-result.png" /></p>
-<p><em>图 2：输入通知后的 AI 解析结果卡：截止时间、流程步骤、材料清单、查看依据。</em></p>
-<p><img alt="加入任务清单" src="assets/screenshot-task-added.png" /></p>
-<p><em>图 3：点击“把这个通知加入任务清单”，提示已加入。</em></p>
-<p><img alt="查看原文通知" src="assets/screenshot-source-modal.png" /></p>
-<p><em>图 4：点击任务即可查看原文通知，保证可追溯。</em></p>
-<p><img alt="任务清单与日历联动" src="assets/screenshot-calendar.png" /></p>
-<p><em>图 5：任务清单与日历联动，显示剩余天数与紧急程度。</em></p>
-<p><img alt="材料库与追问" src="assets/screenshot-material-library.png" /></p>
-<p><em>图 6：材料库与追问入口，支持下载清单和基于材料提问。</em></p>
+<p>以下为当前国赛版界面截图，使用虚构演示数据。</p>
+<p><img alt="工作台首屏" src="../frontend/docs/guosai/screenshots/01-workspace-1920.png" /></p>
+<p><em>图 1：国赛工作台首屏——下一步优先、三栏布局、Agent 与 Copilot。</em></p>
+<p><img alt="材料表" src="../frontend/docs/guosai/screenshots/02-materials-1920.png" /></p>
+<p><em>图 2：材料表——材料类型、条件、状态、模板附件、原文来源与操作。</em></p>
+<p><img alt="DAG 场景级联与诊断" src="../frontend/docs/guosai/screenshots/20-dag-scenario-1920.png" /></p>
+<p><em>图 3：现场场景级联——故障源与下游 5 个节点变红，诊断栏给出最小不可行子集与级联路径。</em></p>
+<p><img alt="Petri 状态机视图" src="../frontend/docs/guosai/screenshots/21-petri-view-1920.png" /></p>
+<p><em>图 4：Petri 状态机视图——库所 / 变迁 / 托肯，8 transitions / 4 tokens。</em></p>
+<p><img alt="移动端" src="../frontend/docs/guosai/screenshots/07-mobile-390.png" /></p>
+<p><em>图 5：390px 移动端自适应，无横向滚动。</em></p>
 <h2>6. 是否发表过或获奖</h2>
-<p>本项目<strong>未发表过，也未获奖过</strong>。</p>
+<p>本项目在省赛阶段获得省级三等奖（未发表论文）。国赛阶段在原有作品基础上完成重大升级：新增国赛工作台、链接解析、附件库、DAG 三规则、三场景级联、最小不可行子集诊断、Petri 状态机视图、Copilot 与真实联调验证，目前国赛奖项尚未公布。</p>
 <h2>7. 是否在其他项目基础上优化</h2>
-<p>本项目为本次比赛独立开发。Git 历史从团队自研的文字通知解析原型开始，后续在本项目内迭代出三档结构、RAG、多模态、补充通知对比、日期工具、会话隔离等能力；<strong>未基于其他现成开源项目做二次开发</strong>。</p>
+<p>本项目为本次比赛独立开发，未基于其他现成开源项目二次开发。Git 历史从团队自研的文字通知解析原型开始，省赛后在本项目内迭代出国赛工作台、DAG 规则引擎、场景级联、Petri 视图、URL 解析、附件链路与 Copilot。<code>docs/pflow-spike</code> 仅用于 Petri 可视化技术可行性验证，未接入产品主 UI，主 UI 使用自研 SVG 与 Petri 视图。</p>
 <h2>8. 当前边界与后续规划</h2>
-<p>当前版本优先保证“可演示、可核验、可执行”，仍有清晰边界：</p>
 <ul>
-<li><strong>文档类型</strong>：重点支持清晰截图和文字型 PDF；扫描版 PDF、复杂表格、手写体、印章遮挡仍需人工核对或改用截图；</li>
-<li><strong>检索方式</strong>：当前是混合词法检索（同义扩展 + IDF/BM25 近似 + 连续短语 + 去重 + 领域锚点），不是向量检索；本轮评测中材料内 Recall@3 为 10/10，材料外误召回从 2/5 降到 0/5；跨段落归纳仍有提升空间，后续计划加入向量检索与重排；</li>
-<li><strong>条件与复杂分支</strong>：已支持“大一/大二”这类条件材料和年级过滤；多层嵌套条件（如“应届生且已入党……”）仍在后续规划；</li>
-<li><strong>通知变化</strong>：已支持补充通知增量合并、用户确认和版本留档；连续多份补充通知、跨段落语义改期仍需要更多测试；</li>
-<li><strong>日期与校历</strong>：已支持周末和常见固定节假日提示；农历节日、地方假期、调休需要以学校/单位通知为准；</li>
-<li><strong>会话与权限</strong>：<code>X-Session-Id</code> 提供浏览器会话隔离，但不是登录鉴权；账号体系、多人协作、权限管理属于后续规划；</li>
-<li><strong>提醒</strong>：已生成 DDL 提醒任务，浏览器/系统推送尚未接入；</li>
-<li><strong>部署与演示</strong>：Docker / Render / VPS 配置已准备，公网地址与演示视频将在提交前补齐。</li>
+<li><strong>语音识别</strong>：<code>/api/asr</code> 当前为 mock 演示口径，不是真实语音识别；后续接入真实 ASR 并完善隐私合规。</li>
+<li><strong>账号与权限</strong>：当前使用 <code>X-Session-Id</code> 做浏览器会话隔离，没有登录与多用户权限体系；后续支持账号、协作与权限管理。</li>
+<li><strong>文档与 OCR</strong>：重点支持清晰截图与文字型 PDF；扫描版 PDF、手写体、复杂表格仍需人工确认或改用截图。</li>
+<li><strong>检索与省赛能力</strong>：RAG 追问、补充通知对比、清单导出、日期工具、MCP 等后端能力保留；国赛主工作台聚焦单通知全链路，后续将把这些能力整合进高级工具面板。</li>
+<li><strong>在线演示</strong>：当前使用 cpolar 临时公网入口，仍存在隧道波动风险；后续部署到固定云服务器/域名并配置 HTTPS。</li>
+<li><strong>评测</strong>：已具备规则、接口、前端与布局测试；后续补充“LLM-only vs LLM+DAG”消融评测与更多真实用户测试。</li>
 </ul>
-<p>后续迭代方向：向量检索与重排、复杂条件分支、多文件合并、日历/飞书同步、多人协作、移动端体验优化。</p>
-</body></html>
+<p>后续迭代方向：真实 ASR、向量检索与重排、复杂条件分支、多文件合并、日历/飞书同步、多人协作、移动端体验优化。</p>
+</body>
+</html>

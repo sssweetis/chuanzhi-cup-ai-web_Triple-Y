@@ -16,7 +16,7 @@ HTML = """<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>通知抽取助手 · 技术文档（Triple Y）</title>
+<title>不漏办 · Triple Y 工作台 技术文档</title>
 <style>
   @page { size: A4; margin: 15mm 14mm; }
   body { font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif;
@@ -33,6 +33,8 @@ HTML = """<!doctype html>
   code { background: #f2f4f7; padding: .2mm 1mm; border-radius: 2px; }
   blockquote { border-left: 3px solid #999; margin: 3mm 0; padding: 1mm 0 1mm 4mm; color: #555; background: #fafafa; }
   ul, ol { padding-left: 6mm; }
+  img { max-width: 100%; max-height: 95mm; display: block; margin: 3mm auto 1mm; }
+  h1 + blockquote { text-align: center; }
   .toolbar { position: fixed; top: 10px; right: 10px; }
   .toolbar button { padding: 8px 14px; font-size: 13px; cursor: pointer; }
   @media print { .toolbar { display: none; } body { max-width: none; padding: 0; } }

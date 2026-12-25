@@ -108,3 +108,28 @@ C 需要配置以下环境变量，用于接通大模型 API 与本地调试：
    - 确保设置后重启了 PowerShell 或 IDE。  
    - 如果用 `setx`，需要新开窗口才能生效。  
    - 如果用 `.env`，确认程序已调用 `load_dotenv()`。
+
+---
+
+## 国赛相关环境变量（2026-12-25）
+
+| 变量名 | 默认 | 说明 |
+|---|---|---|
+| `URL_PREVIEW_MAX_BYTES` | `2097152` | 链接预览最大响应字节 |
+| `URL_PREVIEW_TIMEOUT` | `10` | 链接抓取超时（秒） |
+| `URL_PREVIEW_MAX_REDIRECTS` | `3` | 最大重定向次数 |
+| `DEMO_ALLOW_LOCAL` | `0` | 仅演示环境设为 `1`，允许本地 demo 页面 |
+| `DEMO_ALLOWED_HOSTS` | `127.0.0.1,localhost` | 允许的 demo 主机白名单 |
+| `DEMO_ANALYZE_MAX_ATTEMPTS` | `3` | demo 解析最大重试次数 |
+| `DEMO_MIN_MATERIALS` | `6` | demo Matter 最小材料数（核心 6 项） |
+| `DEMO_MIN_DAG_NODES` | `5` | demo Matter 最小 DAG 节点数 |
+| `DEMO_MIN_STEPS` | `5` | demo Matter 最小步骤数 |
+| `DEMO_MATTER_CACHE_ENABLED` | `1` | 是否启用 demo Matter 缓存 |
+| `DEMO_ALLOW_THIN_FALLBACK` | `0` | 是否允许薄结果缓存（国赛默认禁止） |
+| `DEMO_MATTER_CACHE_FILE` | `backend/data/demo_matter_cache.json` | 缓存文件路径 |
+| `ASR_API_KEY` / `ASR_BASE_URL` / `ASR_MODEL` | 空 / OpenAI / `whisper-1` | 真实 ASR 配置入口 |
+| `ASR_MOCK_TRANSCRIPT` | 空 | 演示环境 mock 转写文本；生产不要设置 |
+| `COPILOT_LLM_POLISH` | `0` | Copilot 真实模型润色开关（默认关闭） |
+| `VITE_PROXY_TARGET` | `http://10.182.145.251:8008` | 前端开发代理目标，可临时指向本机 8008 |
+
+> 当前演示口径：`/api/asr` 使用 `ASR_MOCK_TRANSCRIPT`（mock），不是真实语音识别；`/health mode=real` 只代表主大模型 real。完整示例见 `backend/.env.example`。

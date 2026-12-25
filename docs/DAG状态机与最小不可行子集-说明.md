@@ -243,7 +243,7 @@ B 只要按 `scenario_state === 'blocked' | 'removed'` 上红色，整条级联�
 
 ```text
 test_dag_scenario.py   6/6 OK
-test_dag_national.py   12/12 OK
+test_dag_national.py   13/13 OK（test_dag_scenario.py 6/6，DAG 回归 30/30）
 smoke_test_dag.py      5/5 OK
 smoke_test_assistant.py 6/6 OK
 smoke_test_demo_matter.py 4/4 OK

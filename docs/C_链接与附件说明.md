@@ -1,6 +1,6 @@
 ﻿# C 侧：链接、附件、DAG 与 ASR 说明（国赛版）
 
-> 更新时间：2026-11-28
+> 更新时间：2026-12-25（国赛最终版）
 > 分支：`feat/national-url`
 > 最终候选版：2026-12-03 23:59
 > 目标：薄、稳、安全地支撑前端的链接导入、附件下载、DAG 校验和单轮语音输入。
@@ -228,14 +228,14 @@ http://127.0.0.1:8000/demo/notice/考研报名
 
 ```text
 smoke_test_url_preview.py: 13/13
-Demo Matter / analyze-url 稳定性测试: 25/25
+Demo Matter / analyze-url 稳定性测试: 25/25（国赛版真实缓存：9 项材料 / 7 节点 / 6 项核心材料齐全）
 smoke_test_attachments.py: 6/6
 smoke_test_dag.py: 5/5
-test_dag_national.py: 12/12
+test_dag_national.py: 13/13
 smoke_test_attachment_mapping.py: 2/2
 smoke_test_assistant.py: 6/6
 smoke_test_asr.py: 4/4
-scripts/smoke_national_api.py: 12/12
+scripts/smoke_national_api.py: 18/18（连续两轮；DAG 回归 30/30）
 ```
 
 已覆盖：URL 协议/私网/metadata 拒绝、正文与附件发现、DOCX/XLSX/PDF 本地解析、DAG 12 类正式规则、附件↔材料映射、Copilot 只读回答、ASR mock/格式/空音频/大小限制。

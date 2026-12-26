@@ -33,6 +33,7 @@ HTML = """<!doctype html>
   code { background: #f2f4f7; padding: .2mm 1mm; border-radius: 2px; }
   blockquote { border-left: 3px solid #999; margin: 3mm 0; padding: 1mm 0 1mm 4mm; color: #555; background: #fafafa; }
   ul, ol { padding-left: 6mm; }
+  img[src*="drawer"] { width: 60%; max-height: none; }
   img { max-width: 100%; max-height: 95mm; display: block; margin: 3mm auto 1mm; }
   h1 + blockquote { text-align: center; }
   .toolbar { position: fixed; top: 10px; right: 10px; }

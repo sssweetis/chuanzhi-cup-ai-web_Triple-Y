@@ -15,6 +15,7 @@
   table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 2.5mm 0; page-break-inside: avoid; }
   th, td { border: 1px solid #b9b9b9; padding: 1.6mm 2mm; vertical-align: top; }
   th { background: #f2f2f2; }
+  img[src*="drawer"] { width: 72%; max-height: none; }
   img { max-width: 100%; max-height: 105mm; display: block; margin: 3mm auto 1mm; }
   pre { background: #f6f8fa; border: 1px solid #e1e4e8; padding: 3mm; font-size: 9pt;
         white-space: pre-wrap; word-break: break-all; page-break-inside: avoid; }
@@ -241,14 +242,14 @@ Petri：8 transitions / 4 tokens（默认 8 节点主案例）
 <p><em>图 4：Petri 状态机视图——库所 / 变迁 / 托肯，8 transitions / 4 tokens。</em></p>
 <p><img alt="移动端" src="../frontend/docs/guosai/screenshots/07-mobile-390.png" /></p>
 <p><em>图 5：390px 移动端自适应，无横向滚动。</em></p>
-<p><img alt="高级工具-材料追问" src="../frontend/docs/guosai/screenshots/24-advanced-ask-1920.png" /></p>
-<p><em>图 6：高级工具——材料追问（RAG）带原文出处，材料外问题明确拒答。</em></p>
-<p><img alt="高级工具-通知对比" src="../frontend/docs/guosai/screenshots/25-advanced-compare-1920.png" /></p>
-<p><em>图 7：高级工具——补充通知对比，展示截止时间变化、新增材料与受影响待办。</em></p>
-<p><img alt="高级工具-导出清单" src="../frontend/docs/guosai/screenshots/26-advanced-export-1920.png" /></p>
-<p><em>图 8：高级工具——先保存当前清单，再导出 CSV / Markdown。</em></p>
-<p><img alt="高级工具-日期核对" src="../frontend/docs/guosai/screenshots/27-advanced-date-1920.png" /></p>
-<p><em>图 9：高级工具——日期核对，显示星期、剩余天数和建议日期。</em></p>
+<p><img alt="高级工具-材料追问" src="../frontend/docs/guosai/screenshots/28-advanced-ask-drawer.png" /></p>
+<p><em>图 6：高级工具——材料追问（RAG）：上传 TXT/Markdown/PDF 后基于材料回答并附原文出处，材料外问题明确拒答。</em></p>
+<p><img alt="高级工具-通知对比" src="../frontend/docs/guosai/screenshots/29-advanced-compare-drawer.png" /></p>
+<p><em>图 7：高级工具——补充通知对比：输入原通知与补充通知，识别截止时间变化、新增材料、受影响待办与人工确认项。</em></p>
+<p><img alt="高级工具-导出清单" src="../frontend/docs/guosai/screenshots/30-advanced-export-drawer.png" /></p>
+<p><em>图 8：高级工具——导出清单：先保存国赛工作台当前清单，再导出 CSV / Markdown，失败时不会下载错误文件。</em></p>
+<p><img alt="高级工具-日期核对" src="../frontend/docs/guosai/screenshots/31-advanced-date-drawer.png" /></p>
+<p><em>图 9：高级工具——日期核对：默认读取当前 Matter 截止日期，核对星期、剩余天数、节假日与建议提前日期。</em></p>
 <h2>6. 是否发表过或获奖</h2>
 <p>本项目在省赛阶段获得省级三等奖（未发表论文）。国赛阶段在原有作品基础上完成重大升级：新增国赛工作台、链接解析、附件库、DAG 三规则、三场景级联、最小不可行子集诊断、Petri 状态机视图、Copilot，并把省赛已有的材料追问（RAG）、通知对比、导出清单、日期核对接回“高级工具”抽屉，完成真实联调验证；目前国赛奖项尚未公布。</p>
 <h2>7. 是否在其他项目基础上优化</h2>

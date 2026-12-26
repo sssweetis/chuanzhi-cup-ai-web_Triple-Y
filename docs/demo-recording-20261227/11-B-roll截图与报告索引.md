@@ -16,7 +16,8 @@
 - 四套风格/夜间：`12`–`19`（classic/clear/grand/focus/picker/night-focus/night-clear/day-clear）
 - DAG 场景 1920/1083：`20-dag-scenario-1920.png`、`22-dag-scenario-1083.png`
 - Petri 1920/1083：`21-petri-view-1920.png`、`23-petri-view-1083.png`
-- 高级工具 4 Tab：`24-advanced-ask-1920.png`、`25-advanced-compare-1920.png`、`26-advanced-export-1920.png`、`27-advanced-date-1920.png`
+- 高级工具 4 Tab（原始全屏）：`24-advanced-ask-1920.png`、`25-advanced-compare-1920.png`、`26-advanced-export-1920.png`、`27-advanced-date-1920.png`
+- 高级工具 4 Tab（清晰抽屉裁切版，作品介绍文档使用）：`28-advanced-ask-drawer.png`、`29-advanced-compare-drawer.png`、`30-advanced-export-drawer.png`、`31-advanced-date-drawer.png`
 
 报告：
 - `frontend/docs/guosai/B_真实联调报告.json`

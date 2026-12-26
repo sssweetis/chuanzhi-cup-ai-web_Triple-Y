@@ -23,7 +23,8 @@ def inline_img(match):
         return match.group(0)
     mime = mimetypes.guess_type(path)[0] or "image/png"
     data = base64.b64encode(open(path, "rb").read()).decode("ascii")
-    return '<img alt="%s" src="data:%s;base64,%s">' % (alt, mime, data)
+    cls = ' class="drawer-shot"' if "drawer" in rel else ""
+    return '<img alt="%s"%s src="data:%s;base64,%s">' % (alt, cls, mime, data)
 
 
 body = re.sub(r'<img alt="([^"]*)" src="([^"]+)"\s*/?>', inline_img, body)
@@ -44,6 +45,7 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; margin: 14px 0;
 th, td { border: 1px solid #cfcfcf; padding: 7px 9px; vertical-align: top; }
 th { background: #f1f1f7; }
 img { max-width: 100%; display: block; margin: 16px auto 6px; border: 1px solid #e5e5ee; border-radius: 8px; }
+img.drawer-shot { width: 78%; max-height: none; }
 code { background: #f2f4f7; padding: 2px 5px; border-radius: 3px; }
 pre { background: #f6f8fa; border: 1px solid #e1e4e8; padding: 12px; overflow-x: auto; }
 </style></head><body>

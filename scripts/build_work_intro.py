@@ -29,6 +29,7 @@ HTML = """<!doctype html>
   table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin: 2.5mm 0; page-break-inside: avoid; }
   th, td { border: 1px solid #b9b9b9; padding: 1.6mm 2mm; vertical-align: top; }
   th { background: #f2f2f2; }
+  img[src*="drawer"] { width: 72%; max-height: none; }
   img { max-width: 100%; max-height: 105mm; display: block; margin: 3mm auto 1mm; }
   pre { background: #f6f8fa; border: 1px solid #e1e4e8; padding: 3mm; font-size: 9pt;
         white-space: pre-wrap; word-break: break-all; page-break-inside: avoid; }

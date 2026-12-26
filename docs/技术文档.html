@@ -32,9 +32,10 @@
 <blockquote>
 <p>队伍：Triple Y（A 李丹阳 / B 敬柯盈 / C 方可圆）
 比赛：传智杯 AI WEB 网页开发挑战赛 · 国赛最终版
-版本：v2.0 ｜ 日期：2026-12-25
-基线：<code>main @ 03d56db</code>（合并 <code>feat/national-integration @ 317b4ee</code>）
-主案例：<code>2028年硕士研究生招生考试报名资格与报考点材料核对</code>，截止 <code>2027-12-08 17:00</code></p>
+版本：v2.1 ｜ 日期：2026-12-26
+基线：<code>main</code> 合并提交 <code>77b16d2</code>（合入 <code>feat/national-integration @ 9db2792</code>）
+在线演示：前端 <code>https://6b096305.r22.cpolar.top/</code> ｜ 后端 <code>https://37137720.r22.cpolar.top/</code>
+主案例：<code>2028年硕士研究生招生考试报名资格与报考点材料核对</code>，截止 <code>2027-12-08 17:00</code>（通用底座上的一个具体实例）</p>
 </blockquote>
 <h2>目录</h2>
 <ol>
@@ -81,12 +82,16 @@
 <td>把“读通知”变成“照着做”，并提前发现遗漏、依赖冲突与不可行场景</td>
 </tr>
 <tr>
+<td>通用技术底座</td>
+<td>面向多类型通知：Matter 模型、URL/文字/截图/PDF 解析、附件链路、DAG 三规则、场景级联、MIS、Petri、Copilot、材料追问/通知对比/导出/日期工具</td>
+</tr>
+<tr>
 <td>主案例</td>
-<td>2028 年硕士研究生招生考试报名，截止 2027-12-08 17:00</td>
+<td>2028 年硕士研究生招生考试报名，截止 2027-12-08 17:00（具体演示实例，不是唯一支持类型）</td>
 </tr>
 <tr>
 <td>国赛关键词</td>
-<td>链接解析、附件库、DAG 三规则、场景级联、最小不可行子集、Petri 视图、Copilot</td>
+<td>带时间窗偏序集、DAG 三规则、确定性约束求解、场景级联、最小不可行子集、有限状态可达性、Petri 视图、Copilot、高级工具</td>
 </tr>
 </tbody>
 </table>
@@ -107,7 +112,18 @@
           └─ Copilot 只读问答（/api/assistant）
           ▼
 国赛工作台：下一步、材料表、DAG/诊断/Petri、附件、原文依据、任务/材料库/日历
+          └─ 高级工具：材料追问(RAG) / 通知对比 / 导出清单 / 日期核对
 </code></pre>
+<h3>1.4 理论表述与通用底座</h3>
+<p><strong>核心表述（答辩口径）</strong>：</p>
+<blockquote>
+<p>大模型能总结通知，但大模型无法保证它没有漏掉隐性依赖。我们把通知办理建模为一个<strong>带有时间窗的偏序集（DAG 约束网络）</strong>。我们的“不漏办”不是靠模型再读一遍，而是靠<strong>确定性代码的约束求解</strong>：只要漏了前置，<strong>闭包就会断裂</strong>；只要卡了时间，<strong>时序约束就会报错</strong>；并且<strong>可证伪</strong>——只要删掉一个节点，它一定会标红不可行子集。系统底层机制本质上是基于<strong>有限状态机的可达性分析</strong>，通过引入<strong>约束传播与最小不可行子集求解</strong>，帮用户精准定位到底是哪几个条件冲突了。</p>
+</blockquote>
+<ul>
+<li><strong>实现聚焦</strong>：主界面把考研报名通知作为具体实例，方便讲清楚“材料表 → DAG 规则 → 场景级联 → MIS → Petri”的完整链路。</li>
+<li><strong>对外能力</strong>：底层 Matter / 解析 / 附件 / DAG 规则 / MIS / Petri / Copilot / 高级工具面向多种通知类型复用，具备通用技术底座。</li>
+<li><strong>边界声明</strong>：当前约束求解为确定性图算法与状态可达性分析实现（约束传播、闭包检查、场景级联、最小不可行子集求解），不夸大为外部 CP-SAT 求解器；MIS 求解策略围绕依赖闭包与故障源传播实现可解释结果。</li>
+</ul>
 <hr />
 <h2>2. 需求分析</h2>
 <h3>2.1 用户任务</h3>
@@ -393,14 +409,30 @@
 <li>输出 <code>places / transitions / arcs / marking</code> 供前端绘制并解释“可执行/被阻断”。</li>
 </ul>
 <p>主案例默认 8 个节点对应 <strong>9 places / 8 transitions / 18 arcs / 4 tokens</strong>。pflow 仅保留 <code>docs/pflow-spike/</code> 作为可行性材料，不接入主 UI；主 UI 使用自研 SVG + Petri 视图。</p>
-<h3>4.9 RAG、Copilot 与工具能力</h3>
+<h3>4.9 理论建模：带时间窗偏序集、可达性与 MIS</h3>
+<p><strong>形式化视角</strong>：</p>
+<ul>
+<li><strong>偏序集 / DAG 约束网络</strong>：每个必办节点是偏序元素，依赖边定义先后关系；节点带时间窗 <code>not_before / due_at</code>，边可带 <code>min_wait_seconds</code> 等等待约束。</li>
+<li><strong>确定性约束求解</strong>：</li>
+<li><code>node_coverage</code>：必办节点集合是否被完成集合覆盖；</li>
+<li><code>dependency_closure</code>：已完成集合是否对前置依赖闭合；漏掉前置时闭包断裂；</li>
+<li><code>temporal_constraint</code>：节点/边的时间窗是否满足；卡时间时时序约束报错。</li>
+<li><strong>可证伪性</strong>：删除任意一个必办节点或注入缺失，规则引擎一定标出 <code>node_coverage</code> 违规，并在场景下给出不可行子集/红色级联；可单测复现。</li>
+<li><strong>有限状态机可达性</strong>：将任务状态映射为 Petri 网（库所/变迁/托肯），用可达性解释“可执行 / 被阻断”；主案例 8 transitions / 4 tokens。</li>
+<li><strong>最小不可行子集（MIS）</strong>：从故障源出发沿依赖闭包做约束传播与可达性分析，求解最小必要冲突集合，再由诊断栏给出“先补哪项 + 原文依据 + 级联路径”。当前实现为确定性图算法与约束传播，不夸大为外部 CP-SAT 求解器。</li>
+<li><strong>通用底座 vs 具体实例</strong>：上述建模不依赖“考研”字样；证书/奖助学金/入职/落户等通知只要转为 Matter+DAG 即复用同一规则、MIS、Petri 与证据链。主页考研通知是演示实例。</li>
+</ul>
+<h3>4.10 RAG、Copilot 与工具能力</h3>
 <ul>
 <li><strong>原文可追溯</strong>：Matter 中材料、步骤、待办、截止时间携带 <code>source_ref.quote</code>；无原文依据的 AI 建议标 <code>is_suggestion</code>。</li>
-<li><strong>材料 RAG</strong>：省赛已有的 <code>/api/ask</code>、<code>/api/evidence</code>、材料库切片与混合词法检索保留，回答附出处、材料外拒答。</li>
+<li><strong>材料 RAG</strong>：<code>POST /api/files</code> 上传 TXT/MD/PDF 材料 → <code>GET /api/files</code>（<code>data.items</code>）→ <code>POST /api/ask</code>（混合词法检索 + A 侧 RAG 防幻觉问答），回答附 <code>sources/evidence_chunks</code> 出处，材料外明确拒答；已接入工作台“高级工具 → 材料追问”。</li>
+<li><strong>通知对比</strong>：<code>POST /api/compare</code> 支持 matter/text 输入，输出 <code>diff.changes / affected_todos / confirmation_needed / has_difference</code>；已接入“高级工具 → 通知对比”。</li>
+<li><strong>保存与导出</strong>：<code>POST /api/prepare-list/save</code> → <code>GET /api/export</code>（UTF-8 BOM CSV）/ <code>GET /api/prepare-list/{id}/export?format=md</code>；已接入“高级工具 → 导出清单”，JSON 错误 envelope 不伪装为下载。</li>
+<li><strong>日期核对</strong>：<code>POST /api/tools/check-date</code> 返回星期/剩余天数/建议日期；已接入“高级工具 → 日期核对”。</li>
 <li><strong>Copilot</strong>：<code>POST /api/assistant</code> 只读导航助手，按问题返回答案、引用与面板动作（打开材料/DAG/附件 Tab 并高亮），不修改 Matter；接口失败回退本地导航。</li>
 <li><strong>MCP / Function Calling</strong>：<code>src/mcp_server.py</code> 提供最小 MCP stdio Server（initialize / tools/list / tools/call），日期核对等工具调用测试保留；主工作台未强依赖 MCP，避免演示失败。</li>
 </ul>
-<h3>4.10 AI 安全与可控性</h3>
+<h3>4.11 AI 安全与可控性</h3>
 <ul>
 <li>密钥仅从后端环境变量读取，<code>.env</code> 不入库；<code>pre_submit_check.py</code> 扫描常见密钥模式。</li>
 <li>URL 抓取限制协议/私网/回环/保留地址；附件下载只返回受控相对路径。</li>
@@ -455,14 +487,49 @@
 <li>Copilot 快捷问题与自由输入调用 <code>/api/assistant</code>；加载时禁用并显示状态；回答可附带面板动作（切 Tab/高亮材料或附件）。</li>
 <li>语音按钮支持按住录音、转写中、成功插入、失败重试/改用文字；当前 <code>ASR_MOCK_TRANSCRIPT</code> 返回演示转写，界面与文档明确标注 mock。</li>
 </ul>
+<h3>5.8 高级工具抽屉（省赛能力接回国赛工作台）</h3>
+<p><img alt="高级工具-材料追问" src="../frontend/docs/guosai/screenshots/24-advanced-ask-1920.png" /></p>
+<p>顶部工具栏“高级工具”按钮打开右侧抽屉（390 移动端全屏，支持遮罩/Esc 关闭），4 个 Tab：</p>
+<table>
+<thead>
+<tr>
+<th>Tab</th>
+<th>已有后端接口</th>
+<th>界面能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>材料追问</td>
+<td><code>POST /api/files</code>、<code>GET /api/files</code>（<code>data.items</code>）、<code>DELETE /api/files/{id}</code>、<code>POST /api/ask</code></td>
+<td>上传 TXT/MD/PDF、示例材料、文件列表/删除、带出处回答、材料外拒答</td>
+</tr>
+<tr>
+<td>通知对比</td>
+<td><code>POST /api/compare</code></td>
+<td>原通知/补充通知对比，差异项、受影响待办、人工确认项，loading 状态</td>
+</tr>
+<tr>
+<td>导出清单</td>
+<td><code>POST /api/prepare-list/save</code>、<code>GET /api/export</code>、<code>GET /api/prepare-list/{id}/export?format=md</code></td>
+<td>先保存当前清单再下载 <code>tasks.csv</code> / <code>tasks.md</code>，识别 HTTP 200 JSON 错误 envelope</td>
+</tr>
+<tr>
+<td>日期核对</td>
+<td><code>POST /api/tools/check-date</code></td>
+<td>默认读取当前 Matter 截止日期，展示星期/剩余天数/节假日/建议日期/人工确认提示</td>
+</tr>
+</tbody>
+</table>
+<p>这些能力省赛后端已经实现并有 <code>scripts/smoke_provincial_tools.py</code> 12 项回归（8008 / 5173 / 公网），国赛阶段只补前端入口与渲染，不重写后端。</p>
 <hr />
 <h2>6. 前端工程与体验</h2>
 <h3>6.1 工程结构</h3>
 <ul>
 <li>Vite 5 + 原生 JS/TS 适配层，不引入重型 UI 框架，首屏轻、部署简单。</li>
 <li>适配层解耦：<code>nationalApi.js</code> 统一请求与超时/错误；<code>nationalMatter.js</code> 兼容嵌套/扁平 Matter 与材料/附件/步骤状态；<code>dagLayout.js</code> 计算动态布局。</li>
-<li>75 条 Vitest 单测覆盖 API/适配/布局/工作台/DAG 场景/真实案例防误用/试用案例恢复。</li>
-<li>Playwright/CDP 脚本 <code>test-workbench-layout.mjs</code> 覆盖 7 档视口、日历专注、三场景、Petri 与竖向/横向溢出。</li>
+<li>83 条 Vitest 单测覆盖 API/适配/布局/工作台/DAG 场景/真实案例防误用/试用案例恢复/高级工具 4 Tab。</li>
+<li>Playwright/CDP 脚本 <code>test-workbench-layout.mjs</code> 覆盖 7 档视口、日历专注、三场景、Petri、高级工具抽屉与竖向/横向溢出。</li>
 <li>CI：typecheck + lint + test + build；构建产物支持 Docker/Nginx 静态部署。</li>
 </ul>
 <h3>6.2 响应式与可访问性</h3>
@@ -503,7 +570,7 @@
 <ul>
 <li>绿色 = 已完成 / 可做；黄色/橙色 = 普通阻塞 / 待确认；红色 = 场景阻断 / 缺失；灰色 = 已逾期。</li>
 <li>场景诊断使用独立诊断栏，不遮挡 DAG；级联动画增强因果感知但不改变数据口径。</li>
-<li>21+ 张截图与 4 套风格/夜间模式覆盖不同演示环境。</li>
+<li>27 张截图（含 1083/1920 场景、Petri、高级工具 4 Tab）与 4 套风格/夜间模式覆盖不同演示环境。</li>
 </ul>
 <hr />
 <h2>7. 测试与部署</h2>
@@ -518,7 +585,11 @@
 <tbody>
 <tr>
 <td>真实后端 smoke <code>scripts/smoke_national_api.py</code></td>
-<td><strong>18/18 PASS</strong>（连续两轮；含 URL 预览、analyze-url 9 材料/核心 6 项、日期、DAG、三场景、级联断言、Petri、附件下载/解析、ASR mock、Copilot）</td>
+<td><strong>18/18 PASS</strong>（8008 + 公网后端；含 URL 预览、analyze-url 9 材料/核心 6 项、日期、DAG、三场景、级联断言、Petri、附件、ASR mock、Copilot）</td>
+</tr>
+<tr>
+<td>省赛工具回归 <code>scripts/smoke_provincial_tools.py</code></td>
+<td><strong>12/12 PASS</strong>（8008 / 5173 代理 / 公网前端 / 公网后端；files/ask/compare/save+export/check-date）</td>
 </tr>
 <tr>
 <td>DAG 回归</td>
@@ -534,7 +605,7 @@
 </tr>
 <tr>
 <td>前端单测</td>
-<td><strong>75/75 PASS</strong></td>
+<td><strong>83/83 PASS</strong></td>
 </tr>
 <tr>
 <td>前端质量门禁</td>
@@ -542,19 +613,23 @@
 </tr>
 <tr>
 <td>七档布局检查</td>
-<td>通过（无横向溢出）</td>
+<td>通过（无横向溢出，含高级工具抽屉）</td>
 </tr>
 <tr>
 <td>真实浏览器彩排</td>
 <td>三轮 × 三场景 <strong>9/9</strong>；5 红节点、诊断栏、Petri 8/4、无降级、控制台 0 错</td>
 </tr>
 <tr>
+<td>高级工具公网 E2E</td>
+<td>4 Tab 全通过（材料追问带出处/拒答、通知对比、保存导出 CSV+MD、日期核对）；console_errors=[]</td>
+</tr>
+<tr>
 <td>截图与报告</td>
-<td>23 张截图、<code>B_真实联调报告.json</code>（passed）、彩排视频约 3 分 52 秒</td>
+<td>27 张截图、<code>B_真实联调报告.json</code>、<code>B_省赛工具真实联调报告.json</code>（passed）、彩排备份视频约 3 分 52 秒</td>
 </tr>
 <tr>
 <td>GitHub Actions</td>
-<td>main #87、integration #86 成功</td>
+<td>main #87、integration #91/#92/#93 成功</td>
 </tr>
 </tbody>
 </table>
@@ -574,7 +649,7 @@ PASS dag petri
 <ul>
 <li><strong>本地</strong>：后端 <code>uvicorn main:app --host 0.0.0.0 --port 8008</code>；前端 <code>npm run dev</code>（Vite 代理 <code>/api</code>、<code>/health</code>、<code>/demo</code> 到后端）。</li>
 <li><strong>容器</strong>：<code>docker-compose.yml</code> / <code>docker-compose.prod.yml</code>（后端 + Nginx 前端），<code>backend/data</code> 挂卷持久化缓存与附件。</li>
-<li><strong>在线演示</strong>：当前 cpolar 入口 <code>https://1732ff14.r22.cpolar.top/</code>；局域网 <code>http://10.182.145.251:5173/</code> + <code>:8008</code>。</li>
+<li><strong>在线演示</strong>：前端 <code>https://6b096305.r22.cpolar.top/</code>，后端 <code>https://37137720.r22.cpolar.top/</code>（旧 <code>1732ff14</code> 已失效）；局域网 <code>http://10.182.145.251:5173/</code> + <code>:8008</code>。</li>
 <li><strong>环境变量</strong>：<code>LLM_ENABLE_MOCK</code>、<code>LLM_API_KEY</code>、<code>LLM_BASE_URL</code>、<code>LLM_MODEL</code>、<code>TEAM_LLM_*</code>、<code>DEMO_MIN_*</code>、<code>DEMO_MATTER_CACHE_*</code>、<code>ASR_MOCK_TRANSCRIPT</code> 等，详见 <code>backend/.env.example</code> 与 <code>docs/environment_variables.md</code>。</li>
 <li><strong>提交前检查</strong>：<code>python scripts/pre_submit_check.py</code> 扫描密钥/占位/PDF 页数（≤30）与打包体积（&lt;100MB）。</li>
 </ul>
@@ -586,7 +661,7 @@ PASS dag petri
 <li><strong>场景级联 + 防误用守卫</strong>：三个预置场景现场演示故障源/下游差异；对不具备资格节点的真实案例明确“不适用”，不伪造级联或反向边。</li>
 <li><strong>DAG ↔ Petri 双视图</strong>：依赖图用于执行与诊断，Petri 视图用库所/变迁/托肯解释底层状态机；pflow 仅作离线可行性验证，不引入演示风险。</li>
 <li><strong>下一步优先的国赛工作台</strong>：把“今天先做什么”放在视觉中心，红黄绿交通灯 + 诊断栏 + 4 风格/夜间/响应式，把复杂规则翻译成评委和用户一眼能懂的操作界面。</li>
-<li><strong>完整真实链路与交付证据</strong>：URL→Matter→附件→DAG→Copilot 全链路、真实后端 smoke 18/18、9/9 三轮彩排、23 张截图、联调报告与备份视频，交付可验证。</li>
+<li><strong>完整真实链路与交付证据</strong>：URL→Matter→附件→DAG→Copilot 全链路 + 高级工具 4 Tab、真实后端 smoke 18/18 + 省赛回归 12/12、DAG 回归 30/30、前端 83/83 单测、9/9 三轮彩排、27 张截图、两份联调报告与备份视频，交付可验证。</li>
 </ol>
 <hr />
 <h2>9. 边界与展望</h2>
@@ -611,7 +686,7 @@ PASS dag petri
 </tr>
 <tr>
 <td>检索</td>
-<td>省赛 RAG 为混合词法检索</td>
+<td>省赛 RAG 为混合词法检索（已接入高级工具材料追问）</td>
 <td>向量检索 + 重排 + 引用评测</td>
 </tr>
 <tr>
@@ -621,12 +696,12 @@ PASS dag petri
 </tr>
 <tr>
 <td>省赛能力入口</td>
-<td>RAG 追问/对比/导出/日期/MCP 后端保留</td>
-<td>整合进新工作台高级工具面板</td>
+<td>RAG 追问/对比/导出/日期已接入“高级工具”抽屉；MCP/文件管理等接口保留在后端</td>
+<td>进一步整合更多工具与历史版本 UI</td>
 </tr>
 <tr>
 <td>在线演示</td>
-<td>cpolar 临时入口</td>
+<td>cpolar 临时入口（前端/后端两个地址）</td>
 <td>固定云服务器/域名与 HTTPS 兜底</td>
 </tr>
 <tr>
@@ -639,7 +714,7 @@ PASS dag petri
 <hr />
 <h2>附录</h2>
 <h3>A. 关键接口</h3>
-<p><code>GET /health</code>、<code>POST /api/url/preview</code>、<code>POST /api/analyze-url</code>、<code>POST /api/analyze</code>、<code>POST /api/analyze-image</code>、<code>POST /api/analyze-pdf</code>、<code>POST /api/dag/check</code>、<code>GET /api/dag/scenarios</code>、<code>POST /api/dag/petri</code>、<code>GET /api/attachments/{id}</code>、<code>GET /api/attachments/{id}/download</code>、<code>POST /api/attachments/{id}/parse</code>、<code>POST /api/assistant</code>、<code>POST /api/asr</code>；省赛保留 <code>/api/ask</code>、<code>/api/compare</code>、<code>/api/prepare-list</code>、<code>/api/export</code>、<code>/api/evidence</code>、<code>/api/files</code>、<code>/api/tools/check-date</code> 等。</p>
+<p><code>GET /health</code>、<code>POST /api/url/preview</code>、<code>POST /api/analyze-url</code>、<code>POST /api/analyze</code>、<code>POST /api/analyze-image</code>、<code>POST /api/analyze-pdf</code>、<code>POST /api/dag/check</code>、<code>GET /api/dag/scenarios</code>、<code>POST /api/dag/petri</code>、<code>GET /api/attachments/{id}</code>、<code>GET /api/attachments/{id}/download</code>、<code>POST /api/attachments/{id}/parse</code>、<code>POST /api/assistant</code>、<code>POST /api/asr</code>；高级工具：<code>POST/GET/DELETE /api/files</code>、<code>POST /api/ask</code>、<code>POST /api/compare</code>、<code>POST /api/prepare-list/save</code>、<code>GET /api/export</code>、<code>GET /api/prepare-list/{id}/export?format=md</code>、<code>POST /api/tools/check-date</code>；其他保留 <code>/api/prepare-list</code>、<code>/api/evidence</code>、<code>/api/check</code> 等。</p>
 <h3>B. 关键文件</h3>
 <pre><code class="language-text">frontend/src/components/Workbench.js   国赛工作台（约 2900 行）
 frontend/src/adapters/nationalApi.js   API 适配
@@ -651,15 +726,18 @@ backend/dag_scenarios.py               三场景
 backend/demo_matter_cache.py           demo 缓存
 backend/demo_notice_kaoyan.html        2028 考研 demo 通知
 scripts/smoke_national_api.py          18 项联调 smoke
-scripts/verify-national-live.mjs       真实彩排/截图/视频脚本（frontend/scripts）
-frontend/docs/guosai/                  B 侧说明、截图、报告、视频
+scripts/smoke_provincial_tools.py      12 项省赛工具回归
+frontend/scripts/verify-national-live.mjs / verify-provincial-live.mjs 真实彩排/高级工具 E2E
+frontend/docs/guosai/                  B 侧说明、27 张截图、两份报告、视频
 docs/DAG状态机与最小不可行子集-说明.md  API/理论口径
 docs/pflow-spike/评估结论.md           pflow 验证结论（不接主 UI）
 </code></pre>
 <h3>C. 常用命令</h3>
 <pre><code class="language-powershell">python scripts/smoke_national_api.py --base http://127.0.0.1:8008
+python scripts/smoke_provincial_tools.py --base http://127.0.0.1:8008
 cd backend; python -m pytest test_dag_national.py test_dag_scenario.py -q
-cd frontend; npm run ci; npm run test:layout
+cd frontend; npm run ci; npm run test:layout; npm run verify:provincial
+powershell -ExecutionPolicy Bypass -File scripts\build_tech_pdf.ps1
 python scripts/pre_submit_check.py
 python scripts/final_package.py
 </code></pre>

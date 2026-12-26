@@ -28,8 +28,8 @@
 <p>参赛作品介绍文档 · 国赛最终版
 队伍：Triple Y（A 李丹阳 / B 敬柯盈 / C 方可圆）
 项目仓库：<a href="https://github.com/sssweetis/chuanzhi-cup-ai-web_Triple-Y">https://github.com/sssweetis/chuanzhi-cup-ai-web_Triple-Y</a>
-在线演示：<a href="https://1732ff14.r22.cpolar.top/">https://1732ff14.r22.cpolar.top/</a>
-文档版本：2026-12-25（国赛版，基线 <code>main @ 03d56db</code>）</p>
+在线演示：前端 <a href="https://6b096305.r22.cpolar.top/">https://6b096305.r22.cpolar.top/</a> ｜ 后端 <a href="https://37137720.r22.cpolar.top/">https://37137720.r22.cpolar.top/</a>
+文档版本：2026-12-26（国赛最终版，基线 <code>main</code> 合并提交 <code>77b16d2</code>，含 <code>9db2792</code>）</p>
 </blockquote>
 <h2>1. 项目详情及使用方式</h2>
 <h3>1.1 项目是什么</h3>
@@ -43,9 +43,12 @@
 <li>Petri 状态机视图；</li>
 <li>附件下载、解析与原文依据；</li>
 <li>只读 Copilot 导航问答；</li>
+<li>高级工具抽屉：材料追问（RAG）、通知对比、导出清单、日期核对；</li>
 <li>语音输入入口（当前为 ASR mock 演示口径）。</li>
 </ul>
-<p>一句话：<strong>把“读完就忘”的通知，变成“下一步明确、材料不漏、结论可查”的办事清单。</strong></p>
+<p><strong>理论表述</strong>：大模型能总结通知，但无法保证没有漏掉隐性依赖。我们把通知办理建模为<strong>带时间窗的偏序集（DAG 约束网络）</strong>，不靠模型再读一遍，而靠<strong>确定性代码约束求解</strong>：漏了前置，闭包断裂；卡了时间，时序约束报错；并且<strong>可证伪</strong>——删掉一个节点，一定标红不可行子集。底层是基于<strong>有限状态机的可达性分析</strong>与<strong>最小不可行子集求解</strong>，精准定位冲突条件。</p>
+<p><strong>通用技术底座 + 具体实例</strong>：底层 Matter/解析/附件/DAG/MIS/Petri/Copilot/高级工具面向多种通知类型复用；主页考研报名通知是一个具体演示实例，不是唯一支持类型。</p>
+<p>一句话：<strong>把“读完就忘”的通知，变成“下一步明确、材料不漏、隐性依赖可校验、结论可查”的办事清单。</strong></p>
 <h3>1.2 目标用户</h3>
 <ul>
 <li>在校学生：考研报名、奖助学金、竞赛报名、证件办理、评优申报；</li>
@@ -62,7 +65,8 @@
 <li>切换到“Petri 视图”查看库所/变迁/托肯；</li>
 <li>在“附件”Tab 下载/预览/解析附件；在“原文依据”Tab 查看引用；</li>
 <li>在右侧 Copilot 提问材料在哪、为什么缺材料、下一步做什么；</li>
-<li>在“我的任务 / 材料库 / 日历”查看任务、材料与日期安排，在右上角切换四套风格与夜间模式。</li>
+<li>在“我的任务 / 材料库 / 日历”查看任务、材料与日期安排，在右上角切换四套风格与夜间模式；</li>
+<li>点击顶部“高级工具”打开抽屉：材料追问（上传 TXT/MD/PDF 后带出处问答、材料外拒答）、通知对比、保存后导出 CSV/Markdown、日期核对。</li>
 </ol>
 <blockquote>
 <p>口径说明：<code>/health</code> 的 <code>mode=real</code> 只代表主大模型使用真实 DeepSeek；当前 <code>/api/asr</code> 使用 <code>ASR_MOCK_TRANSCRIPT</code> 进行演示转写，不是真实语音识别。</p>
@@ -70,28 +74,32 @@
 <h2>2. 项目亮点</h2>
 <ol>
 <li>
-<p><strong>LLM + 确定性校验的神经符号式工作流</strong>
+<p><strong>LLM + 确定性约束求解的神经符号式工作流</strong>
    大模型负责从通知中抽取结构化 Matter；后端 DAG 规则引擎负责检查节点覆盖、依赖闭包、时序约束，输出可复现、可测试、可解释，不把“是否漏办”完全交给模型自由发挥。</p>
 </li>
 <li>
 <p><strong>现场场景级联与最小不可行子集</strong>
-   三个现场场景一键触发：故障节点先变红，下游沿依赖路径级联；诊断栏直接给出最小不可行子集、级联路径、原文依据、先补哪项和结论。</p>
+   三个现场场景一键触发：故障节点先变红，下游沿依赖路径级联；诊断栏直接给出最小不可行子集、级联路径、原文依据、先补哪项和结论；可证伪——删掉节点/注入缺失必定报错并定位不可行子集。</p>
 </li>
 <li>
 <p><strong>DAG ↔ Petri 双视图</strong>
-   依赖图用于执行与诊断，Petri 视图用库所/变迁/托肯解释底层状态机（主案例 8 transitions / 4 tokens）；pflow 仅做离线可行性验证，不接主 UI。</p>
+   依赖图用于执行与诊断，Petri 视图用库所/变迁/托肯解释有限状态机可达性（主案例 8 transitions / 4 tokens）；pflow 仅做离线可行性验证，不接主 UI。</p>
 </li>
 <li>
 <p><strong>URL → Matter → DAG → 附件 → Copilot 全链路</strong>
    链接预览发现 3 个附件，真实 <code>/api/analyze-url</code> 返回 9 项材料（6 项核心材料全部存在）/ 7 个节点，截止和标题统一为 2028 年考试 / 2027-12-08 17:00；demo 缓存带完整性校验，禁止薄结果污染。</p>
 </li>
 <li>
-<p><strong>下一步优先的国赛工作台</strong>
-   首屏主动作固定为“下一步”；三栏布局 + 红黄绿交通灯 + 诊断栏 + 四套风格/夜间/390 移动端，把规则翻译成评委和用户一眼能懂的界面。</p>
+<p><strong>下一步优先的国赛工作台 + 省赛高级工具接回</strong>
+   首屏主动作固定为“下一步”；三栏布局 + 红黄绿交通灯 + 诊断栏 + 四套风格/夜间/390 移动端；顶部“高级工具”抽屉接回材料追问（RAG）、通知对比、导出清单、日期核对。</p>
+</li>
+<li>
+<p><strong>通用技术底座，而非只服务考研</strong>
+   底层 Matter/解析/附件/DAG/MIS/Petri/Copilot/高级工具面向多类型通知复用；主页考研通知是具体演示实例，换通知即可复用同一套可验证流程。</p>
 </li>
 <li>
 <p><strong>真实交付证据</strong>
-   smoke 18/18、DAG 回归 30/30、前端 75/75 单测、七档布局、真实彩排 9/9、23 张截图、联调报告与备份视频齐全。</p>
+   national smoke 18/18、省赛工具回归 12/12、DAG 回归 30/30、前端 83/83 单测、七档布局、真实彩排 9/9、27 张截图、两份联调报告与备份视频齐全。</p>
 </li>
 </ol>
 <h2>3. AI 技术落地与测试情况概述</h2>
@@ -112,7 +120,11 @@
 <tbody>
 <tr>
 <td><code>scripts/smoke_national_api.py</code> 真实后端联调</td>
-<td><strong>18/18 PASS</strong>（连续两轮）</td>
+<td><strong>18/18 PASS</strong>（8008 + 公网后端）</td>
+</tr>
+<tr>
+<td><code>scripts/smoke_provincial_tools.py</code> 省赛工具回归</td>
+<td><strong>12/12 PASS</strong>（8008 / 5173 代理 / 公网前端 / 公网后端）</td>
 </tr>
 <tr>
 <td>DAG 回归</td>
@@ -124,7 +136,7 @@
 </tr>
 <tr>
 <td>前端单测</td>
-<td><strong>75/75 PASS</strong></td>
+<td><strong>83/83 PASS</strong></td>
 </tr>
 <tr>
 <td>前端 <code>npm run ci</code></td>
@@ -132,15 +144,19 @@
 </tr>
 <tr>
 <td>七档布局检查</td>
-<td>1920 / 1440 / 1083 / 1024 / 1000 / 760 / 390 全部通过</td>
+<td>1920 / 1440 / 1083 / 1024 / 1000 / 760 / 390 全部通过，高级工具抽屉无溢出</td>
 </tr>
 <tr>
 <td>真实浏览器彩排</td>
 <td>三轮 × 三场景 <strong>9/9</strong>；5 个红色级联节点、诊断栏正常、Petri 8/4、无降级横幅、控制台 0 错</td>
 </tr>
 <tr>
+<td>高级工具公网 E2E</td>
+<td>材料追问带出处/材料外拒答、通知对比、保存后导出 CSV+MD、日期核对全通过，console_errors=[]</td>
+</tr>
+<tr>
 <td>CI</td>
-<td>GitHub Actions main #87 成功</td>
+<td>GitHub Actions integration #93 / #92 / #91、main #87 成功</td>
 </tr>
 </tbody>
 </table>
@@ -189,11 +205,15 @@ Petri：8 transitions / 4 tokens（默认 8 节点主案例）
 </tr>
 <tr>
 <td>防幻觉</td>
-<td><code>source_ref.quote</code>、<code>is_suggestion</code>、原文依据 Tab、RAG 材料外拒答（后端保留）</td>
+<td><code>source_ref.quote</code>、<code>is_suggestion</code>、原文依据 Tab、RAG 材料追问（<code>/api/files</code>+<code>/api/ask</code>）材料外拒答</td>
 </tr>
 <tr>
 <td>Copilot</td>
 <td><code>/api/assistant</code> 只读导航问答，按问题返回答案与面板动作，不修改 Matter</td>
+</tr>
+<tr>
+<td>高级工具</td>
+<td>抽屉 4 Tab：材料追问、通知对比（<code>/api/compare</code>）、保存后导出 CSV/MD（<code>/api/prepare-list/save</code>+<code>/api/export</code>）、日期核对（<code>/api/tools/check-date</code>）</td>
 </tr>
 <tr>
 <td>多模态</td>
@@ -201,7 +221,7 @@ Petri：8 transitions / 4 tokens（默认 8 节点主案例）
 </tr>
 <tr>
 <td>工程化</td>
-<td>FastAPI + Vite + 原生 JS/TS 适配层；Vitest 75；CDP 布局检查；Docker/Nginx；CI；会话隔离与限流</td>
+<td>FastAPI + Vite + 原生 JS/TS 适配层；Vitest 83；CDP 七档布局检查；Docker/Nginx；CI；会话隔离与限流</td>
 </tr>
 <tr>
 <td>可选工具</td>
@@ -221,17 +241,25 @@ Petri：8 transitions / 4 tokens（默认 8 节点主案例）
 <p><em>图 4：Petri 状态机视图——库所 / 变迁 / 托肯，8 transitions / 4 tokens。</em></p>
 <p><img alt="移动端" src="../frontend/docs/guosai/screenshots/07-mobile-390.png" /></p>
 <p><em>图 5：390px 移动端自适应，无横向滚动。</em></p>
+<p><img alt="高级工具-材料追问" src="../frontend/docs/guosai/screenshots/24-advanced-ask-1920.png" /></p>
+<p><em>图 6：高级工具——材料追问（RAG）带原文出处，材料外问题明确拒答。</em></p>
+<p><img alt="高级工具-通知对比" src="../frontend/docs/guosai/screenshots/25-advanced-compare-1920.png" /></p>
+<p><em>图 7：高级工具——补充通知对比，展示截止时间变化、新增材料与受影响待办。</em></p>
+<p><img alt="高级工具-导出清单" src="../frontend/docs/guosai/screenshots/26-advanced-export-1920.png" /></p>
+<p><em>图 8：高级工具——先保存当前清单，再导出 CSV / Markdown。</em></p>
+<p><img alt="高级工具-日期核对" src="../frontend/docs/guosai/screenshots/27-advanced-date-1920.png" /></p>
+<p><em>图 9：高级工具——日期核对，显示星期、剩余天数和建议日期。</em></p>
 <h2>6. 是否发表过或获奖</h2>
-<p>本项目在省赛阶段获得省级三等奖（未发表论文）。国赛阶段在原有作品基础上完成重大升级：新增国赛工作台、链接解析、附件库、DAG 三规则、三场景级联、最小不可行子集诊断、Petri 状态机视图、Copilot 与真实联调验证，目前国赛奖项尚未公布。</p>
+<p>本项目在省赛阶段获得省级三等奖（未发表论文）。国赛阶段在原有作品基础上完成重大升级：新增国赛工作台、链接解析、附件库、DAG 三规则、三场景级联、最小不可行子集诊断、Petri 状态机视图、Copilot，并把省赛已有的材料追问（RAG）、通知对比、导出清单、日期核对接回“高级工具”抽屉，完成真实联调验证；目前国赛奖项尚未公布。</p>
 <h2>7. 是否在其他项目基础上优化</h2>
-<p>本项目为本次比赛独立开发，未基于其他现成开源项目二次开发。Git 历史从团队自研的文字通知解析原型开始，省赛后在本项目内迭代出国赛工作台、DAG 规则引擎、场景级联、Petri 视图、URL 解析、附件链路与 Copilot。<code>docs/pflow-spike</code> 仅用于 Petri 可视化技术可行性验证，未接入产品主 UI，主 UI 使用自研 SVG 与 Petri 视图。</p>
+<p>本项目为本次比赛独立开发，未基于其他现成开源项目二次开发。Git 历史从团队自研的文字通知解析原型开始，省赛后在本项目内迭代出国赛工作台、DAG 规则引擎、场景级联、Petri 视图、URL 解析、附件链路、Copilot 与高级工具抽屉。<code>docs/pflow-spike</code> 仅用于 Petri 可视化技术可行性验证，未接入产品主 UI，主 UI 使用自研 SVG 与 Petri 视图。</p>
 <h2>8. 当前边界与后续规划</h2>
 <ul>
 <li><strong>语音识别</strong>：<code>/api/asr</code> 当前为 mock 演示口径，不是真实语音识别；后续接入真实 ASR 并完善隐私合规。</li>
 <li><strong>账号与权限</strong>：当前使用 <code>X-Session-Id</code> 做浏览器会话隔离，没有登录与多用户权限体系；后续支持账号、协作与权限管理。</li>
 <li><strong>文档与 OCR</strong>：重点支持清晰截图与文字型 PDF；扫描版 PDF、手写体、复杂表格仍需人工确认或改用截图。</li>
-<li><strong>检索与省赛能力</strong>：RAG 追问、补充通知对比、清单导出、日期工具、MCP 等后端能力保留；国赛主工作台聚焦单通知全链路，后续将把这些能力整合进高级工具面板。</li>
-<li><strong>在线演示</strong>：当前使用 cpolar 临时公网入口，仍存在隧道波动风险；后续部署到固定云服务器/域名并配置 HTTPS。</li>
+<li><strong>检索与省赛能力</strong>：RAG 追问、补充通知对比、清单导出、日期核对已接入“高级工具”抽屉；MCP stdio、准备清单历史、文件管理等更细粒度接口继续保留在后端。</li>
+<li><strong>在线演示</strong>：当前使用 cpolar 临时公网入口（前端 <code>https://6b096305.r22.cpolar.top/</code>，后端 <code>https://37137720.r22.cpolar.top/</code>），仍存在隧道波动风险；后续部署到固定云服务器/域名并配置 HTTPS。</li>
 <li><strong>评测</strong>：已具备规则、接口、前端与布局测试；后续补充“LLM-only vs LLM+DAG”消融评测与更多真实用户测试。</li>
 </ul>
 <p>后续迭代方向：真实 ASR、向量检索与重排、复杂条件分支、多文件合并、日历/飞书同步、多人协作、移动端体验优化。</p>

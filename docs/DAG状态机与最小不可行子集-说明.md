@@ -1,8 +1,10 @@
 # DAG 状态机、最小不可行子集与 Petri 映射（A 侧交付）
 
-> 版本：2026-12-06
+> 版本：2026-12-26（国赛最终版）
 > 适用：国赛现场可视化 / 理论拔高 / 现场互动
 > 代码：`backend/dag_checker.py`、`backend/dag_scenarios.py`、`backend/main.py`
+>
+> 当前实现是确定性图算法 + 约束传播 + 状态可达性分析，不夸大为外部 CP-SAT 求解器；考研通知是通用技术底座上的具体演示实例，底层 Matter/DAG/MIS/Petri 可复用于多种通知类型。
 
 ---
 

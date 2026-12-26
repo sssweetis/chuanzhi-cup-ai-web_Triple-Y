@@ -248,16 +248,20 @@ describe('national workbench', () => {
     expect(host.querySelector('.is-highlighted')).toBeNull()
   })
 
-  it('builds the calendar from backend due dates and supports month navigation', async () => {
+  it('opens the full-page calendar from the right calendar title and supports month navigation', async () => {
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
     const { host } = await mountWorkbench()
     host.querySelector('[data-right-tab="calendar"]')?.click()
     await tick()
-    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2027年10月')
-    expect(host.querySelectorAll('.wb-calendar-grid .has-event').length).toBeGreaterThan(0)
+    expect(host.querySelector('.wb-layout')?.classList.contains('is-calendar-focus')).toBe(true)
+    expect(host.querySelector('.wb-big-calendar')?.textContent).toContain('2027年10月')
+    expect(host.querySelectorAll('.wb-big-calendar-day.has-event').length).toBeGreaterThan(0)
+    expect(host.querySelector('.wb-left-rail')).toBeNull()
+    expect(host.querySelector('.wb-right-rail')).toBeNull()
 
     host.querySelector('[data-calendar-shift="1"]')?.click()
     await tick()
-    expect(host.querySelector('.wb-mini-calendar')?.textContent).toContain('2027年11月')
+    expect(host.querySelector('.wb-big-calendar')?.textContent).toContain('2027年11月')
   })
 
   it('shows screenshot/PDF fallback when URL preview fails', async () => {

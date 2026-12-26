@@ -2275,6 +2275,12 @@ function bind() {
   })
   rootRef.querySelectorAll('[data-right-tab]').forEach((button) => {
     button.onclick = () => {
+      if (button.dataset.rightTab === 'calendar') {
+        ui.module = 'calendar'
+        render()
+        scrollPageTop()
+        return
+      }
       ui.rightTab = button.dataset.rightTab
       render()
     }

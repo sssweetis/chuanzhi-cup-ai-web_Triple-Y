@@ -250,6 +250,75 @@ describe('api cancellation and response mapping', () => {
     })
   })
 
+  it('reads uploaded files from data.items', async () => {
+    const { listFiles } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: {
+          items: [
+            { file_id: 'file-1', filename: '材料.txt', chunk_count: 3 },
+            { file_id: 'file-2', filename: '通知.pdf', chunk_count: 5 },
+          ],
+        },
+      }),
+    }))
+    const files = await listFiles()
+    expect(files).toEqual([
+      { file_id: 'file-1', filename: '材料.txt', chunk_count: 3 },
+      { file_id: 'file-2', filename: '通知.pdf', chunk_count: 5 },
+    ])
+    expect(globalThis.fetch).toHaveBeenCalledWith('/api/files', {
+      headers: { 'X-Session-Id': 'test-session' },
+    })
+  })
+
+  it('downloads CSV and Markdown exports with the session header', async () => {
+    const { exportTasks, exportPrepareListMarkdown } = await loadApi()
+    const csvBlob = new Blob(['﻿序号,事项'], { type: 'text/csv' })
+    globalThis.fetch = vi.fn(async (url) => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({
+        'content-type': url === '/api/export' ? 'text/csv; charset=utf-8' : 'text/markdown',
+        'content-disposition':
+          url === '/api/export' ? 'attachment; filename="tasks.csv"' : 'attachment; filename="tasks.md"',
+      }),
+      blob: async () => csvBlob,
+    }))
+
+    const csv = await exportTasks()
+    const markdown = await exportPrepareListMarkdown('matter / 1')
+
+    expect(csv).toMatchObject({ blob: csvBlob, filename: 'tasks.csv', contentType: 'text/csv' })
+    expect(markdown).toMatchObject({ filename: 'tasks.md', contentType: 'text/markdown' })
+    expect(globalThis.fetch.mock.calls[0][0]).toBe('/api/export')
+    expect(globalThis.fetch.mock.calls[1][0]).toBe('/api/prepare-list/matter%20%2F%201/export?format=md')
+    expect(globalThis.fetch.mock.calls[1][1].headers['X-Session-Id']).toBe('test-session')
+  })
+
+  it('does not treat an HTTP 200 EXPORT_EMPTY envelope as a downloaded CSV', async () => {
+    const { exportTasks } = await loadApi()
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Headers({ 'content-type': 'application/json; charset=utf-8' }),
+      json: async () => ({
+        success: false,
+        error: {
+          code: 'EXPORT_EMPTY',
+          message: '没有可导出的准备清单，请先保存一份清单',
+        },
+      }),
+    }))
+    await expect(exportTasks()).rejects.toMatchObject({
+      backendMessage: '没有可导出的准备清单，请先保存一份清单',
+      cause: { errorCode: 'EXPORT_EMPTY' },
+    })
+  })
+
   it('uploads ASR audio using the audio field', async () => {
     const { transcribeAudio } = await loadApi()
     globalThis.fetch = vi.fn(async () => ({

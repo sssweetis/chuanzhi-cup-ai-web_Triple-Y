@@ -1,6 +1,6 @@
 # B 修改说明
 
-> 当前状态（2026-12-25 更新）：已完成工作台返工、独立日历专注视图、DAG 三场景级联、最小不可行子集诊断和 Petri 状态机视图。已在 C 的正式公网页面完成真实 URL → 恢复主案例 → 三场景 → Petri 的最终 E2E，并生成 1083/1920 真实截图和 3 分 52 秒备份视频。
+> 当前状态（2026-12-25 更新）：国赛工作台已完成；省赛材料追问、通知对比、导出清单和日期核对四组能力已接回新工作台高级工具抽屉，并完成真实接口验收。
 
 ## 修改目标
 
@@ -20,7 +20,12 @@
 - `frontend/scripts/test-workbench-layout.mjs`：覆盖工作台、日历专注页、三场景级联、还原和 Petri 七档浏览器验收。
 - `frontend/tests/setup.js`、`frontend/vitest.config.js`：兼容 Node 26 下 jsdom 未初始化全局存储的问题。
 - `frontend/docs/guosai/B_UI说明.md`：界面结构和截图说明。
-- `frontend/docs/guosai/screenshots/`：23 张桌面、移动端、1083/1920 场景、Petri、多风格和日夜模式截图；常规页由 `npm run capture:workbench` 生成，真实场景图由 `npm run verify:live` 生成。
+- `frontend/docs/guosai/screenshots/`：27 张桌面、移动端、1083/1920 场景、Petri、高级工具、多风格和日夜模式截图；常规页由 `npm run capture:workbench` 生成，真实场景图由 `npm run verify:live` 与 `npm run verify:provincial` 生成。
+- 高级工具抽屉：右侧抽屉 680px，390 全屏，四 Tab 均独立加载、错误/空态/加载态完整，支持按钮、遮罩和 Esc 关闭及焦点返回。
+- 材料追问：文件上传、`data.items` 列表、删除、示例材料、带证据回答、来源渲染和材料外拒答。
+- 通知对比：原/补充通知输入、示例填充、差异类型、受影响待办和人工确认渲染。
+- 导出清单：严格先保存再导出，CSV 固定下载 `tasks.csv`，Markdown 固定下载 `tasks.md`，JSON 错误不会伪装成下载。
+- 日期核对：默认取当前 Matter 截止日，展示星期、剩余天数、节假日、建议日期和人工确认。
 
 原有 `InputPanel`、`Calendar`、`TaskList`、`CheckForm`、`ModeCard` 等组件未删除，保留后端联调后的复用入口。
 
@@ -74,9 +79,10 @@
 
 - `npm run typecheck`：通过。
 - `npm run lint`：通过。
-- `npm run test`：75/75 通过，覆盖真实 URL 结果返回主案例后无需刷新即可继续运行三场景和 Petri。
+- `npm run test`：83/83 通过，新增高级工具抽屉、四组接口参数/结果/错误与恢复主案例回归。
 - `npm run test:layout`：1920/1440/1083/1024/1000/760/390 七档均无横向滚动；同时验证日历专注模式、三场景级联、MIS 诊断、还原和 Petri 视图。
 - `npm run build`：通过。
+- `npm run verify:provincial`：通过，本地 5173 + cpolar 真实后端完成材料内回答与来源、材料外拒答、两版通知差异、CSV/Markdown 保存导出、日期核对，Console 错误 0。
 - `npm run capture:workbench`：21 张常规截图重新生成；真实联调另外生成 1083/1920 四张场景与 Petri 截图。
 - 1920×1080、1440×900、1024×768、390×844：横向溢出均为 0。
 - 页面运行期间 Console 错误为 0。

@@ -1,0 +1,39 @@
+{
+  "started_at": "2026-12-26T01:25:43.876Z",
+  "frontend_url": "https://6b096305.r22.cpolar.top",
+  "ask": {
+    "inside": {
+      "answer": "根据检索到的材料，报名截止时间为 **2027年12月8日17:00**。\n\n【出处：通知原文 - doc_1_c1】原文依据：“……2028年硕士研究生招生考试报名通知网上确认截止时间为2027年12月8日17:00……报名截止时间：2027年12月8日17:00。”\n\n补充说明：该片段中，“网上确认截止时间”与“报名截止时间”标注的是同一时间点。如果你需要区分“网上报名”与“网上确认”两个阶段各自的截止时间，现有材料只提供了上述时间，没有另行给出“网上报名”阶段的截止时间。",
+      "hasSources": true,
+      "mode": "llm"
+    },
+    "outside": "在已上传的材料中没有找到与这个问题相关的原文，无法回答。"
+  },
+  "compare": {
+    "changes": "变化截止时间：2027-12-08T17:00:00+08:00 → 2027-12-10T17:00:00+08:00新增新增材料：健康承诺书新增新增步骤：准备健康承诺书",
+    "affected": "受影响待办!重新确认截止时间相关待办!准备新增材料：健康承诺书",
+    "confirmation": "需要确认确认新的截止时间"
+  },
+  "export": {
+    "csv_has_bom": true,
+    "csv_has_header": true,
+    "csv_has_current_task": true,
+    "markdown_heading": true,
+    "markdown_has_current_task": true,
+    "saved_visible": true
+  },
+  "date": {
+    "value": "2027-12-08",
+    "weekday": "周三",
+    "result": "\n            周三还剩 347 天2027-12-08，还剩 347 天（周三）\n            \n              剩余天数347 天\n              日期类型工作日\n              建议日期2027-12-07\n              人工确认不需要\n            \n            建议建议提前 1 天完成，避免最后一天临时处理\n            周末/节假日遇到调休时，请以学校或单位当年通知为准。\n          "
+  },
+  "screenshots": [
+    "24-advanced-ask-1920.png",
+    "25-advanced-compare-1920.png",
+    "26-advanced-export-1920.png",
+    "27-advanced-date-1920.png"
+  ],
+  "console_errors": [],
+  "completed_at": "2026-12-26T01:26:29.289Z",
+  "status": "passed"
+}

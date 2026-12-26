@@ -236,9 +236,10 @@ smoke_test_attachment_mapping.py: 2/2
 smoke_test_assistant.py: 6/6
 smoke_test_asr.py: 4/4
 scripts/smoke_national_api.py: 18/18（连续两轮；DAG 回归 30/30）
+scripts/smoke_provincial_tools.py: 12/12（8008 / 5173 / cpolar 连续两轮）
 ```
 
-已覆盖：URL 协议/私网/metadata 拒绝、正文与附件发现、DOCX/XLSX/PDF 本地解析、DAG 12 类正式规则、附件↔材料映射、Copilot 只读回答、ASR mock/格式/空音频/大小限制。
+已覆盖：URL 协议/私网/metadata 拒绝、正文与附件发现、DOCX/XLSX/PDF 本地解析、DAG 12 类正式规则、附件↔材料映射、Copilot 只读回答、ASR mock/格式/空音频/大小限制，以及省赛文件上传/RAG问答/双通知对比/先保存后导出/日期核对。
 
 ## 7. 当前未完成
 
@@ -279,5 +280,3 @@ att_demo_kaoyan_politics   政审表模板.xlsx
 - 独立 `/api/attachments/preview` 未提供；预览阶段先使用 `/api/url/preview` 返回的 `download_url`。
 - 13 条 URL 单元测试已通过；真实公开站点 404/重定向/防盗链仍需补测。
 - DOCX 复杂表格、合并单元格解析有限，不能宣称所有 Word 文件都能解析。
-
-

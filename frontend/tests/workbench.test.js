@@ -4,6 +4,20 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import kaoyanMatterMock from '../src/fixtures/kaoyanMatterMock.json'
 import { adaptNationalMatter } from '../src/adapters/nationalMatter.js'
 
+const provincialApi = vi.hoisted(() => ({
+  uploadFile: vi.fn(),
+  listFiles: vi.fn(),
+  deleteFile: vi.fn(),
+  askQuestion: vi.fn(),
+  compareNotifications: vi.fn(),
+  checkDate: vi.fn(),
+  savePrepareList: vi.fn(),
+  exportTasks: vi.fn(),
+  exportPrepareListMarkdown: vi.fn(),
+}))
+
+vi.mock('../src/api2.js', () => provincialApi)
+
 vi.mock('../src/adapters/nationalApi.js', () => ({
   loadUrlPreview: vi.fn(),
   loadUrlMatter: vi.fn(),
@@ -51,6 +65,29 @@ async function mountWorkbench() {
   })
   api.loadDagScenario.mockRejectedValue(new Error('not configured'))
   api.loadDagPetri.mockRejectedValue(new Error('not configured'))
+  provincialApi.listFiles.mockResolvedValue([])
+  provincialApi.uploadFile.mockResolvedValue({ file_id: 'file-1', chunk_count: 2 })
+  provincialApi.deleteFile.mockResolvedValue()
+  provincialApi.askQuestion.mockResolvedValue({
+    answer: '未找到依据',
+    mode: 'retrieval',
+    found_evidence: false,
+    sources: [],
+    evidence_chunks: [],
+  })
+  provincialApi.compareNotifications.mockResolvedValue({ diff: { has_difference: false } })
+  provincialApi.checkDate.mockResolvedValue({})
+  provincialApi.savePrepareList.mockResolvedValue({ version: 1, saved_at: '2026-12-25T12:00:00+08:00' })
+  provincialApi.exportTasks.mockResolvedValue({
+    blob: new Blob(['csv'], { type: 'text/csv' }),
+    filename: 'tasks.csv',
+    contentType: 'text/csv',
+  })
+  provincialApi.exportPrepareListMarkdown.mockResolvedValue({
+    blob: new Blob(['# tasks'], { type: 'text/markdown' }),
+    filename: 'tasks.md',
+    contentType: 'text/markdown',
+  })
   const { renderWorkbench } = await import('../src/components/Workbench.js')
   const host = document.createElement('div')
   document.body.append(host)
@@ -750,6 +787,193 @@ describe('national workbench', () => {
     expect(api.loadAssistant).toHaveBeenCalledWith('报名表怎么下载？', expect.objectContaining({ page: 'matter' }))
     expect(host.querySelector('[data-center-tab="attachments"]')?.classList.contains('is-active')).toBe(true)
     expect(host.querySelector('#att-att_demo_kaoyan_point')?.classList.contains('is-highlighted')).toBe(true)
+  })
+
+  it('opens the advanced tools drawer, switches tabs, and closes with button or Escape', async () => {
+    const { host } = await mountWorkbench()
+    host.querySelector('[data-open-tools]')?.click()
+    await tick(20)
+
+    expect(host.querySelector('.wb-tools-drawer')?.getAttribute('aria-modal')).toBe('true')
+    expect(host.querySelector('[data-tools-tab="ask"]')?.getAttribute('aria-selected')).toBe('true')
+    expect(provincialApi.listFiles).toHaveBeenCalled()
+
+    host.querySelector('[data-tools-tab="export"]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-export-actions')).toBeTruthy()
+    expect(host.querySelector('[data-tools-tab="export"]')?.classList.contains('is-active')).toBe(true)
+
+    host.querySelector('[data-close-tools]')?.click()
+    await tick()
+    expect(host.querySelector('.wb-tools-drawer')).toBeNull()
+
+    host.querySelector('[data-open-tools]')?.click()
+    await tick()
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await tick()
+    expect(host.querySelector('.wb-tools-drawer')).toBeNull()
+  })
+
+  it('uploads, asks with evidence, renders citations, and shows grounded refusal', async () => {
+    const { host } = await mountWorkbench()
+    const uploaded = { file_id: 'file-1', filename: '研考报名材料.txt', chunk_count: 2 }
+    provincialApi.listFiles.mockResolvedValue([uploaded])
+    provincialApi.uploadFile.mockResolvedValue(uploaded)
+    provincialApi.askQuestion
+      .mockResolvedValueOnce({
+        answer: '报名截止时间是2027年12月8日17:00。',
+        mode: 'llm',
+        found_evidence: true,
+        sources: [{ file_id: 'file-1', filename: '研考报名材料.txt', chunk_id: 'chunk-1' }],
+        evidence_chunks: [
+          {
+            file_id: 'file-1',
+            filename: '研考报名材料.txt',
+            chunk_id: 'chunk-1',
+            text: '报名截止时间为2027年12月8日17:00。',
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        answer: '当前材料没有找到依据，无法回答。',
+        mode: 'retrieval',
+        found_evidence: false,
+        sources: [],
+        evidence_chunks: [],
+      })
+    host.querySelector('[data-open-tools]')?.click()
+    await tick(20)
+    host.querySelector('[data-ask-sample]')?.click()
+    await tick(30)
+
+    expect(provincialApi.uploadFile).toHaveBeenCalledWith(expect.any(File))
+    expect(provincialApi.uploadFile.mock.calls[0][0].name).toContain('示例')
+    expect(host.querySelector('.wb-uploaded-file')?.textContent).toContain('研考报名材料.txt')
+
+    let question = host.querySelector('[data-ask-question]')
+    question.value = '报名截止时间是什么时候？'
+    question.dispatchEvent(new Event('input', { bubbles: true }))
+    host.querySelector('[data-ask-form]')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await tick(30)
+    expect(provincialApi.askQuestion).toHaveBeenCalledWith({
+      question: '报名截止时间是什么时候？',
+      file_ids: ['file-1'],
+      top_k: 5,
+    })
+    expect(host.querySelector('.wb-answer-text')?.textContent).toContain('2027年12月8日17:00')
+    expect(host.querySelector('.wb-answer-sources')?.textContent).toContain('chunk-1')
+    expect(host.querySelector('.wb-answer-sources')?.textContent).toContain('报名截止时间')
+
+    question = host.querySelector('[data-ask-question]')
+    question.value = '食堂几点开门？'
+    question.dispatchEvent(new Event('input', { bubbles: true }))
+    host.querySelector('[data-ask-form]')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await tick(30)
+    expect(host.querySelector('.wb-answer-card')?.classList.contains('is-rejected')).toBe(true)
+    expect(host.querySelector('.wb-answer-head')?.textContent).toContain('未找到依据 / 拒答')
+  })
+
+  it('compares notifications and renders changes and affected todos', async () => {
+    const { host } = await mountWorkbench()
+    provincialApi.compareNotifications.mockResolvedValue({
+      diff: {
+        has_difference: true,
+        changes: [
+          { type: 'changed', text: '截止时间由2027年12月8日调整为2027年12月10日' },
+          { type: 'added', text: '新增材料：健康承诺书' },
+        ],
+        affected_todos: ['网上确认', '准备健康承诺书'],
+        confirmation_needed: '请确认是否按补充通知执行',
+      },
+    })
+    host.querySelector('[data-open-tools]')?.click()
+    await tick(20)
+    host.querySelector('[data-tools-tab="compare"]')?.click()
+    await tick()
+    host.querySelector('[data-compare-sample]')?.click()
+    await tick()
+    host.querySelector('[data-compare-submit]')?.click()
+    await tick(30)
+
+    expect(provincialApi.compareNotifications).toHaveBeenCalledWith({
+      left: { filename: '原通知', text: expect.stringContaining('2027年12月8日') },
+      right: { filename: '补充通知', text: expect.stringContaining('2027年12月10日') },
+    })
+    expect(host.querySelector('.wb-change-item.is-added')?.textContent).toContain('新增材料')
+    expect(host.querySelector('.wb-change-item.is-changed')?.textContent).toContain('截止时间')
+    expect(host.querySelector('.wb-affected-list')?.textContent).toContain('网上确认')
+    expect(host.querySelector('.wb-confirm-note')?.textContent).toContain('请确认')
+  })
+
+  it('saves the current prepare-list before CSV and Markdown exports and handles failure', async () => {
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:export') })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const { host } = await mountWorkbench()
+    host.querySelector('[data-open-tools]')?.click()
+    await tick(20)
+    host.querySelector('[data-tools-tab="export"]')?.click()
+    await tick()
+
+    host.querySelector('[data-export-format="csv"]')?.click()
+    await tick(30)
+    host.querySelector('[data-export-format="md"]')?.click()
+    await tick(30)
+
+    expect(provincialApi.savePrepareList).toHaveBeenCalledTimes(2)
+    const payload = provincialApi.savePrepareList.mock.calls[0][0]
+    expect(payload).toMatchObject({
+      matter_id: 'matter_kaoyan_mock',
+      title: '2028年硕士研究生招生考试报名资格与报考点材料核对',
+      confirmed: true,
+    })
+    expect(payload.todo_list).toHaveLength(8)
+    expect(payload.checked_material_ids.length).toBeGreaterThan(0)
+    expect(provincialApi.exportTasks.mock.invocationCallOrder[0]).toBeGreaterThan(
+      provincialApi.savePrepareList.mock.invocationCallOrder[0],
+    )
+    expect(provincialApi.exportPrepareListMarkdown).toHaveBeenCalledWith('matter_kaoyan_mock')
+    expect(click).toHaveBeenCalledTimes(2)
+    expect(host.querySelector('.wb-export-saved')?.textContent).toContain('版本 1')
+
+    const exportError = new Error('没有可导出的准备清单，请先保存一份清单')
+    exportError.backendMessage = '没有可导出的准备清单，请先保存一份清单'
+    provincialApi.exportTasks.mockRejectedValueOnce(exportError)
+    host.querySelector('[data-export-format="csv"]')?.click()
+    await tick(30)
+    expect(host.querySelector('.wb-tool-alert')?.textContent).toContain('没有可导出的准备清单')
+    expect(click).toHaveBeenCalledTimes(2)
+    click.mockRestore()
+  })
+
+  it('checks a date and renders weekday, remaining days, and recommendation', async () => {
+    const { host } = await mountWorkbench()
+    provincialApi.checkDate.mockResolvedValue({
+      message: '日期核对完成',
+      weekday: '周三',
+      days_left: 5,
+      deadline_label: '2027-12-08',
+      is_weekend: false,
+      is_holiday: false,
+      suggestion: '建议提前三天完成网上确认',
+      recommended_date: '2027-12-05',
+      needs_manual_confirmation: false,
+      note: '节假日以官方通知为准',
+    })
+    host.querySelector('[data-open-tools]')?.click()
+    await tick(20)
+    host.querySelector('[data-tools-tab="date"]')?.click()
+    await tick()
+
+    expect(host.querySelector('[data-date-input]')?.value).toBe('2027-12-08')
+    host.querySelector('[data-date-form]')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    await tick(30)
+    expect(provincialApi.checkDate).toHaveBeenCalledWith({ date: '2027-12-08' })
+    const result = host.querySelector('.wb-date-result')
+    expect(result?.textContent).toContain('周三')
+    expect(result?.textContent).toContain('5 天')
+    expect(result?.textContent).toContain('2027-12-05')
+    expect(result?.textContent).toContain('建议提前三天')
   })
 
   it('shows voice failure and returns focus to the text editor', async () => {

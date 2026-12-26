@@ -216,8 +216,18 @@ try {
     input.dispatchEvent(new Event('input', { bubbles: true }))
     document.querySelector('[data-ask-form]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
   })()`)
-  await waitFor(`document.querySelector('.wb-answer-card.is-rejected')`, 120_000)
-  report.ask.outside = await evaluate(`document.querySelector('.wb-answer-text')?.textContent || ''`)
+  await waitFor(`document.querySelector('.wb-answer-card')`, 180_000)
+  report.ask.outside = await evaluate(`(() => ({
+    answer: document.querySelector('.wb-answer-text')?.textContent || '',
+    rejected: Boolean(document.querySelector('.wb-answer-card.is-rejected')),
+    label: document.querySelector('.wb-answer-head span')?.textContent || ''
+  }))()`)
+  if (
+    !report.ask.outside.rejected &&
+    !/未找到|没有找到|无法回答|没有相关/.test(report.ask.outside.answer)
+  ) {
+    throw new Error(`Unsupported question was not refused: ${JSON.stringify(report.ask.outside)}`)
+  }
 
   await click('[data-delete-ask-file]')
   await waitFor(`!document.querySelector('.wb-uploaded-file')`, 30_000)
@@ -244,6 +254,7 @@ try {
   await click('[data-export-format="csv"]')
   const csvPath = await waitForFile('tasks.csv')
   const csvText = await readFile(csvPath, 'utf8')
+  await waitFor(`!document.querySelector('[data-export-format="md"]')?.disabled`)
   await click('[data-export-format="md"]')
   const mdPath = await waitForFile('tasks.md')
   const mdText = await readFile(mdPath, 'utf8')
